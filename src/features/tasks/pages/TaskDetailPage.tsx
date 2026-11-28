@@ -192,10 +192,14 @@ export default function TaskDetailPage() {
     return (
       <div>
         <PageHeader title={t('features.tasks.title')} actions={
-          <Button variant="outline" onClick={() => navigate('/leader/tasks')}>
-            <ArrowLeft className="size-4" />
+          <button
+            type="button"
+            onClick={() => navigate('/leader/tasks')}
+            className="flex h-[38px] items-center gap-[7px] rounded-[11px] border border-[#DBE5D6] bg-white px-3 text-[12px] font-semibold text-[#2C463A] transition-colors hover:bg-[#F4F8F1]"
+          >
+            <ArrowLeft className="size-[13px] text-[#3F7F5B]" aria-hidden />
             {t('common.back')}
-          </Button>
+          </button>
         } />
         <EmptyState text={t('features.tasks.notFound')} />
       </div>
@@ -287,25 +291,61 @@ export default function TaskDetailPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={task.title}
-        sub={`${area?.name ?? '—'} · ${viDate(task.dueDate)}`}
-        actions={
-          <Button variant="outline" onClick={() => navigate('/leader/tasks')}>
-            <ArrowLeft className="size-4" />
-            {t('common.back')}
-          </Button>
-        }
-      />
+      <div className="mb-[16px] flex w-full flex-row items-center justify-between gap-[20px]">
+        <div className="flex min-w-0 flex-1 flex-col gap-[4px]">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="flex w-fit items-center gap-[5px] font-mono text-[9px] font-semibold uppercase tracking-[1.1px] text-[#8C9F94] transition-colors hover:text-[#0A5C36]"
+          >
+            <ArrowLeft className="size-[10px]" aria-hidden />
+            {t('features.tasks.taskListHead')}
+          </button>
+          <h1 className="truncate text-[24px] font-extrabold leading-[28px] tracking-[-0.6px] text-[#0B2E1F]">
+            {task.title}
+          </h1>
+          <p className="text-[11.5px] leading-[17px] text-[#7C9287]">
+            {t('features.tasks.taskSub', {
+              area: area?.name ?? '—',
+              due: viDate(task.dueDate),
+              type:
+                task.taskType === 'PURCHASE'
+                  ? t('features.tasks.typePurchase')
+                  : task.taskType === 'CORRECTIVE'
+                    ? t('features.tasks.typeCorrective')
+                    : t('features.tasks.taskTypeWork', { defaultValue: 'Việc trong khu' }),
+            })}
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-[8px]">
+          <StatusTag status={task.status} scope="task" />
+          {canEditPlanning && (
+            <button
+              type="button"
+              onClick={() => navigate('/leader/tasks')}
+              className="flex h-[38px] items-center gap-[7px] rounded-[11px] border border-[#DBE5D6] bg-white px-3 text-[12px] font-semibold text-[#2C463A] transition-colors hover:bg-[#F4F8F1]"
+            >
+              <Edit3 className="size-[13px] text-[#3F7F5B]" aria-hidden />
+              {t('common.edit')}
+            </button>
+          )}
+        </div>
+      </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div id="e2e-card" className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Trái: info + timeline. */}
         <div className="space-y-6 lg:col-span-2">
-          <Card className="p-6 space-y-6">
-            <div className="flex items-start justify-between gap-4">
-              <p className="text-sm leading-relaxed text-muted-foreground">{task.description || t('features.tasks.noDescription')}</p>
-              <StatusTag status={task.status} scope="task" />
+          <Card className="overflow-hidden p-0">
+            <div className="px-4 py-[14px]">
+              <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[1.1px] text-[#8C9F94]">
+                {t('features.tasks.descHead')}
+              </span>
             </div>
+            <div className="h-px w-full bg-[#ECF1E9]" />
+            <div className="space-y-6 p-4">
+            <p className={cn('text-[11px] leading-[18px]', task.description ? 'text-[#2C463A]' : 'text-[#96AAA0]')}>
+              {task.description || t('features.tasks.descEmpty')}
+            </p>
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {statBox(MapPin, t('features.tasks.area'), area?.name ?? '—')}
@@ -449,6 +489,7 @@ export default function TaskDetailPage() {
                   </div>
                 )}
               </div>
+            </div>
             </div>
           </Card>
 

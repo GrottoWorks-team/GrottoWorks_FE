@@ -3,10 +3,10 @@
 //   GET /api/v1/communities  — tên giáo khu
 //   GET /api/v1/dashboards/season — tổng giờ công đã duyệt của mùa (chỉ role PARISH đọc)
 // Bố cục/màu/cỡ chữ theo bản thiết kế Pen "Mùa — Tình Nguyện Viên".
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Clock3, FileDown, ShieldOff, UserCheck, Users } from 'lucide-react'
+import { Clock3, FileDown, Search, ShieldOff, UserCheck, Users } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { useCommunities } from '@/features/communities/api'
@@ -38,16 +38,32 @@ export default function VolunteerListPage() {
   const prefix = pathname.startsWith('/community') ? '/community' : '/leader'
 
   const { user: me } = useAuth()
+  // Pen tách 2 chế độ: ban hành giáo xem toàn giáo xứ kèm 4 thẻ số liệu + cột phụ;
+  // trưởng khu chỉ thấy danh sách gọn của khu mình (không thẻ số liệu, không cột phụ).
+  const isLeader = me?.role === 'LEADER'
+  const [query, setQuery] = useState('')
   const { season, seasonId } = useSeasonContext()
   const { data: users = [], isPending, isError, refetch } = useUsers()
   const { data: communities = [] } = useCommunities()
   // Reporting chỉ mở dashboard mùa cho ban hành giáo (BE PARISH → FE COMMUNITY); leader/ADMIN bỏ trống.
   const { data: dashboard } = useSeasonDashboard(me?.role === 'COMMUNITY' ? seasonId : undefined)
 
-  const volunteers = useMemo(
+  const allVolunteers = useMemo(
     () => users.filter((user) => user.rawRole?.toUpperCase() === 'VOLUNTEER'),
     [users],
   )
+  const volunteers = useMemo(() => {
+    // BE không có quan hệ "TNV thuộc khu vực" → trưởng khu vẫn xem toàn giáo xứ,
+    // chỉ khác bố cục (gọn, không thẻ số liệu) và không tự bịa bộ lọc theo khu.
+    const needle = query.trim().toLowerCase()
+    if (!needle) return allVolunteers
+    return allVolunteers.filter(
+      (v) =>
+        v.name.toLowerCase().includes(needle) ||
+        v.email.toLowerCase().includes(needle) ||
+        v.skills.some((skill) => skill.toLowerCase().includes(needle)),
+    )
+  }, [allVolunteers, query])
 
   const active = volunteers.filter((v) => !v.locked)
   const locked = volunteers.length - active.length
@@ -139,14 +155,18 @@ export default function VolunteerListPage() {
       <PageHeader
         title={t('features.volunteers.title')}
         sub={
-          <>
-            {t('features.volunteers.countInParish', {
-              defaultValue: '{{count}} tình nguyện viên trong giáo xứ',
-              count: volunteers.length,
-            })}
-            {' · '}
-            {t('features.volunteers.sub')}.
-          </>
+          isLeader ? (
+            t('features.volunteers.leadSub', { count: volunteers.length, season: season?.name ?? '' })
+          ) : (
+            <>
+              {t('features.volunteers.countInParish', {
+                defaultValue: '{{count}} tình nguyện viên trong giáo xứ',
+                count: volunteers.length,
+              })}
+              {' · '}
+              {t('features.volunteers.sub')}.
+            </>
+          )
         }
         actions={
           <button
@@ -157,13 +177,14 @@ export default function VolunteerListPage() {
           >
             <FileDown className="size-[13px] text-[#3F7F5B]" aria-hidden />
             <span className="text-[12px] font-semibold text-[#2C463A]">
-              {t('features.volunteers.exportCsv', { defaultValue: 'Xuất CSV' })}
+              {t('features.volunteers.exportList', { defaultValue: 'Xuất danh sách' })}
             </span>
           </button>
         }
       />
 
       <div className="flex w-full flex-col gap-[16px]">
+        {!isLeader && (
         <div className="grid w-full gap-[14px] sm:grid-cols-2 xl:grid-cols-4">
           {stats.map(({ key, icon: Icon, label, value, hint, warn }) => (
             <section
@@ -193,14 +214,23 @@ export default function VolunteerListPage() {
             </section>
           ))}
         </div>
+        )}
 
         <div className="flex w-full flex-col items-start gap-[16px] xl:flex-row">
-          <div className={cn(CARD, 'min-w-0 flex-1')}>
-            <div className="flex w-full items-center justify-between gap-3 px-4 py-[14px]">
-              <span className="text-[9.5px] font-semibold uppercase tracking-[1.1px] text-[#8C9F94]">
-                {t('features.volunteers.listHead', { defaultValue: 'Danh sách tình nguyện viên' })}
-              </span>
-              <span className="flex w-fit items-center rounded-full bg-[#F1F6EE] px-[9px] py-1 text-[10px] font-bold text-[#4F7A61]">
+          <div id="e2e-card" className={cn(CARD, 'min-w-0 flex-1')}>
+            <div className="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-[14px]">
+              <div className="flex h-9 w-full max-w-[280px] items-center gap-[9px] rounded-[10px] border border-[#E7EEE3] bg-[#F7F9F5] px-[11px]">
+                <Search className="size-[14px] shrink-0 text-[#9AAE9F]" aria-hidden />
+                <input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={t('features.volunteers.searchHint')}
+                  aria-label={t('features.volunteers.searchHint')}
+                  className="min-w-0 flex-1 bg-transparent text-[11.5px] text-[#0B2E1F] outline-none placeholder:text-[#9AAE9F]"
+                />
+              </div>
+              <span className="flex w-fit items-center gap-[6px] rounded-full bg-[#F1F6EE] px-[10px] py-[5px] text-[10.5px] font-bold text-[#4F7A61]">
+                <Users className="size-[11px]" aria-hidden />
                 {t('features.volunteers.peopleCount', {
                   defaultValue: '{{count}} người',
                   count: volunteers.length,
@@ -317,6 +347,7 @@ export default function VolunteerListPage() {
             )}
           </div>
 
+          {!isLeader && (
           <div className="flex w-full shrink-0 flex-col gap-[14px] xl:w-[300px]">
             <section className={CARD}>
               <div className="flex w-full items-center justify-between px-[15px] py-[13px]">
@@ -348,6 +379,7 @@ export default function VolunteerListPage() {
               </p>
             </section>
           </div>
+          )}
         </div>
       </div>
     </div>

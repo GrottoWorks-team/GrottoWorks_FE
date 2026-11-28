@@ -59,6 +59,9 @@ export default function SupportListPage() {
   const { seasonId } = useSeasonContext()
 
   const { user } = useAuth()
+  // Pen tách 2 chế độ: ban hành giáo xem cả giáo xứ (3 thẻ số liệu + cột phụ);
+  // trưởng khu chỉ cần danh sách yêu cầu của khu mình.
+  const isLeader = user?.role === 'LEADER'
   const { data: allAreas = [] } = useScopedAreas()
   // BE chỉ cho LEADER tạo yêu cầu trên khu mình phụ trách (403 WORK_AREA_ACCESS_DENIED).
   const areas = canManage && user ? allAreas.filter((a) => a.leaderId === user.id) : allAreas
@@ -272,6 +275,7 @@ export default function SupportListPage() {
       />
 
       <div className="flex w-full flex-col gap-[16px]">
+        {!isLeader && (
         <div className="grid w-full gap-[14px] md:grid-cols-3">
           {stats.map(({ key, icon: Icon, label, value, hint, warn }) => (
             <section
@@ -301,9 +305,10 @@ export default function SupportListPage() {
             </section>
           ))}
         </div>
+        )}
 
         <div className="flex w-full flex-col items-start gap-[16px] xl:flex-row">
-          <div className={cn(CARD, 'min-w-0 flex-1')}>
+          <div id="e2e-card" className={cn(CARD, 'min-w-0 flex-1')}>
             <div className="flex w-full items-center justify-between gap-3 px-4 py-[14px]">
               <span className="text-[9.5px] font-semibold uppercase tracking-[1.1px] text-[#8C9F94]">
                 {t('features.support.listHead', { defaultValue: 'Yêu cầu hỗ trợ khẩn cấp' })}
@@ -322,7 +327,9 @@ export default function SupportListPage() {
               <span className={cn(TH, 'min-w-0 flex-1')}>
                 {t('features.support.detailShort', { defaultValue: 'Chi tiết' })}
               </span>
-              <span className={cn(TH, 'w-[140px] shrink-0')}>{t('features.support.positions')}</span>
+              {!isLeader && (
+                <span className={cn(TH, 'w-[140px] shrink-0')}>{t('features.support.positions')}</span>
+              )}
               <span className={cn(TH, 'w-[120px] shrink-0')}>{t('features.support.materials')}</span>
               <span className={cn(TH, 'w-[100px] shrink-0')}>{t('features.support.deadline')}</span>
               <span className={cn(TH, 'w-[120px] shrink-0')}>{t('common.status')}</span>
@@ -359,9 +366,11 @@ export default function SupportListPage() {
                       <span className="min-w-0 flex-1 truncate text-[10.5px] text-[#7C9287]">
                         {detailText}
                       </span>
-                      <span className="w-[140px] shrink-0 truncate text-[10.5px] text-[#2C463A]">
-                        {positions}
-                      </span>
+                      {!isLeader && (
+                        <span className="w-[140px] shrink-0 truncate text-[10.5px] text-[#2C463A]">
+                          {positions}
+                        </span>
+                      )}
                       <span className="w-[120px] shrink-0 truncate text-[10.5px] text-[#2C463A]">
                         {mats}
                       </span>
@@ -390,6 +399,7 @@ export default function SupportListPage() {
             )}
           </div>
 
+          {!isLeader && (
           <div className="flex w-full shrink-0 flex-col gap-[14px] xl:w-[300px]">
             <section className={CARD}>
               <div className="flex w-full items-center justify-between px-[15px] py-[13px]">
@@ -422,6 +432,7 @@ export default function SupportListPage() {
               </p>
             </section>
           </div>
+          )}
         </div>
       </div>
 

@@ -65,7 +65,8 @@ export const NAV: Record<Role, NavGroup[]> = {
   ],
   LEADER: [
     {
-      section: '',
+      // Pen "Khu — *" đặt cả nhóm dưới tiêu đề "Khu vực của tôi".
+      section: 'nav.section.myArea',
       items: [
         { label: 'nav.leader.dashboard', to: '/leader', icon: 'dashboard' },
                 { label: 'nav.leader.tasks', to: '/leader/tasks', icon: 'tasks' },

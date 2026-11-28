@@ -417,22 +417,34 @@ export default function ChecklistPage() {
         title={t('features.checklist.title')}
         sub={`${isLeader ? t('features.checklist.subLeader') : t('features.checklist.subCommittee')}.`}
         actions={
-          <button
-            type="button"
-            onClick={() => {
-              void refetchSeason()
-              if (row?.readinessCheckId) void refetchCheck()
-            }}
-            className="flex h-[38px] items-center gap-[7px] rounded-[11px] border border-[#DBE5D6] bg-white px-3 transition-colors hover:bg-[#F4F8F1]"
-          >
-            <RefreshCw className="size-[13px] text-[#3F7F5B]" aria-hidden />
-            <span className="text-[12px] font-semibold text-[#2C463A]">{t('features.checklist.refresh', { defaultValue: 'Làm mới' })}</span>
-          </button>
+          <>
+            {canCreateCheck && (
+              <button
+                type="button"
+                onClick={() => setCreating(true)}
+                className="flex h-[38px] items-center gap-[7px] rounded-[11px] bg-[#0A5C36] px-3 text-[12px] font-bold text-white shadow-[0px_6px_14px_#0A5C362E] transition-colors hover:bg-[#0D7344]"
+              >
+                <Plus className="size-[14px] text-[#F2D07A]" aria-hidden />
+                {t('features.checklist.create')}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                void refetchSeason()
+                if (row?.readinessCheckId) void refetchCheck()
+              }}
+              className="flex h-[38px] items-center gap-[7px] rounded-[11px] border border-[#DBE5D6] bg-white px-3 transition-colors hover:bg-[#F4F8F1]"
+            >
+              <RefreshCw className="size-[13px] text-[#3F7F5B]" aria-hidden />
+              <span className="text-[12px] font-semibold text-[#2C463A]">{t('features.checklist.refresh', { defaultValue: 'Làm mới' })}</span>
+            </button>
+          </>
         }
       />
 
       <div className="flex w-full flex-col items-start gap-[16px] xl:flex-row">
-        <div className="w-full min-w-0 flex-1 overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]">
+        <div id="e2e-card" className="w-full min-w-0 flex-1 overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]">
           <div className="flex w-full flex-wrap items-center justify-between gap-2 px-4 py-[14px]">
             <span className="text-[9.5px] font-semibold uppercase tracking-[1.1px] text-[#8C9F94]">
               {t('features.checklist.cardHead', { defaultValue: 'Phiếu kiểm tra sẵn sàng' })}

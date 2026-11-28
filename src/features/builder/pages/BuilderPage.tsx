@@ -12,15 +12,8 @@ import { useLocation, useParams } from 'react-router-dom'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
-  ArrowLeft, Copy, Expand, Move, RotateCw, Save, Trash2, X,
+  ArrowLeft, Box, Copy, Download, Expand, Move, RotateCw, Save, Trash2, X,
 } from 'lucide-react'
-import { PageHeader } from '@/components/shared/PageHeader'
-import {
-  buttonBase,
-  buttonSizes,
-  buttonVariants,
-  Button,
-} from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { cn } from '@/lib/utils'
@@ -164,7 +157,7 @@ export default function BuilderPage() {
         ? t('builder.saved')
         : saveState === 'error'
           ? t('builder.saveError')
-          : t('builder.save')
+          : t('builder.saveBuild', { defaultValue: 'Lưu bản dựng' })
 
   if (isLoading || !scene) {
     return (
@@ -177,29 +170,57 @@ export default function BuilderPage() {
 
   return (
     <>
-      <PageHeader
-        title={area ? t('builder.titleWithArea', { area: area.name }) : t('builder.title')}
-        sub={t('builder.sub')}
-        actions={
-          <>
-            <Link
-              to={backHref}
-              className={cn(buttonBase, buttonVariants.secondary, buttonSizes.sm)}
-            >
-              <ArrowLeft aria-hidden />
-              {t('builder.backToDesign')}
-            </Link>
-            <Button size="sm" onClick={() => void saveAll()} disabled={saveState === 'saving'}>
-              <Save aria-hidden />
-              {saveLabel}
-            </Button>
-          </>
-        }
-      />
+      <div className="mb-[12px] flex w-full flex-row items-center justify-between gap-[20px]">
+        <div className="flex min-w-0 flex-1 items-center gap-[12px]">
+          <span className="grid size-[34px] shrink-0 place-items-center rounded-[10px] border border-[#DBE5D6] bg-white">
+            <Box className="size-[15px] text-[#3F7F5B]" aria-hidden />
+          </span>
+          <div className="flex min-w-0 flex-col gap-[2px]">
+            <h1 className="truncate text-[20px] font-extrabold leading-[24px] tracking-[-0.6px] text-[#0B2E1F]">
+              {area ? t('builder.titleWithArea', { area: area.name }) : t('builder.title')}
+            </h1>
+            <p className="text-[10.5px] text-[#8AA298]">{t('builder.sub')}</p>
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-[8px]">
+          <Link
+            to={backHref}
+            className="flex h-9 items-center gap-[7px] rounded-[10px] border border-[#DBE5D6] bg-white px-3 text-[11.5px] font-semibold text-[#2C463A] transition-colors hover:bg-[#F4F8F1]"
+          >
+            <ArrowLeft className="size-[13px] text-[#3F7F5B]" aria-hidden />
+            {t('builder.backToDesign')}
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              const payload = JSON.stringify(scene)
+              const url = URL.createObjectURL(new Blob([payload], { type: 'application/json' }))
+              const link = document.createElement('a')
+              link.href = url
+              link.download = `${area?.name ?? 'grotto-scene'}.json`
+              link.click()
+              URL.revokeObjectURL(url)
+            }}
+            className="flex h-9 items-center gap-[7px] rounded-[10px] border border-[#DBE5D6] bg-white px-3 text-[11.5px] font-semibold text-[#2C463A] transition-colors hover:bg-[#F4F8F1]"
+          >
+            <Download className="size-[13px] text-[#3F7F5B]" aria-hidden />
+            {t('builder.saveLocal', { defaultValue: 'Lưu trên máy' })}
+          </button>
+          <button
+            type="button"
+            onClick={() => void saveAll()}
+            disabled={saveState === 'saving'}
+            className="flex h-9 items-center gap-[7px] rounded-[10px] bg-[#0A5C36] px-3 text-[11.5px] font-bold text-white transition-colors hover:bg-[#0D7344] disabled:opacity-55"
+          >
+            <Save className="size-[13px] text-[#F2D07A]" aria-hidden />
+            {saveLabel}
+          </button>
+        </div>
+      </div>
 
       {/* Thanh công cụ */}
-      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-card border border-border bg-card px-2.5 py-2">
-        <div className="flex gap-1 rounded-md border border-border p-0.5">
+      <div className="mb-[12px] flex flex-wrap items-center gap-2 rounded-[14px] border border-[#E3EAE0] bg-white px-[10px] py-2 shadow-[0px_1px_2px_#06281B0A]">
+        <div className="flex gap-1 rounded-[9px] bg-[#EAF0E6] p-[3px]">
           {MODE_BUTTONS.map(({ mode, icon: Icon, key }) => (
             <button
               key={mode}
@@ -208,10 +229,10 @@ export default function BuilderPage() {
               aria-pressed={transformMode === mode}
               title={t(key)}
               className={cn(
-                'flex items-center gap-1.5 rounded px-2 py-1 text-xs font-semibold transition-colors',
+                'flex h-[26px] items-center gap-1.5 rounded-[7px] px-2 text-[11px] transition-colors',
                 transformMode === mode
-                  ? 'bg-primary text-primary-foreground'
-                  : 'text-muted-foreground hover:text-foreground',
+                  ? 'bg-white font-bold text-[#0A5C36] shadow-[0px_1px_3px_#06281B1A]'
+                  : 'font-medium text-[#7C9287] hover:text-[#0B2E1F]',
               )}
             >
               <Icon className="size-3.5" aria-hidden />
@@ -220,51 +241,51 @@ export default function BuilderPage() {
           ))}
         </div>
 
-        <Button
-          variant="secondary"
-          size="sm"
+        <button
+          type="button"
           onClick={duplicate}
           disabled={!selectedItemId || selectedItemLocked}
+          className="flex h-[26px] items-center gap-[5px] rounded-[7px] border border-[#E7EEE3] bg-white px-2 text-[11px] font-semibold text-[#2C463A] transition-colors hover:bg-[#F4F8F1] disabled:opacity-50"
         >
-          <Copy aria-hidden />
+          <Copy className="size-[11px]" aria-hidden />
           {t('builder.duplicate')}
-        </Button>
-        <Button
-          variant="secondary"
-          size="sm"
+        </button>
+        <button
+          type="button"
           onClick={remove}
           disabled={!selectedItemId || selectedItemLocked}
+          className="flex h-[26px] items-center gap-[5px] rounded-[7px] border border-[#EFCFC7] bg-[#FBEDEA] px-2 text-[11px] font-semibold text-[#A33F37] transition-colors hover:bg-[#F7DDD8] disabled:opacity-50"
         >
-          <Trash2 aria-hidden />
+          <Trash2 className="size-[11px]" aria-hidden />
           {t('common.delete')}
-        </Button>
+        </button>
 
-        <span className="mx-1 h-6 w-px bg-border" aria-hidden />
+        <span className="mx-1 h-5 w-px bg-[#ECF1E9]" aria-hidden />
 
-        <label className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+        <label className="flex items-center gap-1.5 text-[11px] font-semibold text-[#7C9287]">
           {t('builder.placeMode')}
           <select
             value={placeMode}
             onChange={(event) => setPlaceMode(event.target.value as PlaceMode)}
-            className="h-8 rounded-md border border-border bg-background px-2 text-xs font-semibold text-foreground focus-visible:border-primary focus-visible:outline-none"
+            className="h-[26px] rounded-[7px] border border-[#E7EEE3] bg-white px-2 text-[11px] text-[#2C463A] focus-visible:border-[#0A5C36] focus-visible:outline-none"
           >
             <option value="ground">{t('builder.placeGround')}</option>
             <option value="surface">{t('builder.placeSurface')}</option>
           </select>
         </label>
-        <label className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+        <label className="flex items-center gap-1.5 text-[11px] font-semibold text-[#7C9287]">
           <input
             type="checkbox"
             checked={alignToSurface}
             onChange={(event) => setAlignToSurface(event.target.checked)}
-            className="size-3.5 accent-brand-pine"
+            className="size-3.5 accent-[#0A5C36]"
           />
           {t('builder.alignSurface')}
         </label>
 
-        <span className="mx-1 h-6 w-px bg-border" aria-hidden />
+        <span className="mx-1 h-5 w-px bg-[#ECF1E9]" aria-hidden />
 
-        <label className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+        <label className="flex items-center gap-2 text-[11px] font-semibold text-[#7C9287]">
           {t('builder.explode')}
           <input
             type="range"
@@ -273,18 +294,14 @@ export default function BuilderPage() {
             step={0.1}
             value={explode}
             onChange={(event) => setExplode(Number(event.target.value))}
-            className="w-28 accent-brand-pine"
+            className="w-28 accent-[#0A5C36]"
           />
-          <span className="w-8 font-mono text-[11px]">{Math.round(explode * 100)}%</span>
+          <span className="w-8 font-mono text-[10.5px] text-[#0B2E1F]">{Math.round(explode * 100)}%</span>
         </label>
 
-        <span className="ml-auto text-[11px] text-muted-foreground">
-          {dirty
-            ? t('builder.unsaved')
-            : hasSaved
-              ? t('builder.savedHint')
-              : t('builder.notSaved')}{' '}
-          · {t('builder.counts', { layers: stats.layers, items: stats.items })}
+        <span className="ml-auto font-mono text-[10px] text-[#8AA298]">
+          {dirty ? t('builder.unsaved') : hasSaved ? t('builder.savedHint') : t('builder.notSaved')} ·{' '}
+          {t('builder.counts', { layers: stats.layers, items: stats.items })}
         </span>
       </div>
 
@@ -300,7 +317,7 @@ export default function BuilderPage() {
           />
         </div>
 
-        <div className="relative min-h-[420px] overflow-hidden rounded-card border border-border">
+        <div className="relative min-h-[560px] overflow-hidden rounded-[18px] border border-[#DCE6D7] bg-[#0A1A13] shadow-[0px_2px_5px_#06281B12]">
           <BuilderCanvas
             scene={scene}
             assetById={byId}
@@ -324,7 +341,7 @@ export default function BuilderPage() {
           />
 
           {pendingAssetId && (
-            <div className="pointer-events-auto absolute left-1/2 top-3 flex -translate-x-1/2 items-center gap-2 rounded-full border border-primary/30 bg-brand-pineLight px-3 py-1.5 text-xs font-semibold text-brand-pine">
+            <div className="pointer-events-auto absolute left-1/2 top-3 flex -translate-x-1/2 items-center gap-2 rounded-[8px] border border-[#FFFFFF1F] bg-[#FFFFFF14] px-[10px] py-[5px] text-[10px] font-semibold text-[#9DBBA9] backdrop-blur">
               {t('builder.placeHint')}
               <button
                 type="button"
@@ -338,7 +355,7 @@ export default function BuilderPage() {
           )}
 
           {selectedItem && (
-            <div className="absolute bottom-3 left-3 rounded-md border border-border bg-card/95 px-2.5 py-1.5 font-mono text-[11px] text-muted-foreground">
+            <div className="absolute bottom-3 left-3 rounded-[8px] border border-[#FFFFFF1F] bg-[#06281BCC] px-[10px] py-[5px] font-mono text-[9.5px] text-[#7FBFA0] backdrop-blur">
               {selectedItem.id} · {selectedItem.assetId} · x{' '}
               {selectedItem.position.map((n) => n.toFixed(2)).join(' / ')}
               {selectedItemLocked && ` · ${t('builder.lockedBadge')}`}
@@ -369,9 +386,9 @@ export default function BuilderPage() {
         </div>
       </div>
 
-      <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{t('builder.scopeNote')}</p>
+      <p className="mt-3 rounded-[10px] border border-[#E9EFE6] bg-[#F7F9F5] p-[9px_12px] text-[10px] leading-[15px] text-[#7C9287]">{t('builder.scopeNote')}</p>
       {activeLayer && (
-        <p className="mt-1 text-[11px] text-muted-foreground">
+        <p className="mt-1 font-mono text-[10px] text-[#8AA298]">
           {t('builder.activeLayerHint', { layer: activeLayer.name, n: activeItemCount })}
         </p>
       )}

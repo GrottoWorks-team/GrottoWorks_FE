@@ -93,7 +93,7 @@ export default function RoleNotificationsPage() {
         </span>
       </div>
 
-      <div className="w-full overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]">
+      <div id="e2e-card" className="w-full overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]">
         {isError ? (
           <ErrorState compact message={t('notifications.loadError')} onRetry={() => void refetch()} />
         ) : items.length ? (
