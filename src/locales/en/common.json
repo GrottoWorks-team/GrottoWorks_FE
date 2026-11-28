@@ -905,7 +905,7 @@
   "shell.roleNote.PARISH": "System administrator (read-only on business data): follow the parish, Christmas season and work areas; manage accounts, catalogs and shared settings.",
   "shell.roleNote.COMMUNITY": "Coordinate the whole parish in the season: track progress per area, approve purchase requests and wrap up afterwards.",
   "shell.roleNote.LEADER": "Own the assigned areas: create tasks, assign volunteers, log contribution hours and report results.",
-  "shell.roleNote.MATERIAL_OFFICER": "Manage parish materials: request and confirm purchases, record donations and borrowed items, allocate to areas.",
+  "shell.roleNote.MATERIAL_OFFICER": "Parish material manager: propose and confirm purchases, record donations and allocate to areas.",
   "shell.collapseSidebar": "Collapse menu",
   "shell.expandSidebar": "Expand menu",
   "shell.feed.assignedLeader": "You were assigned to lead {{area}}",
@@ -1354,5 +1354,12 @@
   "features.timesheets.pendingCorrectionsHint": "Time adjustment requests",
   "features.timesheets.totalHoursHint": "In this area",
   "features.timesheets.emptyHint": "Attendance and time-correction requests from volunteers in this area will appear here.",
-  "builder.saveBuild": "Save build"
+  "builder.saveBuild": "Save build",
+  "features.materialReports.cardHead": "Material reports",
+  "features.materialReports.countChip": "{{count}} reports",
+  "features.materialReports.colTask": "Task",
+  "features.materialReports.emptyHint": "Post-construction reports from volunteers will show up here for you to confirm.",
+  "features.materialReports.footNote": "Only reports of completed tasks (BR-44) are counted.",
+  "features.warehouse.distributionLinesCol": "Materials issued",
+  "features.warehouse.distributionFoot": "sourced from purchases"
 }

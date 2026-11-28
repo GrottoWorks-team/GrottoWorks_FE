@@ -4,11 +4,10 @@
 // C6: PATCH /api/v1/materials/{materialId}
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Ban, CheckCircle2, ChevronLeft, ChevronRight, Download, Pencil, Plus, Search } from 'lucide-react'
+import { Ban, CheckCircle2, ChevronLeft, ChevronRight, FileDown, Pencil, Plus, Search } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { useToast } from '@/components/ui/toast'
 import { exportCsv } from '@/lib/csv'
 import {
@@ -18,9 +17,6 @@ import {
 } from '../api'
 import type { MaterialCatalogItemDto } from '../api'
 import { MaterialCatalogFormDialog } from './MaterialCatalogFormDialog'
-
-const SELECT_CLS =
-  'flex h-10 rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground transition-colors focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/30'
 
 export default function MaterialListPage() {
   const { t } = useTranslation()
@@ -103,236 +99,239 @@ export default function MaterialListPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div>
       <PageHeader
         title={t('features.materials.catalog.title')}
         sub={t('features.materials.catalog.sub')}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" onClick={onExport} disabled={!materials.length}>
-              <Download className="size-4" />
-              <span>{t('features.materials.catalog.exportCsv')}</span>
-            </Button>
-            <Button
+          <>
+            <button
+              type="button"
+              onClick={onExport}
+              disabled={!materials.length}
+              className="flex h-[38px] items-center gap-[7px] rounded-[11px] border border-[#DBE5D6] bg-white px-3 text-[12px] font-semibold text-[#2C463A] transition-colors hover:bg-[#F4F8F1] disabled:opacity-55"
+            >
+              <FileDown className="size-[13px] text-[#3F7F5B]" aria-hidden />
+              {t('features.materials.catalog.exportCsv')}
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 setEditingItem(null)
                 setFormOpen(true)
               }}
-              className="gap-2"
+              className="flex h-[38px] items-center gap-[7px] rounded-[11px] bg-[#0A5C36] px-3 text-[12px] font-bold text-white shadow-[0px_6px_14px_#0A5C362E] transition-colors hover:bg-[#0D7344]"
             >
-              <Plus className="size-4" />
-              <span>{t('features.materials.catalog.create')}</span>
-            </Button>
-          </div>
+              <Plus className="size-[14px] text-[#F2D07A]" aria-hidden />
+              {t('features.materials.catalog.create')}
+            </button>
+          </>
         }
       />
 
-      {/* Filter and search */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label={t('features.materials.catalog.categorySelectLabel')}
-            className={SELECT_CLS}
-            value={selectedCategory}
-            onChange={(e) => {
-              setSelectedCategory(e.target.value)
-              setPage(1)
-            }}
-          >
-            <option value="">{t('features.materials.catalog.allCategories')}</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name} ({c.code})
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="relative w-full sm:w-72">
-          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            onKeyDown={handleSearchKeyDown}
-            placeholder={t('features.materials.catalog.searchPlaceholder')}
-            className="pl-9"
-          />
-        </div>
-      </div>
-
-      {/* Loading Skeleton */}
-      {isPending && (
-        <div className="space-y-3">
-          <div className="h-10 w-full animate-pulse rounded-md bg-muted" />
-          <div className="h-14 w-full animate-pulse rounded-md bg-muted/60" />
-          <div className="h-14 w-full animate-pulse rounded-md bg-muted/60" />
-          <div className="h-14 w-full animate-pulse rounded-md bg-muted/60" />
-        </div>
-      )}
-
-      {/* Error state */}
-      {isError && (
-        <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-destructive/20 bg-destructive/10 p-6 text-center">
-          <p className="text-sm font-medium text-destructive">
-            {error instanceof Error ? error.message : t('features.materials.catalog.loadError')}
-          </p>
-          <Button variant="outline" size="sm" onClick={() => refetch()}>
-            {t('common.retry')}
-          </Button>
-        </div>
-      )}
-
-      {/* Empty State */}
-      {!isPending && !isError && materials.length === 0 && (
-        <EmptyState
-          text={t('features.materials.catalog.empty')}
-          action={
-            <Button
-              size="sm"
-              onClick={() => {
-                setEditingItem(null)
-                setFormOpen(true)
+      <section id="mo-materials-card" className="w-full overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]">
+        <div className="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-[14px]">
+          <div className="flex h-9 w-full max-w-[280px] items-center gap-[9px] rounded-[10px] border border-[#E7EEE3] bg-[#F7F9F5] px-[11px]">
+            <Search className="size-[14px] shrink-0 text-[#9AAE9F]" aria-hidden />
+            <input
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              onKeyDown={handleSearchKeyDown}
+              placeholder={t('features.materials.catalog.searchPlaceholder')}
+              aria-label={t('features.materials.catalog.searchPlaceholder')}
+              className="min-w-0 flex-1 bg-transparent text-[11.5px] text-[#0B2E1F] outline-none placeholder:text-[#9AAE9F]"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label={t('features.materials.catalog.categorySelectLabel')}
+              className="h-[26px] max-w-[190px] rounded-[8px] border border-[#E7EEE3] bg-[#F7F9F5] px-2 text-[10px] text-[#6B8175]"
+              value={selectedCategory}
+              onChange={(e) => {
+                setSelectedCategory(e.target.value)
+                setPage(1)
               }}
-              className="gap-2"
             >
-              <Plus className="size-4" /> {t('features.materials.catalog.createFirst')}
-            </Button>
-          }
-        />
-      )}
-
-      {/* Data Table */}
-      {!isPending && !isError && materials.length > 0 && (
-        <div className="overflow-hidden rounded-lg border border-border bg-card">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-border bg-muted/50 text-xs font-semibold text-muted-foreground uppercase">
-                <tr>
-                  <th className="px-4 py-3">{t('features.materials.catalog.code')}</th>
-                  <th className="px-4 py-3">{t('features.materials.catalog.name')}</th>
-                  <th className="px-4 py-3">{t('features.materials.catalog.category')}</th>
-                  <th className="px-4 py-3 text-center">{t('features.materials.catalog.unit')}</th>
-                  <th className="px-4 py-3">{t('common.status')}</th>
-                  <th className="px-4 py-3 text-right">{t('common.actions')}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {materials.map((m) => (
-                  <tr key={m.id} className="transition-colors hover:bg-muted/30">
-                    <td className="px-4 py-3 font-mono text-xs font-semibold text-foreground">
-                      {m.code}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="font-medium text-foreground">{m.name}</div>
-                      {m.description && (
-                        <div className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
-                          {m.description}
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">
-                      <span className="inline-flex items-center rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                        {categoryNameMap.get(m.categoryId) || '—'}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-center">
-                      <span className="rounded bg-muted/80 px-2 py-0.5 text-xs font-medium text-foreground">
-                        {m.unit}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      {m.status === 'ACTIVE' ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-brand-pine/12 px-2.5 py-0.5 text-xs font-medium text-brand-pine">
-                          <CheckCircle2 className="size-3.5" /> {t('features.materials.catalog.statusActive')}
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-                          <Ban className="size-3.5" /> {t('features.materials.catalog.statusInactive')}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            setEditingItem(m)
-                            setFormOpen(true)
-                          }}
-                          title={t('features.materials.catalog.editTitle')}
-                        >
-                          <Pencil className="size-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className={
-                            m.status === 'ACTIVE'
-                              ? 'text-destructive hover:text-destructive'
-                              : 'text-brand-pine'
-                          }
-                          onClick={() => onToggleStatus(m)}
-                          title={m.status === 'ACTIVE' ? t('features.materials.catalog.toggleInactive') : t('features.materials.catalog.toggleActive')}
-                        >
-                          {m.status === 'ACTIVE' ? (
-                            <Ban className="size-4" />
-                          ) : (
-                            <CheckCircle2 className="size-4" />
-                          )}
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Pagination */}
-          <div className="flex flex-col items-center justify-between gap-3 border-t border-border px-4 py-3 sm:flex-row">
-            <p className="text-xs text-muted-foreground">
-              {t('features.materials.catalog.paginationInfo', {
-                from: (page - 1) * pageSize + 1,
-                to: Math.min(page * pageSize, pageInfo.totalItems),
-                total: pageInfo.totalItems,
+              <option value="">{t('features.materials.catalog.allCategories')}</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            <span className="flex w-fit items-center rounded-full bg-[#F1F6EE] px-[9px] py-1 text-[10px] font-bold text-[#4F7A61]">
+              {t('features.materials.catalog.itemsCount', {
+                defaultValue: '{{count}} vật tư',
+                count: pageInfo.totalItems,
               })}
-            </p>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={page <= 1}
-              >
-                <ChevronLeft className="size-4" />
-              </Button>
-              <span className="text-xs font-medium text-foreground">
-                {t('features.materials.catalog.pageCurrent', {
-                  current: page,
-                  total: Math.max(1, pageInfo.totalPages),
-                })}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setPage((p) => Math.min(pageInfo.totalPages, p + 1))}
-                disabled={page >= pageInfo.totalPages}
-              >
-                <ChevronRight className="size-4" />
-              </Button>
-            </div>
+            </span>
           </div>
         </div>
-      )}
+        <div className="h-px w-full bg-[#ECF1E9]" />
+        <div className="flex w-full items-center gap-3 bg-[#F7F9F5] px-4 py-[10px]">
+          {[
+            { key: 'code', label: t('features.materials.catalog.code'), w: 'w-[110px] shrink-0' },
+            { key: 'name', label: t('features.materials.catalog.name'), w: 'min-w-0 flex-1' },
+            { key: 'cat', label: t('features.materials.catalog.category'), w: 'w-[150px] shrink-0' },
+            { key: 'unit', label: t('features.materials.catalog.unit'), w: 'w-[80px] shrink-0' },
+            { key: 'status', label: t('common.status'), w: 'w-[120px] shrink-0' },
+            { key: 'actions', label: t('common.actions'), w: 'w-[90px] shrink-0 text-right' },
+          ].map((col) => (
+            <span
+              key={col.key}
+              className={`${col.w} whitespace-nowrap font-mono text-[9px] font-semibold uppercase tracking-[1px] text-[#8C9F94]`}
+            >
+              {col.label}
+            </span>
+          ))}
+        </div>
+
+        {isPending ? (
+          <p className="py-10 text-center font-mono text-xs text-[#8AA298]">{t('common.loading')}</p>
+        ) : isError ? (
+          <div className="flex flex-col items-center gap-3 py-10 text-center">
+            <p className="text-[11.5px] text-[#B4483F]">
+              {error instanceof Error ? error.message : t('features.materials.catalog.loadError')}
+            </p>
+            <Button variant="outline" size="sm" onClick={() => refetch()}>
+              {t('common.retry')}
+            </Button>
+          </div>
+        ) : materials.length === 0 ? (
+          <div className="py-8">
+            <EmptyState
+              text={t('features.materials.catalog.empty')}
+              action={
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setEditingItem(null)
+                    setFormOpen(true)
+                  }}
+                  className="gap-2"
+                >
+                  <Plus className="size-4" /> {t('features.materials.catalog.createFirst')}
+                </Button>
+              }
+            />
+          </div>
+        ) : (
+          <>
+            <ul className="flex w-full flex-col">
+              {materials.map((m) => (
+                <li
+                  key={m.id}
+                  className="flex w-full items-center gap-3 border-b border-[#F0F4EC] px-4 py-[11px] transition-colors last:border-0 hover:bg-[#FAFCF8]"
+                >
+                  <span className="w-[110px] shrink-0">
+                    <span className="rounded-[5px] bg-[#F3F6F1] px-[6px] py-[2px] font-mono text-[9px] font-bold tracking-[0.5px] text-[#52705F]">
+                      {m.code}
+                    </span>
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate text-[11.5px] font-bold text-[#0B2E1F]">{m.name}</span>
+                    {m.description && (
+                      <span className="truncate text-[9.5px] text-[#A3B4A9]">{m.description}</span>
+                    )}
+                  </span>
+                  <span className="w-[150px] shrink-0 truncate text-[10.5px] text-[#7C9287]">
+                    {categoryNameMap.get(m.categoryId) || '—'}
+                  </span>
+                  <span className="w-[80px] shrink-0 font-mono text-[10px] text-[#6B8175]">{m.unit}</span>
+                  <span className="w-[120px] shrink-0">
+                    {m.status === 'ACTIVE' ? (
+                      <span className="inline-flex items-center gap-[4px] rounded-full border border-[#CBE3D2] bg-[#E9F4EC] px-2 py-[3px] text-[9.5px] font-semibold text-[#1B6B45]">
+                        <span className="size-[5px] rounded-full bg-[#12805A]" />
+                        {t('features.materials.catalog.statusActive')}
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-[4px] rounded-full border border-[#E4EAE0] bg-[#F3F6F1] px-2 py-[3px] text-[9.5px] font-semibold text-[#6B8175]">
+                        <span className="size-[5px] rounded-full bg-[#A3B4A9]" />
+                        {t('features.materials.catalog.statusInactive')}
+                      </span>
+                    )}
+                  </span>
+                  <span className="flex w-[90px] shrink-0 items-center justify-end gap-[4px]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingItem(m)
+                        setFormOpen(true)
+                      }}
+                      title={t('features.materials.catalog.editTitle')}
+                      aria-label={t('features.materials.catalog.editTitle')}
+                      className="grid size-6 place-items-center rounded-[7px] text-[#5C7468] transition-colors hover:bg-[#EDF4EA] hover:text-[#0A5C36]"
+                    >
+                      <Pencil className="size-[12px]" aria-hidden />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onToggleStatus(m)}
+                      title={
+                        m.status === 'ACTIVE'
+                          ? t('features.materials.catalog.toggleInactive')
+                          : t('features.materials.catalog.toggleActive')
+                      }
+                      aria-label={
+                        m.status === 'ACTIVE'
+                          ? t('features.materials.catalog.toggleInactive')
+                          : t('features.materials.catalog.toggleActive')
+                      }
+                      className={`grid size-6 place-items-center rounded-[7px] transition-colors ${
+                        m.status === 'ACTIVE'
+                          ? 'text-[#A33F37] hover:bg-[#FBEDEA]'
+                          : 'text-[#0A5C36] hover:bg-[#EDF4EA]'
+                      }`}
+                    >
+                      {m.status === 'ACTIVE' ? (
+                        <Ban className="size-[12px]" aria-hidden />
+                      ) : (
+                        <CheckCircle2 className="size-[12px]" aria-hidden />
+                      )}
+                    </button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+
+            <div className="flex flex-col items-center justify-between gap-3 border-t border-[#ECF1E9] px-4 py-[11px] sm:flex-row">
+              <p className="text-[10.5px] text-[#96AAA0]">
+                {t('features.materials.catalog.paginationInfo', {
+                  from: (page - 1) * pageSize + 1,
+                  to: Math.min(page * pageSize, pageInfo.totalItems),
+                  total: pageInfo.totalItems,
+                })}
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  disabled={page <= 1}
+                  aria-label={t('common.previous', { defaultValue: 'Trước' })}
+                  className="grid size-6 place-items-center rounded-[7px] border border-[#DBE5D6] bg-white text-[#3F7F5B] disabled:opacity-40"
+                >
+                  <ChevronLeft className="size-3" aria-hidden />
+                </button>
+                <span className="font-mono text-[10px] text-[#6B8175]">
+                  {page}/{Math.max(1, pageInfo.totalPages)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPage((p) => Math.min(pageInfo.totalPages, p + 1))}
+                  disabled={page >= pageInfo.totalPages}
+                  aria-label={t('common.next', { defaultValue: 'Sau' })}
+                  className="grid size-6 place-items-center rounded-[7px] border border-[#DBE5D6] bg-white text-[#3F7F5B] disabled:opacity-40"
+                >
+                  <ChevronRight className="size-3" aria-hidden />
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+      </section>
 
       {/* Dialog create / edit material */}
-      {formOpen && (
-        <MaterialCatalogFormDialog
-          material={editingItem}
-          onClose={() => setFormOpen(false)}
-        />
-      )}
+      {formOpen && <MaterialCatalogFormDialog material={editingItem} onClose={() => setFormOpen(false)} />}
     </div>
   )
 }

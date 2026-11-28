@@ -630,5 +630,14 @@
   "features.materials.needsSub": "Aggregated shortage lines across the parish, for budgeting and purchasing",
   "features.materials.needsLoadError": "Could not load the aggregated material needs.",
   "features.materials.needsEmpty": "No shortage lines match the current filters.",
-  "features.materials.pagination": "Showing {{from}} - {{to}} of {{total}} needs"
+  "features.materials.pagination": "Showing {{from}} - {{to}} of {{total}} needs",
+  "features.allocations.statCountHint": "This season",
+  "features.allocations.statQtyHint": "Sum of all material lines",
+  "features.allocations.statStockHint": "Still in stock",
+  "features.allocations.historyHead": "Allocation history",
+  "features.allocations.historyChip": "{{count}} entries",
+  "features.allocations.historyFoot": "Available quantity drops as soon as the slip is created.",
+  "features.allocations.emptyHint": "Allocation slips for tasks will show up here.",
+  "features.purchases.estimatedTotal": "Estimated total {{amount}}",
+  "features.purchases.amount": "Amount"
 }

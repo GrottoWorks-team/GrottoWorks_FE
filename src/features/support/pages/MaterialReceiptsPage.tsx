@@ -5,14 +5,14 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PackageCheck } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
-import { EmptyState } from '@/components/shared/EmptyState'
-import { StatusTag } from '@/components/shared/StatusTag'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
 import { useMaterials } from '@/features/materials/api'
+import { useAreas } from '@/features/areas/api'
+import { useCommunities } from '@/features/communities/api'
 import { ApiError } from '@/lib/api'
 import { useConfirmSupportMaterialReceipt, useReconcileSupportMaterialReceipt, useSupportRequests, useSupportTransfer } from '../api'
 
@@ -24,6 +24,9 @@ interface PendingReceipt {
   unit: string
   approvedQuantity: number
   status: string
+  /** Khu nhận vật tư + cộng đoàn gửi (nếu BE trả) — chỉ để hiển thị. */
+  areaName: string
+  communityName: string
 }
 
 const norm = (status: string) => status.toUpperCase()
@@ -33,6 +36,8 @@ export default function MaterialReceiptsPage() {
   const toast = useToast()
   const { data: requests = [], isPending } = useSupportRequests({ size: 100 })
   const { data: materials = [] } = useMaterials()
+  const { data: areas = [] } = useAreas()
+  const { data: communities = [] } = useCommunities()
   const confirm = useConfirmSupportMaterialReceipt()
   const reconcile = useReconcileSupportMaterialReceipt()
 
@@ -45,6 +50,8 @@ export default function MaterialReceiptsPage() {
 
   const rows = useMemo<PendingReceipt[]>(() => {
     const materialOf = new Map(materials.map((m) => [m.id, m]))
+    const areaOf = new Map(areas.map((a) => [a.id, a.name]))
+    const communityOf = new Map(communities.map((c) => [c.id, c.name]))
     return requests.flatMap((request) =>
       (request.responses ?? []).flatMap((response) =>
         response.materials
@@ -59,11 +66,14 @@ export default function MaterialReceiptsPage() {
               unit: material?.unit ?? '',
               approvedQuantity: item.approvedQuantity ?? item.offeredQuantity,
               status: item.status,
+              areaName: areaOf.get(request.workAreaId) ?? '—',
+              communityName:
+                (response.respondingCommunityId && communityOf.get(response.respondingCommunityId)) || '—',
             }
           }),
       ),
     )
-  }, [requests, materials])
+  }, [requests, materials, areas, communities])
 
   const openConfirm = (row: PendingReceipt) => {
     setTarget(row)
@@ -101,42 +111,96 @@ export default function MaterialReceiptsPage() {
 
   return (
     <div>
-      <PageHeader title={t('features.supportReceipts.title')} sub={t('features.supportReceipts.sub')} />
+      <PageHeader
+        title={t('features.supportReceipts.title')}
+        sub={t('features.supportReceipts.sub')}
+        actions={
+          <span className="flex w-fit items-center rounded-full bg-[#F7F4E7] px-[9px] py-1 text-[10px] font-bold text-[#9A6A0C]">
+            {t('features.supportReceipts.countChip', { defaultValue: '{{count}} lượt', count: rows.length })}
+          </span>
+        }
+      />
 
-      {isPending ? (
-        <p className="lbl-mono">{t('common.loading')}</p>
-      ) : rows.length === 0 ? (
-        <EmptyState text={t('features.supportReceipts.empty')} />
-      ) : (
-        <div className="space-y-2">
-          {rows.map((row) => (
-            <div
-              key={row.itemId}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-card px-4 py-3"
+      <section id="mo-support-card" className="w-full overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]">
+        <div className="flex w-full items-center justify-between gap-3 px-4 py-[14px]">
+          <span className="text-[9.5px] font-semibold uppercase tracking-[1.1px] text-[#8C9F94]">
+            {t('features.supportReceipts.cardHead', { defaultValue: 'Vật tư hỗ trợ chờ nhận' })}
+          </span>
+          <span className="flex w-fit items-center rounded-full bg-[#F7F4E7] px-[9px] py-1 text-[10px] font-bold text-[#9A6A0C]">
+            {t('features.supportReceipts.countChip', { defaultValue: '{{count}} lượt', count: rows.length })}
+          </span>
+        </div>
+        <div className="h-px w-full bg-[#ECF1E9]" />
+        <div className="flex w-full items-center gap-3 bg-[#F7F9F5] px-4 py-[10px]">
+          {[
+            { key: 'area', label: t('features.supportReceipts.colArea', { defaultValue: 'Khu vực' }), w: 'min-w-0 flex-1' },
+            { key: 'community', label: t('features.supportReceipts.colCommunity', { defaultValue: 'Cộng đoàn hỗ trợ' }), w: 'min-w-0 flex-1' },
+            { key: 'material', label: t('features.supportReceipts.colMaterial', { defaultValue: 'Vật tư' }), w: 'min-w-0 flex-1' },
+            { key: 'qty', label: t('features.supportReceipts.colQuantity', { defaultValue: 'Số lượng' }), w: 'w-[120px] shrink-0' },
+            { key: 'actions', label: t('common.actions'), w: 'w-[100px] shrink-0 text-right' },
+          ].map((col) => (
+            <span
+              key={col.key}
+              className={`${col.w} whitespace-nowrap font-mono text-[9px] font-semibold uppercase tracking-[1px] text-[#8C9F94]`}
             >
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-foreground">
-                  {row.materialName}{' '}
-                  <span className="text-xs font-normal text-muted-foreground">({row.unit})</span>
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {t('features.supportReceipts.fromRequest', { id: row.requestLabel })}
-                </p>
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="tabular text-sm">
-                  {t('features.supportReceipts.approved', { qty: row.approvedQuantity })}
-                </span>
-                <StatusTag status={row.status} />
-                <Button size="sm" onClick={() => openConfirm(row)}>
-                  <PackageCheck className="size-4" />
-                  {t('features.supportReceipts.confirm')}
-                </Button>
-              </div>
-            </div>
+              {col.label}
+            </span>
           ))}
         </div>
-      )}
+
+        {isPending ? (
+          <p className="py-10 text-center font-mono text-xs text-[#8AA298]">{t('common.loading')}</p>
+        ) : rows.length === 0 ? (
+          <div className="flex flex-col items-center gap-[9px] px-4 py-12 text-center">
+            <PackageCheck className="size-6 text-[#C2D0C4]" aria-hidden />
+            <span className="text-[12px] font-semibold text-[#7C9287]">
+              {t('features.supportReceipts.emptyTitle', { defaultValue: 'Không có vật tư hỗ trợ nào chờ nhận.' })}
+            </span>
+            <span className="w-[380px] max-w-full text-[10px] leading-[15px] text-[#A3B4A9]">
+              {t('features.supportReceipts.emptyHint', {
+                defaultValue: 'Khi cộng đoàn khác gửi vật tư hỗ trợ, bạn xác nhận số lượng thực nhận tại đây.',
+              })}
+            </span>
+          </div>
+        ) : (
+          <ul className="flex w-full flex-col">
+            {rows.map((row) => (
+              <li
+                key={row.itemId}
+                className="flex w-full flex-wrap items-center gap-3 border-b border-[#F0F4EC] px-4 py-[11px] last:border-0 sm:flex-nowrap"
+              >
+                <span className="min-w-0 flex-1 truncate text-[11.5px] font-semibold text-[#0B2E1F]">{row.areaName}</span>
+                <span className="min-w-0 flex-1 truncate text-[11px] text-[#5C7468]">{row.communityName}</span>
+                <span className="min-w-0 flex-1 truncate text-[11px] text-[#233A2E]">
+                  {row.materialName}
+                  <span className="ml-1 font-mono text-[9.5px] text-[#A3B4A9]">({row.unit})</span>
+                </span>
+                <span className="w-[120px] shrink-0 font-mono text-[11px] text-[#233A2E]">
+                  {t('features.supportReceipts.approved', { qty: row.approvedQuantity })}
+                </span>
+                <span className="flex w-[100px] shrink-0 justify-end">
+                  <button
+                    type="button"
+                    onClick={() => openConfirm(row)}
+                    className="flex h-[26px] items-center gap-[4px] rounded-[8px] bg-[#0A5C36] px-2 text-[10px] font-bold text-white transition-colors hover:bg-[#0D7344]"
+                  >
+                    <PackageCheck className="size-[11px]" aria-hidden />
+                    {t('features.supportReceipts.confirm')}
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className="flex w-full items-center justify-between border-t border-[#ECF1E9] px-4 py-[11px]">
+          <span className="text-[10.5px] text-[#96AAA0]">
+            {t('features.supportReceipts.footNote', {
+              defaultValue: 'Chỉ số lượng dùng được mới vào kho; số hỏng ghi riêng.',
+            })}
+          </span>
+        </div>
+      </section>
 
       {target && (
         <Dialog

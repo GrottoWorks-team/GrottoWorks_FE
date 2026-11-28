@@ -1,18 +1,15 @@
 // Phân bổ vật tư (route /material-officer/allocations): tạo phiếu cấp phát từ kho
 // của một khu vực (`MaterialAllocation`). Số khả dụng = `unallocated` lấy từ
 // GET /api/v1/inventory; BE kiểm tra lại trong transaction và trả 409 nếu vượt.
+// Bố cục/màu/cỡ chữ theo bản thiết kế Pen "Vật tư — Phân Bổ".
 import { useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useTranslation } from 'react-i18next'
-import { ArrowRight, Plus, Trash2 } from 'lucide-react'
+import { ArrowRight, Boxes, FileDown, Layers, Package, Plus, Trash2 } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
-import { DataTable } from '@/components/shared/DataTable'
 import { EmptyState } from '@/components/shared/EmptyState'
-import { StatCard } from '@/components/shared/StatCard'
-import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
@@ -21,11 +18,16 @@ import { useInventory, useMaterials } from '@/features/materials/api'
 import { useTasks } from '@/features/tasks/api'
 import { useUsers } from '@/features/users/api'
 import { useAuth } from '@/lib/auth'
+import { exportCsv } from '@/lib/csv'
 import { viDate } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import { useAllocations, useCreateAllocation } from '../api'
 
-const SELECT_CLS =
-  'mt-1 flex h-10 w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground transition-colors focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/30'
+const CARD =
+  'w-full overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]'
+const TH = 'whitespace-nowrap font-mono text-[9px] font-semibold uppercase tracking-[1px] text-[#8C9F94]'
+const FIELD =
+  'mt-1 flex h-8 w-full rounded-[9px] border border-[#DBE5D6] bg-[#F7F9F5] px-2 text-[11px] text-[#2C463A] focus-visible:outline-none focus-visible:border-[#0A5C36] disabled:opacity-60'
 
 type FormData = {
   workAreaId: string
@@ -163,7 +165,7 @@ export default function AllocationPage() {
   }
 
   const err = (msg?: string) =>
-    msg ? <p className="mt-1 text-xs font-semibold text-destructive">{t(msg)}</p> : null
+    msg ? <p className="mt-1 text-[10px] font-semibold text-[#B4483F]">{t(msg)}</p> : null
 
   const rows = useMemo<AllocationRow[]>(
     () =>
@@ -182,262 +184,380 @@ export default function AllocationPage() {
     [allocations],
   )
 
-  const columns = useMemo(
-    () => [
-      {
-        key: 'material',
-        header: t('features.allocations.material'),
-        render: (r: AllocationRow) => (
-          <span className="font-semibold text-foreground">
-            {r.materialName}
-            <span className="text-xs font-normal text-muted-foreground"> ({r.unit})</span>
-          </span>
-        ),
-      },
-      {
-        key: 'qty',
-        header: t('features.allocations.qty'),
-        align: 'right' as const,
-        render: (r: AllocationRow) => <span className="tabular">{r.qty}</span>,
-      },
-      {
-        key: 'target',
-        header: t('features.allocations.target'),
-        render: (r: AllocationRow) => (
-          <span className="flex items-center gap-1.5">
-            {r.taskName ?? r.areaName}
-            {r.taskName && <span className="text-xs text-muted-foreground">({r.areaName})</span>}
-          </span>
-        ),
-      },
-      {
-        key: 'date',
-        header: t('features.allocations.date'),
-        render: (r: AllocationRow) => <span className="tabular">{viDate(r.date.slice(0, 10))}</span>,
-      },
-      {
-        key: 'by',
-        header: t('features.allocations.by'),
-        render: (r: AllocationRow) => users.find((u) => u.id === r.allocatedBy)?.name ?? '—',
-      },
-    ],
-    [t, users],
-  )
-
   const totalAllocatedQty = useMemo(() => rows.reduce((s, r) => s + r.qty, 0), [rows])
   const activeStockCount = useMemo(
     () => stock.filter((row) => row.unallocated > 0).length,
     [stock],
   )
 
+  const onExport = () => {
+    exportCsv(
+      'phan-bo-vat-tu.csv',
+      rows.map((r) => ({
+        [t('features.allocations.material')]: `${r.materialName} (${r.unit})`,
+        [t('features.allocations.qty')]: r.qty,
+        [t('features.allocations.target')]: r.taskName ?? r.areaName,
+        [t('features.allocations.date')]: viDate(r.date.slice(0, 10)),
+        [t('features.allocations.by')]: users.find((u) => u.id === r.allocatedBy)?.name ?? '—',
+      })),
+    )
+    toast(t('features.materials.exported'))
+  }
+
   if (areasPending) return <p className="lbl-mono">{t('common.loading')}</p>
   if (isOfficer && !myAreas.length) return <EmptyState text={t('features.allocations.noArea')} />
 
+  const stats = [
+    {
+      key: 'count',
+      icon: Layers,
+      label: t('features.allocations.statCount'),
+      value: rows.length,
+      unit: t('features.allocations.statCountUnit'),
+      hint: t('features.allocations.statCountHint', { defaultValue: 'Trong mùa hiện tại' }),
+    },
+    {
+      key: 'qty',
+      icon: Package,
+      label: t('features.allocations.statQty'),
+      value: totalAllocatedQty,
+      unit: t('features.allocations.statQtyUnit'),
+      hint: t('features.allocations.statQtyHint', { defaultValue: 'Cộng mọi dòng vật tư' }),
+    },
+    {
+      key: 'stock',
+      icon: Boxes,
+      label: t('features.allocations.statStock'),
+      value: activeStockCount,
+      unit: t('features.allocations.statStockUnit'),
+      hint: t('features.allocations.statStockHint', { defaultValue: 'Còn hàng chưa cấp' }),
+    },
+  ]
+
   return (
     <div>
-      <PageHeader title={t('features.allocations.title')} sub={t('features.allocations.sub')} />
+      <PageHeader
+        title={t('features.allocations.title')}
+        sub={t('features.allocations.sub')}
+        actions={
+          <button
+            type="button"
+            onClick={onExport}
+            disabled={!rows.length}
+            className="flex h-[38px] items-center gap-[7px] rounded-[11px] border border-[#DBE5D6] bg-white px-3 text-[12px] font-semibold text-[#2C463A] transition-colors hover:bg-[#F4F8F1] disabled:opacity-55"
+          >
+            <FileDown className="size-[13px] text-[#3F7F5B]" aria-hidden />
+            {t('features.materials.export')}
+          </button>
+        }
+      />
 
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard label={t('features.allocations.statCount')} value={rows.length} unit={t('features.allocations.statCountUnit')} />
-        <StatCard label={t('features.allocations.statQty')} value={totalAllocatedQty} unit={t('features.allocations.statQtyUnit')} tone="ok" />
-        <StatCard label={t('features.allocations.statStock')} value={activeStockCount} unit={t('features.allocations.statStockUnit')} tone="ok" />
+      <div className="grid w-full gap-[14px] sm:grid-cols-3">
+        {stats.map(({ key, icon: Icon, label, value, unit, hint }) => (
+          <section
+            key={key}
+            className="flex w-full flex-col gap-[9px] rounded-[16px] border border-[#E3EAE0] bg-white p-[15px] shadow-[0px_1px_2px_#06281B0A]"
+          >
+            <div className="flex w-full items-center justify-between gap-2">
+              <span className="grid size-[26px] shrink-0 place-items-center rounded-[8px] bg-[#EDF4EA]">
+                <Icon className="size-[13px] text-[#3F7F5B]" aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1 text-right font-mono text-[8.5px] font-semibold uppercase leading-[13px] tracking-[1px] text-[#97AB9E]">
+                {label}
+              </span>
+            </div>
+            <span className="flex items-baseline gap-[5px]">
+              <span className="font-mono text-[28px] font-extrabold leading-[28px] tracking-[-1px] text-[#0B2E1F]">
+                {value}
+              </span>
+              <span className="font-mono text-[10px] text-[#96AAA0]">{unit}</span>
+            </span>
+            <span className="w-full text-[10.5px] leading-[15px] text-[#8AA298]">{hint}</span>
+          </section>
+        ))}
       </div>
 
-      <Card className="mb-6 p-5">
-        <h2 className="lbl-mono mb-3 text-foreground">{t('features.allocations.formTitle')}</h2>
-        <form
-          id="allocation-form"
-          onSubmit={handleSubmit(onSubmit)}
-          className="grid gap-4 md:grid-cols-2 xl:grid-cols-5"
-          noValidate
-        >
-          <div>
-            <Label htmlFor="allocation-area">{t('features.allocations.area')}</Label>
-            <select
-              id="allocation-area"
-              className={SELECT_CLS}
-              {...register('workAreaId', { onChange: () => { resetField('taskId'); setLines([{ materialId: '', qty: '' }]) } })}
-            >
-              <option value="">{t('features.tasks.selectPlaceholder')}</option>
-              {myAreas.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
-            {isOfficer && (
-              <p className="mt-1 text-[11px] text-muted-foreground">
-                {t('features.allocations.onlyMyAreas')}
-              </p>
-            )}
-            {err(errors.workAreaId?.message)}
-          </div>
-          <div>
-            <Label htmlFor="allocation-task">{t('features.allocations.task')}</Label>
-            <select id="allocation-task" className={SELECT_CLS} {...register('taskId')} disabled={!workAreaId}>
-              <option value="">{t('features.tasks.selectPlaceholder')}</option>
-              {tasks.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.title}
-                </option>
-              ))}
-            </select>
-            {workAreaId && tasks.length === 0 && (
-              <p className="mt-1 text-xs font-semibold text-muted-foreground">
-                {t('features.allocations.taskEmpty')}
-              </p>
-            )}
-            {err(errors.taskId?.message)}
-          </div>
-          {/* Nhiều dòng vật tư trong cùng một phiếu cấp phát */}
-          <div className="md:col-span-2 xl:col-span-5">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <Label>{t('features.allocations.materials')}</Label>
-              <Button type="button" variant="outline" size="sm" onClick={addLine} disabled={!workAreaId}>
-                <Plus className="size-3.5" />
-                {t('features.allocations.addLine')}
-              </Button>
-            </div>
-            {workAreaId && areaStock.length === 0 && (
-              <p className="text-xs font-semibold text-muted-foreground">{t('features.allocations.materialEmpty')}</p>
-            )}
-            <div className="space-y-2">
-              {lines.map((line, index) => {
-                const stockRow = areaStock.find((row) => row.materialId === line.materialId)
-                const need = line.materialId ? remainingNeedFor(line.materialId) : undefined
-                const requirement = line.materialId
-                  ? selectedTask?.materialRequirements?.find((row) => row.materialId === line.materialId)
-                  : undefined
-                return (
-                  <div key={index} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_120px_auto]">
-                    <div>
-                      <select
-                        aria-label={t('features.allocations.material')}
-                        className="mt-1 flex h-10 w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/30"
-                        value={line.materialId}
-                        disabled={!workAreaId}
-                        onChange={(event) => updateLine(index, { materialId: event.target.value })}
-                      >
-                        <option value="">{t('features.tasks.selectPlaceholder')}</option>
-                        {areaStock.map((row) => (
-                          <option key={row.materialId} value={row.materialId} disabled={
-                            lines.some((other, i) => i !== index && other.materialId === row.materialId)
-                          }>
-                            {row.materialName} ({row.unit})
-                          </option>
-                        ))}
-                      </select>
-                      {stockRow && (
-                        <p className="mt-1 text-xs font-semibold text-brand-pine">
-                          {t('features.allocations.available', { n: stockRow.unallocated })}
-                        </p>
-                      )}
-                      {need !== undefined && (
-                        <p
-                          className={`mt-1 text-xs font-semibold ${need === 0 ? 'text-destructive' : 'text-muted-foreground'}`}
-                        >
-                          {t('features.allocations.taskNeedRemaining', {
-                            n: need,
-                            required: requirement?.requiredQuantity ?? 0,
-                          })}
-                        </p>
-                      )}
-                    </div>
-                    <Input
-                      aria-label={t('features.allocations.qty')}
-                      type="number"
-                      min={1}
-                      step={1}
-                      className="mt-1"
-                      max={need === undefined ? stockRow?.unallocated : Math.min(stockRow?.unallocated ?? need, need)}
-                      value={line.qty}
-                      onChange={(event) => updateLine(index, { qty: event.target.value })}
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => removeLine(index)}
-                      disabled={lines.length === 1}
-                      aria-label={t('common.delete')}
-                    >
-                      <Trash2 className="size-4" />
-                    </Button>
-                  </div>
-                )
+      <div className="mt-[16px] flex w-full flex-col items-start gap-[16px] xl:flex-row">
+        <section id="allocation-history-card" className={cn(CARD, 'min-w-0 flex-1')}>
+          <div className="flex w-full items-center justify-between gap-3 px-4 py-[14px]">
+            <span className="text-[9.5px] font-semibold uppercase tracking-[1.1px] text-[#8C9F94]">
+              {t('features.allocations.historyHead', { defaultValue: 'Lịch sử phân bổ' })}
+            </span>
+            <span className="flex w-fit items-center rounded-full bg-[#F1F6EE] px-[9px] py-1 text-[10px] font-bold text-[#4F7A61]">
+              {t('features.allocations.historyChip', {
+                defaultValue: '{{count}} lượt',
+                count: rows.length,
               })}
-            </div>
+            </span>
           </div>
-          <div className="flex items-end md:col-span-2 xl:col-span-5">
-            <Button type="submit" disabled={isSubmitting || !workAreaId || !selectedTaskId}>
-              <ArrowRight className="size-4" />
-              {t('features.allocations.create')}
-            </Button>
+          <div className="h-px w-full bg-[#ECF1E9]" />
+          <div className="flex w-full items-center gap-3 bg-[#F7F9F5] px-4 py-[10px]">
+            <span className={cn(TH, 'min-w-0 flex-1')}>{t('features.allocations.material')}</span>
+            <span className={cn(TH, 'w-[90px] shrink-0 text-right')}>{t('features.allocations.qty')}</span>
+            <span className={cn(TH, 'min-w-0 flex-1')}>{t('features.allocations.target')}</span>
+            <span className={cn(TH, 'w-[100px] shrink-0')}>{t('features.allocations.date')}</span>
+            <span className={cn(TH, 'w-[130px] shrink-0')}>{t('features.allocations.by')}</span>
           </div>
-        </form>
 
-        {/* LEADER khai báo vật tư khi tạo/sửa việc → MO xem tại đây để biết cần cấp gì. */}
-        {selectedTask && (
-          <div className="mt-4 rounded-lg border border-border bg-muted/20 p-3">
-            <p className="lbl-mono mb-1">{t('features.allocations.taskMaterials')}</p>
-            <p className="mb-2 text-[11px] text-muted-foreground">
-              {t('features.allocations.taskMaterialsHint')}
-            </p>
-            {selectedTask.materialRequirements?.length ? (
-              <ul className="space-y-1 text-xs">
-                {selectedTask.materialRequirements.map((row) => {
-                  const material = areaMaterials.find((m) => m.id === row.materialId)
-                  const inStock = stock.find(
-                    (s) => s.workAreaId === workAreaId && s.materialId === row.materialId,
-                  )
-                  const allocated = allocatedByMaterial.get(row.materialId) ?? 0
-                  return (
-                    <li
-                      key={row.materialId}
-                      className="flex items-center justify-between gap-2 rounded border border-border/60 bg-card px-2 py-1"
-                    >
-                      <span className="font-semibold text-foreground">
-                        {material?.name ?? row.materialId}
-                        <span className="ml-1 font-normal text-muted-foreground">
-                          ({material?.unit ?? '—'})
-                        </span>
-                      </span>
-                      <span className="flex items-center gap-3">
-                        <span className="tabular font-bold text-brand-pine">
-                          ×{row.requiredQuantity}
-                        </span>
-                        {allocated > 0 ? (
-                          <span className="tabular text-[11px] font-semibold text-emerald-600">
-                            {t('features.allocations.taskAllocated', {
-                              allocated,
-                              required: row.requiredQuantity,
-                            })}
-                          </span>
-                        ) : null}
-                        {inStock ? (
-                          <span className="text-[11px] text-muted-foreground">
-                            {t('features.allocations.available', { n: inStock.unallocated })}
-                          </span>
-                        ) : null}
-                      </span>
-                    </li>
-                  )
+          {isPending ? (
+            <p className="py-10 text-center font-mono text-xs text-[#8AA298]">{t('common.loading')}</p>
+          ) : rows.length === 0 ? (
+            <div className="flex flex-col items-center gap-[9px] px-4 py-12 text-center">
+              <Layers className="size-6 text-[#C2D0C4]" aria-hidden />
+              <span className="text-[12px] font-semibold text-[#7C9287]">{t('features.allocations.empty')}</span>
+              <span className="w-[360px] max-w-full text-[10px] leading-[15px] text-[#A3B4A9]">
+                {t('features.allocations.emptyHint', {
+                  defaultValue: 'Phiếu phân bổ vật tư về nhiệm vụ sẽ xuất hiện tại đây.',
                 })}
-              </ul>
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                {t('features.allocations.taskMaterialsEmpty')}
-              </p>
-            )}
-          </div>
-        )}
-      </Card>
+              </span>
+            </div>
+          ) : (
+            <ul className="flex w-full flex-col">
+              {rows.map((r) => (
+                <li
+                  key={r.key}
+                  className="flex w-full items-center gap-3 border-b border-[#F0F4EC] px-4 py-[11px] last:border-0"
+                >
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate text-[11.5px] font-bold text-[#0B2E1F]">{r.materialName}</span>
+                    <span className="font-mono text-[9px] text-[#A3B4A9]">{r.unit}</span>
+                  </span>
+                  <span className="w-[90px] shrink-0 text-right font-mono text-[11px] font-bold text-[#0B2E1F]">
+                    {r.qty}
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate text-[11px] text-[#233A2E]">{r.taskName ?? r.areaName}</span>
+                    {r.taskName && (
+                      <span className="truncate font-mono text-[9px] text-[#A3B4A9]">{r.areaName}</span>
+                    )}
+                  </span>
+                  <span className="w-[100px] shrink-0 font-mono text-[9.5px] text-[#7C9287]">
+                    {viDate(r.date.slice(0, 10))}
+                  </span>
+                  <span className="w-[130px] shrink-0 truncate text-[10.5px] text-[#5C7468]">
+                    {users.find((u) => u.id === r.allocatedBy)?.name ?? '—'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
 
-      {isPending ? (
-        <p className="lbl-mono">{t('common.loading')}</p>
-      ) : (
-        <DataTable rows={rows} columns={columns} emptyText={t('features.allocations.empty')} />
-      )}
+          <div className="flex w-full items-center justify-between border-t border-[#ECF1E9] px-4 py-[11px]">
+            <span className="text-[10.5px] text-[#96AAA0]">
+              {t('features.allocations.historyFoot', {
+                defaultValue: 'Số khả dụng trừ ngay khi phiếu được tạo.',
+              })}
+            </span>
+          </div>
+        </section>
+
+        <aside className="flex w-full shrink-0 flex-col gap-[14px] xl:w-[300px]">
+          <section className="w-full overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]">
+            <div className="flex w-full items-center justify-between gap-3 px-4 py-[14px]">
+              <span className="font-mono text-[9px] font-semibold uppercase tracking-[1.1px] text-[#8C9F94]">
+                {t('features.allocations.formTitle')}
+              </span>
+            </div>
+            <div className="h-px w-full bg-[#ECF1E9]" />
+
+            <form id="allocation-form" onSubmit={handleSubmit(onSubmit)} className="px-4 py-[12px]" noValidate>
+              <div>
+                <Label htmlFor="allocation-area" className="font-mono text-[9px] uppercase tracking-[1px] text-[#8C9F94]">
+                  {t('features.allocations.area')}
+                </Label>
+                <select
+                  id="allocation-area"
+                  className={FIELD}
+                  {...register('workAreaId', {
+                    onChange: () => {
+                      resetField('taskId')
+                      setLines([{ materialId: '', qty: '' }])
+                    },
+                  })}
+                >
+                  <option value="">{t('features.tasks.selectPlaceholder')}</option>
+                  {myAreas.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+                </select>
+                {isOfficer && (
+                  <p className="mt-1 text-[9.5px] leading-[14px] text-[#A3B4A9]">
+                    {t('features.allocations.onlyMyAreas')}.
+                  </p>
+                )}
+                {err(errors.workAreaId?.message)}
+              </div>
+
+              <div className="mt-[10px]">
+                <Label htmlFor="allocation-task" className="font-mono text-[9px] uppercase tracking-[1px] text-[#8C9F94]">
+                  {t('features.allocations.task')}
+                </Label>
+                <select id="allocation-task" className={FIELD} {...register('taskId')} disabled={!workAreaId}>
+                  <option value="">{t('features.tasks.selectPlaceholder')}</option>
+                  {tasks.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.title}
+                    </option>
+                  ))}
+                </select>
+                {workAreaId && tasks.length === 0 && (
+                  <p className="mt-1 text-[9.5px] font-semibold text-[#8A6412]">
+                    {t('features.allocations.taskEmpty')}
+                  </p>
+                )}
+                {err(errors.taskId?.message)}
+              </div>
+
+              <div className="mt-[10px]">
+                <div className="flex items-center justify-between gap-2">
+                  <Label className="font-mono text-[9px] uppercase tracking-[1px] text-[#8C9F94]">
+                    {t('features.allocations.materials')}
+                  </Label>
+                  <button
+                    type="button"
+                    onClick={addLine}
+                    disabled={!workAreaId}
+                    className="flex h-[22px] items-center gap-[3px] rounded-[7px] border border-[#DBE5D6] bg-white px-[7px] text-[9.5px] font-bold text-[#0A5C36] transition-colors hover:bg-[#F4F8F1] disabled:opacity-50"
+                  >
+                    <Plus className="size-[10px]" aria-hidden />
+                    {t('features.allocations.addLine')}
+                  </button>
+                </div>
+
+                {workAreaId && areaStock.length === 0 && (
+                  <p className="mt-1 text-[9.5px] font-semibold text-[#8A6412]">
+                    {t('features.allocations.materialEmpty')}
+                  </p>
+                )}
+
+                <div className="mt-1 flex flex-col gap-[8px]">
+                  {lines.map((line, index) => {
+                    const stockRow = areaStock.find((row) => row.materialId === line.materialId)
+                    const need = line.materialId ? remainingNeedFor(line.materialId) : undefined
+                    const requirement = line.materialId
+                      ? selectedTask?.materialRequirements?.find((row) => row.materialId === line.materialId)
+                      : undefined
+                    return (
+                      <div key={index} className="rounded-[9px] border border-[#EDF2E9] bg-[#FBFDF9] p-[8px]">
+                        <div className="flex items-center gap-[6px]">
+                          <select
+                            aria-label={t('features.allocations.material')}
+                            className="flex h-8 min-w-0 flex-1 rounded-[8px] border border-[#DBE5D6] bg-white px-2 text-[10.5px] text-[#2C463A] focus-visible:outline-none focus-visible:border-[#0A5C36]"
+                            value={line.materialId}
+                            disabled={!workAreaId}
+                            onChange={(event) => updateLine(index, { materialId: event.target.value })}
+                          >
+                            <option value="">{t('features.tasks.selectPlaceholder')}</option>
+                            {areaStock.map((row) => (
+                              <option
+                                key={row.materialId}
+                                value={row.materialId}
+                                disabled={lines.some((other, i) => i !== index && other.materialId === row.materialId)}
+                              >
+                                {row.materialName} ({row.unit})
+                              </option>
+                            ))}
+                          </select>
+                          <Input
+                            aria-label={t('features.allocations.qty')}
+                            type="number"
+                            min={1}
+                            step={1}
+                            className="h-8 w-[64px] shrink-0 rounded-[8px] border-[#DBE5D6] bg-white text-[10.5px]"
+                            max={need === undefined ? stockRow?.unallocated : Math.min(stockRow?.unallocated ?? need, need)}
+                            value={line.qty}
+                            onChange={(event) => updateLine(index, { qty: event.target.value })}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => removeLine(index)}
+                            disabled={lines.length === 1}
+                            aria-label={t('common.delete')}
+                            className="grid size-6 shrink-0 place-items-center rounded-[7px] text-[#A33F37] transition-colors hover:bg-[#FBEDEA] disabled:opacity-35"
+                          >
+                            <Trash2 className="size-[11px]" aria-hidden />
+                          </button>
+                        </div>
+                        {stockRow && (
+                          <p className="mt-1 font-mono text-[9px] text-[#3F7F5B]">
+                            {t('features.allocations.available', { n: stockRow.unallocated })}
+                          </p>
+                        )}
+                        {need !== undefined && (
+                          <p
+                            className={cn(
+                              'mt-1 font-mono text-[9px]',
+                              need === 0 ? 'font-bold text-[#A33F37]' : 'text-[#A3B4A9]',
+                            )}
+                          >
+                            {t('features.allocations.taskNeedRemaining', {
+                              n: need,
+                              required: requirement?.requiredQuantity ?? 0,
+                            })}
+                          </p>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {/* LEADER khai báo vật tư khi tạo/sửa việc → MO xem tại đây để biết cần cấp gì. */}
+              {selectedTask && (
+                <div className="mt-[10px] rounded-[9px] border border-[#EDF2E9] bg-[#F7F9F5] p-[8px]">
+                  <p className="font-mono text-[8.5px] font-semibold uppercase tracking-[1px] text-[#8C9F94]">
+                    {t('features.allocations.taskMaterials')}
+                  </p>
+                  {selectedTask.materialRequirements?.length ? (
+                    <ul className="mt-1 flex flex-col gap-[4px]">
+                      {selectedTask.materialRequirements.map((row) => {
+                        const material = areaMaterials.find((m) => m.id === row.materialId)
+                        const inStock = stock.find(
+                          (s) => s.workAreaId === workAreaId && s.materialId === row.materialId,
+                        )
+                        const allocated = allocatedByMaterial.get(row.materialId) ?? 0
+                        return (
+                          <li key={row.materialId} className="flex items-center justify-between gap-2">
+                            <span className="truncate text-[10px] text-[#233A2E]">
+                              {material?.name ?? row.materialId}
+                              <span className="font-mono text-[9px] text-[#A3B4A9]"> ×{row.requiredQuantity}</span>
+                            </span>
+                            <span className="shrink-0 font-mono text-[9px] text-[#7C9287]">
+                              {allocated > 0
+                                ? t('features.allocations.taskAllocated', {
+                                    allocated,
+                                    required: row.requiredQuantity,
+                                  })
+                                : inStock
+                                  ? t('features.allocations.available', { n: inStock.unallocated })
+                                  : '—'}
+                            </span>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  ) : (
+                    <p className="mt-1 text-[9.5px] text-[#A3B4A9]">
+                      {t('features.allocations.taskMaterialsEmpty')}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={isSubmitting || !workAreaId || !selectedTaskId}
+                className="mt-[12px] flex h-[34px] w-full items-center justify-center gap-[6px] rounded-[10px] bg-[#0A5C36] text-[11.5px] font-bold text-white shadow-[0px_6px_14px_#0A5C362E] transition-colors hover:bg-[#0D7344] disabled:opacity-50"
+              >
+                <ArrowRight className="size-[13px] text-[#F2D07A]" aria-hidden />
+                {t('features.allocations.create')}
+              </button>
+            </form>
+          </section>
+        </aside>
+      </div>
     </div>
   )
 }

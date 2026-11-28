@@ -1,20 +1,21 @@
 // Nhận hàng (/material-officer/purchases-confirm) — MO xác nhận số usable/unusable
 // của từng lần mua; kho chỉ tăng sau bước này (BR-26). Dữ liệu mua nằm trong
 // chi tiết đề nghị mua (`purchases`), không có endpoint list riêng.
+// Bố cục/màu/cỡ chữ theo bản thiết kế Pen "Vật tư — Xác Nhận Mua".
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CheckCircle2, MessageSquareWarning, Paperclip } from 'lucide-react'
+import { MessageSquareWarning, PackageCheck, Paperclip } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { EmptyState } from '@/components/shared/EmptyState'
-import { StatusTag } from '@/components/shared/StatusTag'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Dialog } from '@/components/ui/dialog'
 import { InlineAlert } from '@/components/ui/inline-alert'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
 import { fieldError, fieldErrorsOf, type FieldErrors } from '@/lib/apiFieldErrors'
+import { viDate } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import {
   openPurchaseReceipt,
   useConfirmPurchaseDelivery,
@@ -25,9 +26,28 @@ import {
   type PurchaseRequestDto,
 } from '../api'
 import { isOverrunPending } from '../overrun'
-import { viDate } from '@/lib/format'
 
 const CONFIRMABLE = new Set(['SUBMITTED', 'NEEDS_INFO'])
+const TH = 'whitespace-nowrap font-mono text-[9px] font-semibold uppercase tracking-[1px] text-[#8C9F94]'
+
+const PILL: Record<string, string> = {
+  PLANNING: 'border-[#EDD9A6] bg-[#FCF3DE] text-[#9A6A0C]',
+  BUYER_ASSIGNED: 'border-[#EDD9A6] bg-[#FCF3DE] text-[#9A6A0C]',
+  PURCHASED: 'border-[#DDE8D6] bg-[#EDF4EA] text-[#3F7F5B]',
+  PARTIALLY_RECEIVED: 'border-[#EDD9A6] bg-[#FCF3DE] text-[#9A6A0C]',
+  SUBMITTED: 'border-[#EDD9A6] bg-[#FCF3DE] text-[#9A6A0C]',
+  NEEDS_INFO: 'border-[#EFCFC7] bg-[#FBEDEA] text-[#A33F37]',
+  CONFIRMED: 'border-[#CBE3D2] bg-[#E9F4EC] text-[#1B6B45]',
+  RECEIVED: 'border-[#CBE3D2] bg-[#E9F4EC] text-[#1B6B45]',
+  COMPLETED: 'border-[#CBE3D2] bg-[#E9F4EC] text-[#1B6B45]',
+  CANCELLED: 'border-[#E4EAE0] bg-[#F3F6F1] text-[#6B8175]',
+}
+
+const statusLabel = (t: (k: string) => string, status: string) => {
+  const key = `status.${status}`
+  const label = t(key)
+  return label === key ? status : label
+}
 
 function ConfirmDialog({
   request,
@@ -44,10 +64,7 @@ function ConfirmDialog({
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [lines, setLines] = useState<Record<string, { usable: string; unusable: string }>>(() =>
     Object.fromEntries(
-      purchase.items.map((item) => [
-        item.id,
-        { usable: String(item.purchasedQuantity), unusable: '0' },
-      ]),
+      purchase.items.map((item) => [item.id, { usable: String(item.purchasedQuantity), unusable: '0' }]),
     ),
   )
 
@@ -66,7 +83,6 @@ function ConfirmDialog({
       toast(t('features.purchases.deliveryConfirmed'))
       onClose()
     } catch (error) {
-      // 422: giữ nguyên số đã nhập, hiện lỗi đúng dòng vật tư.
       const errors = fieldErrorsOf(error)
       setFieldErrors(errors)
       if (Object.keys(errors).length === 0) {
@@ -222,97 +238,131 @@ function RequestInfoDialog({ purchase, onClose }: { purchase: PurchaseDto; onClo
   )
 }
 
-function PurchaseRow({ request, purchase }: { request: PurchaseRequestDto; purchase: PurchaseDto }) {
+/** Mỗi lần mua là một dòng của bảng — Pen gộp mọi đề nghị đã duyệt vào một bảng. */
+function RequestPurchaseRows({ request }: { request: PurchaseRequestDto }) {
   const { t } = useTranslation()
   const toast = useToast()
-  const [confirming, setConfirming] = useState(false)
-  const [requesting, setRequesting] = useState(false)
-  const canAct = CONFIRMABLE.has(purchase.status)
-
-  return (
-    <Card className="p-4">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="text-sm">
-          <span className="font-semibold text-foreground">#{purchase.id.slice(0, 8)}</span>{' '}
-          <span className="text-muted-foreground">
-            {purchase.supplierName || '—'} · {viDate(purchase.purchaseDate)} ·{' '}
-            {purchase.totalCost.amount.toLocaleString()} ₫
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          {isOverrunPending(request, purchase) && (
-            <span className="text-xs font-semibold text-status-dangerText">{t('features.purchases.overrun')}</span>
-          )}
-          <StatusTag status={purchase.status} />
-        </div>
-      </div>
-      <ul className="mb-3 space-y-1 text-sm">
-        {purchase.items.map((item) => (
-          <li key={item.id} className="flex justify-between">
-            <span>
-              {item.materialName}{' '}
-              <span className="text-xs text-muted-foreground">({item.unit})</span>
-            </span>
-            <span className="tabular">{item.purchasedQuantity}</span>
-          </li>
-        ))}
-      </ul>
-      {purchase.receiptFileIds.length > 0 && (
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <span className="lbl-mono">{t('features.purchases.receipts')}</span>
-          {purchase.receiptFileIds.map((fileId, index) => (
-            <Button
-              key={fileId}
-              size="sm"
-              variant="ghost"
-              onClick={async () => {
-                try {
-                  await openPurchaseReceipt(purchase.id, fileId)
-                } catch {
-                  toast(t('common.error'), 'alert')
-                }
-              }}
-            >
-              <Paperclip className="size-3.5" />
-              {`#${index + 1}`}
-            </Button>
-          ))}
-        </div>
-      )}
-      {canAct && (
-        <div className="flex justify-end gap-2">
-          <Button size="sm" variant="outline" onClick={() => setRequesting(true)}>
-            <MessageSquareWarning className="size-4" />
-            {t('features.purchases.requestInfo')}
-          </Button>
-          <Button size="sm" onClick={() => setConfirming(true)}>
-            <CheckCircle2 className="size-4" />
-            {t('features.purchases.confirmDelivery')}
-          </Button>
-        </div>
-      )}
-      {confirming && <ConfirmDialog request={request} purchase={purchase} onClose={() => setConfirming(false)} />}
-      {requesting && <RequestInfoDialog purchase={purchase} onClose={() => setRequesting(false)} />}
-    </Card>
-  )
-}
-
-function RequestPurchases({ requestId }: { requestId: string }) {
-  const { t } = useTranslation()
-  const { data: detail, isPending } = usePurchaseRequest(requestId)
+  const { data: detail, isPending } = usePurchaseRequest(request.id)
   const purchases = useMemo(() => detail?.purchases ?? [], [detail])
+  const [confirming, setConfirming] = useState<PurchaseDto | null>(null)
+  const [requesting, setRequesting] = useState<PurchaseDto | null>(null)
 
-  if (isPending) return <p className="lbl-mono">{t('common.loading')}</p>
-  if (!detail) return <p className="lbl-mono">{t('common.error')}</p>
-  if (purchases.length === 0)
-    return <EmptyState text={t('features.purchases.noPurchases')} />
+  if (isPending) {
+    return (
+      <li className="border-b border-[#F0F4EC] px-4 py-[10px] font-mono text-[10px] text-[#8AA298]">
+        {t('common.loading')}
+      </li>
+    )
+  }
+
+  if (purchases.length === 0) {
+    return (
+      <li className="flex items-center gap-3 border-b border-[#F0F4EC] px-4 py-[11px]">
+        <span className="w-[96px] shrink-0 rounded-[5px] bg-[#F3F6F1] px-[6px] py-[2px] font-mono text-[9px] font-bold text-[#52705F]">
+          #{request.id.slice(0, 8)}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-[11.5px] font-semibold text-[#0B2E1F]">
+          {request.workAreaName || '—'}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-[10.5px] text-[#A3B4A9]">
+          {t('features.purchases.noPurchases')}
+        </span>
+        <span className="w-[120px] shrink-0" />
+        <span className="w-[110px] shrink-0" />
+        <span className="w-[100px] shrink-0" />
+      </li>
+    )
+  }
 
   return (
-    <div className="space-y-3">
-      {purchases.map((purchase) => (
-        <PurchaseRow key={purchase.id} request={detail} purchase={purchase} />
-      ))}
-    </div>
+    <>
+      {purchases.map((purchase) => {
+        const canAct = CONFIRMABLE.has(purchase.status)
+        return (
+          <li
+            key={purchase.id}
+            className="flex w-full items-center gap-3 border-b border-[#F0F4EC] px-4 py-[11px] last:border-0"
+          >
+            <span className="w-[96px] shrink-0 rounded-[5px] bg-[#F3F6F1] px-[6px] py-[2px] font-mono text-[9px] font-bold text-[#52705F]">
+              #{purchase.id.slice(0, 8)}
+            </span>
+            <span className="min-w-0 flex-1 truncate text-[11.5px] font-semibold text-[#0B2E1F]">
+              {request.workAreaName || '—'}
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="truncate text-[11px] text-[#233A2E]">
+                {purchase.items[0]
+                  ? `${purchase.items[0].materialName} (${purchase.items[0].unit}) · ${purchase.items[0].purchasedQuantity}`
+                  : '—'}
+              </span>
+              <span className="truncate font-mono text-[9px] text-[#A3B4A9]">
+                {purchase.supplierName || '—'} · {viDate(purchase.purchaseDate)}
+              </span>
+            </span>
+            <span className="w-[120px] shrink-0 text-right font-mono text-[11px] font-bold text-[#0B2E1F]">
+              {purchase.totalCost.amount.toLocaleString('vi-VN')} ₫
+            </span>
+            <span className="flex w-[110px] shrink-0 flex-col gap-[3px]">
+              <span
+                className={cn(
+                  'inline-flex w-fit items-center rounded-full border px-[9px] py-1 text-[10px] font-semibold',
+                  PILL[purchase.status] ?? 'border-[#E4EAE0] bg-[#F3F6F1] text-[#6B8175]',
+                )}
+              >
+                {statusLabel(t, purchase.status)}
+              </span>
+              {isOverrunPending(request, purchase) && (
+                <span className="text-[9px] font-semibold text-[#A33F37]">{t('features.purchases.overrun')}</span>
+              )}
+            </span>
+            <span className="flex w-[100px] shrink-0 items-center justify-end gap-[4px]">
+              {purchase.receiptFileIds.length > 0 && (
+                <button
+                  type="button"
+                  title={t('features.purchases.receipts')}
+                  aria-label={t('features.purchases.receipts')}
+                  onClick={async () => {
+                    try {
+                      await openPurchaseReceipt(purchase.id, purchase.receiptFileIds[0])
+                    } catch {
+                      toast(t('common.error'), 'alert')
+                    }
+                  }}
+                  className="grid size-6 place-items-center rounded-[7px] text-[#5C7468] transition-colors hover:bg-[#EDF4EA] hover:text-[#0A5C36]"
+                >
+                  <Paperclip className="size-[11px]" aria-hidden />
+                </button>
+              )}
+              {canAct && (
+                <>
+                  <button
+                    type="button"
+                    title={t('features.purchases.requestInfo')}
+                    aria-label={t('features.purchases.requestInfo')}
+                    onClick={() => setRequesting(purchase)}
+                    className="grid size-6 place-items-center rounded-[7px] border border-[#E7EEE3] bg-white text-[#8A6412] transition-colors hover:bg-[#FCF3DE]"
+                  >
+                    <MessageSquareWarning className="size-[11px]" aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirming(purchase)}
+                    className="flex h-6 items-center gap-[4px] whitespace-nowrap rounded-[7px] bg-[#0A5C36] px-2 text-[9.5px] font-bold text-white transition-colors hover:bg-[#0D7344]"
+                  >
+                    <PackageCheck className="size-[11px]" aria-hidden />
+                    {t('features.purchases.confirmDelivery')}
+                  </button>
+                </>
+              )}
+            </span>
+          </li>
+        )
+      })}
+      {confirming && (
+        <ConfirmDialog request={request} purchase={confirming} onClose={() => setConfirming(null)} />
+      )}
+      {requesting && <RequestInfoDialog purchase={requesting} onClose={() => setRequesting(null)} />}
+    </>
   )
 }
 
@@ -326,26 +376,53 @@ export default function PurchaseConfirmPage() {
   return (
     <div>
       <PageHeader title={t('features.purchases.confirmTitle')} sub={t('features.purchases.confirmSub')} />
-      {isPending ? (
-        <p className="lbl-mono">{t('common.loading')}</p>
-      ) : relevant.length === 0 ? (
-        <EmptyState text={t('features.purchases.noApproved')} />
-      ) : (
-        <div className="space-y-6">
-          {relevant.map((request) => (
-            <Card key={request.id} className="p-5">
-              <div className="mb-3 flex items-center justify-between">
-                <div>
-                  <p className="font-semibold text-foreground">#{request.id.slice(0, 8)}</p>
-                  <p className="text-xs text-muted-foreground">{request.workAreaName}</p>
-                </div>
-                <StatusTag status={request.status} />
-              </div>
-              <RequestPurchases requestId={request.id} />
-            </Card>
-          ))}
+
+      <section className="w-full overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]">
+        <div className="flex w-full items-center justify-between gap-3 px-4 py-[14px]">
+          <span className="text-[9.5px] font-semibold uppercase tracking-[1.1px] text-[#8C9F94]">
+            {t('features.purchases.confirmCardHead', { defaultValue: 'Đề nghị đã duyệt' })}
+          </span>
+          <span className="flex w-fit items-center rounded-full bg-[#F7F4E7] px-[9px] py-1 text-[10px] font-bold text-[#9A6A0C]">
+            {t('features.purchases.confirmChip', {
+              defaultValue: '{{count}} đề nghị',
+              count: relevant.length,
+            })}
+          </span>
         </div>
-      )}
+        <div className="h-px w-full bg-[#ECF1E9]" />
+        <div className="flex w-full items-center gap-3 bg-[#F7F9F5] px-4 py-[10px]">
+          <span className={cn(TH, 'w-[96px] shrink-0')}>{t('features.purchases.code')}</span>
+          <span className={cn(TH, 'min-w-0 flex-1')}>{t('features.purchases.area')}</span>
+          <span className={cn(TH, 'min-w-0 flex-1')}>
+            {t('features.purchases.buyerSupplier', { defaultValue: 'Người mua · nhà cung cấp' })}
+          </span>
+          <span className={cn(TH, 'w-[120px] shrink-0 text-right')}>{t('features.purchases.amount')}</span>
+          <span className={cn(TH, 'w-[110px] shrink-0')}>{t('common.status')}</span>
+          <span className={cn(TH, 'w-[100px] shrink-0 text-right')}>{t('common.actions')}</span>
+        </div>
+
+        {isPending ? (
+          <p className="py-10 text-center font-mono text-xs text-[#8AA298]">{t('common.loading')}</p>
+        ) : relevant.length === 0 ? (
+          <div className="py-8">
+            <EmptyState text={t('features.purchases.noApproved')} />
+          </div>
+        ) : (
+          <ul className="flex w-full flex-col">
+            {relevant.map((request) => (
+              <RequestPurchaseRows key={request.id} request={request} />
+            ))}
+          </ul>
+        )}
+
+        <div className="flex w-full items-center justify-between border-t border-[#ECF1E9] px-4 py-[11px]">
+          <span className="text-[10.5px] text-[#96AAA0]">
+            {t('features.purchases.confirmHint', {
+              defaultValue: 'Chỉ sau bước xác nhận này kho mới tăng (BR-26).',
+            })}
+          </span>
+        </div>
+      </section>
     </div>
   )
 }

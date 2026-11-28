@@ -86,7 +86,7 @@ export const NAV: Record<Role, NavGroup[]> = {
   ],
   MATERIAL_OFFICER: [
     {
-      section: '',
+      section: 'nav.section.overview',
       items: [
         { label: 'nav.material-officer.dashboard', to: '/material-officer', icon: 'dashboard' },
         { label: 'nav.material-officer.material-needs', to: '/material-officer/material-needs', icon: 'cart' },
@@ -95,7 +95,14 @@ export const NAV: Record<Role, NavGroup[]> = {
         { label: 'nav.material-officer.material-reports', to: '/material-officer/material-reports', icon: 'checklist' },
         { label: 'nav.material-officer.support-materials', to: '/material-officer/support-materials', icon: 'lifebuoy' },
         { label: 'nav.material-officer.categories', to: '/material-officer/categories', icon: 'tags' },
+        // Danh mục chuẩn (danh sách vật tư) — Pen không vẽ mục này trong menu
+        // nhưng màn vẫn tồn tại và cần lối vào.
         { label: 'nav.material-officer.materials', to: '/material-officer/materials', icon: 'materials' },
+      ],
+    },
+    {
+      section: 'nav.section.materials',
+      items: [
         {
           label: 'nav.material-officer.purchases',
           to: '/material-officer/purchases',

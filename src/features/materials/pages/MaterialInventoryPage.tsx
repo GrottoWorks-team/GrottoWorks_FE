@@ -7,13 +7,12 @@ import { useTranslation } from 'react-i18next'
 import {
   AlertCircle,
   AlertTriangle,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Filter,
   History,
   Layers,
   Plus,
+  SlidersHorizontal,
 } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { EmptyState } from '@/components/shared/EmptyState'
@@ -34,9 +33,6 @@ import { SelfPurchaseDialog } from './SelfPurchaseDialog'
 import { useSelfPurchases } from '../selfPurchaseApi'
 import { AreaDetailDialog } from '@/features/areas/components/AreaDetailDialog'
 import { useParishDistributions } from '@/features/warehouse/api'
-
-const SELECT_CLS =
-  'flex h-9 rounded-md border border-border bg-card px-2.5 py-1 text-xs text-foreground transition-colors focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/30'
 
 export default function MaterialInventoryPage() {
   const { t } = useTranslation()
@@ -124,303 +120,312 @@ export default function MaterialInventoryPage() {
   }, [rows])
 
   return (
-    <div className="space-y-6">
+    <div>
       <PageHeader
         title={t('features.inventory.title')}
         sub={t('features.inventory.sub')}
         actions={
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              onClick={() => setAdjustOpen(true)}
-              className="flex items-center gap-2"
+          <>
+            <select
+              className="h-[38px] max-w-44 rounded-[11px] border border-[#DBE5D6] bg-white px-3 text-[12px] font-semibold text-[#2C463A] focus-visible:outline-none focus-visible:border-[#0A5C36]"
+              value={selectedSeason}
+              aria-label={t('features.inventory.allSeasons')}
+              onChange={(e) => {
+                setSelectedSeason(e.target.value)
+                setPage(1)
+              }}
             >
-              <Filter className="size-4" />
+              <option value="">{t('features.inventory.allSeasons')}</option>
+              {seasons.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => setAdjustOpen(true)}
+              className="flex h-[38px] items-center gap-[7px] rounded-[11px] border border-[#DBE5D6] bg-white px-3 text-[12px] font-semibold text-[#2C463A] transition-colors hover:bg-[#F4F8F1]"
+            >
+              <SlidersHorizontal className="size-[13px] text-[#3F7F5B]" aria-hidden />
               {t('features.inventory.adjustBtn')}
-            </Button>
-            <Button
-              variant="outline"
+            </button>
+            <button
+              type="button"
               onClick={() => setSelfPurchaseOpen(true)}
               disabled={!selectedWorkArea}
               title={!selectedWorkArea ? t('features.selfPurchase.chooseAreaFirst') : undefined}
-              className="flex items-center gap-2"
+              className="flex h-[38px] items-center gap-[7px] rounded-[11px] bg-[#0A5C36] px-3 text-[12px] font-bold text-white shadow-[0px_6px_14px_#0A5C362E] transition-colors hover:bg-[#0D7344] disabled:opacity-55"
             >
-              <Plus className="size-4" />
+              <Plus className="size-[13px] text-[#F2D07A]" aria-hidden />
               {t('features.selfPurchase.entryBtn')}
-            </Button>
-          </div>
+            </button>
+          </>
         }
       />
 
-      {pendingCount > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
-          <span>
-            {t('features.inventory.pendingDistributions', { count: pendingCount })}
-          </span>
-          <a href="/material-officer/distributions" className="font-semibold underline">
-            {t('features.inventory.openDistributions')}
-          </a>
-        </div>
-      )}
-
-      {/* Vật tư người khác tự mua — chỉ hiện khi đã chọn khu (cần scope để ghi nhận). */}
-      {selectedWorkArea && selfPurchases.length > 0 && (
-        <div className="rounded-card border border-border bg-card p-4">
-          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-            <p className="text-sm font-semibold text-foreground">{t('features.selfPurchase.recentTitle')}</p>
-            <span className="tabular text-xs text-muted-foreground">
-              {t('features.selfPurchase.recentTotal', { count: selfPurchases.length, amount: formatVnd(selfPurchaseTotal) })}
+      <div className="flex w-full flex-col gap-[16px]">
+        {pendingCount > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[#EDD9A6] bg-[#FCF3DE] p-[9px_12px]">
+            <span className="text-[10.5px] text-[#8A6412]">
+              {t('features.inventory.pendingDistributions', { count: pendingCount })}
             </span>
+            <a href="/material-officer/distributions" className="text-[10.5px] font-bold text-[#9A6A0C] underline">
+              {t('features.inventory.openDistributions')}
+            </a>
           </div>
-          <ul className="divide-y divide-border text-sm">
-            {selfPurchases.slice(0, 5).map((receipt) => (
-              <li key={receipt.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
-                <span className="truncate">
-                  {receipt.purchaseDate} · {receipt.buyerName}
-                  {receipt.supplierName ? ` · ${receipt.supplierName}` : ''}
-                </span>
-                <span className="tabular text-xs text-muted-foreground">
-                  {t('features.selfPurchase.lineCount', { count: receipt.items.length })} · {formatVnd(receipt.totalCost)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {/* Bộ lọc thanh công cụ */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-card p-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Filter className="size-4 text-muted-foreground ml-1" />
-
-          {/* Lọc theo mùa */}
-          <select
-            className={SELECT_CLS}
-            value={selectedSeason}
-            onChange={(e) => {
-              setSelectedSeason(e.target.value)
-              setPage(1)
-            }}
-          >
-            <option value="">{t('features.inventory.allSeasons')}</option>
-            {seasons.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name} ({s.year})
-              </option>
-            ))}
-          </select>
-
-          {/* Lọc theo khu vực */}
-          <select
-            className={SELECT_CLS}
-            value={selectedWorkArea}
-            onChange={(e) => {
-              setSelectedWorkArea(e.target.value)
-              setPage(1)
-            }}
-          >
-            <option value="">{t('features.inventory.allWorkAreas')}</option>
-            {myAreas.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name?.trim() || t('features.areas.areaFallback', { id: a.id.slice(0, 8) })}
-              </option>
-            ))}
-          </select>
-
-          {/* Lọc theo vật tư */}
-          <select
-            className={SELECT_CLS}
-            value={selectedMaterial}
-            onChange={(e) => {
-              setSelectedMaterial(e.target.value)
-              setPage(1)
-            }}
-          >
-            <option value="">{t('features.inventory.allMaterials')}</option>
-            {catalogMaterials.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.code} - {m.name}
-              </option>
-            ))}
-          </select>
-
-          {/* Toggle onlyShortage */}
-          <label className="flex cursor-pointer select-none items-center gap-2 rounded-md border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted/50">
-            <input
-              type="checkbox"
-              checked={onlyShortage}
-              onChange={(e) => {
-                setOnlyShortage(e.target.checked)
-                setPage(1)
-              }}
-              className="size-3.5 rounded border-border text-primary focus:ring-primary/30"
-            />
-            <span className="flex items-center gap-1.5">
-              <AlertTriangle className={`size-3.5 ${onlyShortage ? 'text-red-500' : 'text-muted-foreground'}`} />
-              {t('features.inventory.onlyShortage')}
-            </span>
-          </label>
-        </div>
-
-        {totalShortageCount > 0 && (
-          <span className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
-            <AlertTriangle className="size-3.5" />
-            {t('features.inventory.shortageBadge', { count: totalShortageCount, unit: t('features.materials.name') })}
-          </span>
         )}
-      </div>
 
-      {/* Data Table */}
-      <div className="overflow-hidden rounded-card border border-border bg-card">
-        {isPending ? (
-          <div className="p-8 text-center text-sm text-muted-foreground">{t('common.loading')}</div>
-        ) : isError ? (
-          <div className="p-8 text-center text-sm text-destructive">
-            <AlertCircle className="mx-auto size-8 text-destructive/80 mb-2" />
-            <p>{t('features.inventory.loadError')}</p>
-            <Button variant="outline" size="sm" onClick={() => refetch()} className="mt-4">
-              {t('common.retry')}
-            </Button>
-          </div>
-        ) : rows.length === 0 ? (
-          <EmptyState text={t('features.inventory.empty')} />
-        ) : (
-          <>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-border bg-muted/40 text-xs font-semibold uppercase text-muted-foreground">
-                  <tr>
-                    <th scope="col" className="px-4 py-3">{t('features.inventory.colWorkArea')}</th>
-                    <th scope="col" className="px-4 py-3">{t('features.inventory.colMaterial')}</th>
-                    <th scope="col" className="px-4 py-3 text-center">{t('features.inventory.colUnit')}</th>
-                    <th scope="col" className="px-4 py-3 text-right">{t('features.inventory.colRequired')}</th>
-                    <th scope="col" className="px-4 py-3 text-right">{t('features.inventory.colAvailable')}</th>
-                    <th scope="col" className="px-4 py-3 text-right">{t('features.inventory.colAllocated')}</th>
-                    <th scope="col" className="px-4 py-3 text-right">{t('features.inventory.colUnallocated')}</th>
-                    <th scope="col" className="px-4 py-3 text-center">{t('features.inventory.colShortage')}</th>
-                    <th scope="col" className="px-4 py-3 text-center">{t('common.actions')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {rows.map((row) => {
-                    const isShortage = row.shortage > 0
-
-                    return (
-                      <tr
-                        key={`${row.workAreaId}-${row.materialId}`}
-                        className={`transition-colors hover:bg-muted/30 ${
-                          isShortage ? 'bg-red-50/20 dark:bg-red-950/10' : ''
-                        }`}
-                      >
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-1.5 font-medium text-foreground">
-                            <Layers className="size-3.5 text-muted-foreground shrink-0" />
-                            <span>{row.workAreaName || row.workAreaId}</span>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex flex-col">
-                            <span className="font-semibold text-foreground">{row.materialName}</span>
-                            <span className="font-mono text-xs text-muted-foreground">{row.materialCode}</span>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 text-center">
-                          <span className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-                            {row.unit}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 text-right tabular font-mono text-foreground">
-                          {row.required}
-                        </td>
-                        <td className="px-4 py-3 text-right tabular font-mono font-medium text-foreground">
-                          {row.confirmedAvailable}
-                        </td>
-                        <td className="px-4 py-3 text-right tabular font-mono text-muted-foreground">
-                          {row.allocated}
-                        </td>
-                        <td className="px-4 py-3 text-right tabular font-mono text-foreground">
-                          {row.unallocated}
-                        </td>
-                        <td className="px-4 py-3 text-center">
-                          {isShortage ? (
-                            <span className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-red-100/80 px-2.5 py-0.5 text-xs font-bold text-red-700 dark:border-red-800 dark:bg-red-950/60 dark:text-red-300">
-                              <AlertTriangle className="size-3.5 text-red-600 dark:text-red-400" />
-                              {row.shortage} {row.unit}
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-                              <CheckCircle2 className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-                              {t('features.inventory.sufficientBadge')}
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-center">
-                          <div className="flex items-center justify-center gap-1">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => setHistoryTarget(row)}
-                              className="h-8 gap-1.5 px-2 text-xs font-medium text-primary hover:bg-primary/10 hover:text-primary"
-                            >
-                              <History className="size-3.5" />
-                              {t('features.inventory.viewHistory')}
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => setDetailAreaId(row.workAreaId)}
-                              className="h-8 gap-1.5 px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
-                            >
-                              <Layers className="size-3.5" />
-                              {t('features.inventory.viewRequirements')}
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
+        {/* Vật tư người khác tự mua — chỉ hiện khi đã chọn khu (cần scope để ghi nhận). */}
+        {selectedWorkArea && selfPurchases.length > 0 && (
+          <section className="w-full overflow-hidden rounded-[14px] border border-[#E3EAE0] bg-white">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-[12px]">
+              <span className="font-mono text-[9px] font-semibold uppercase tracking-[1.1px] text-[#8C9F94]">
+                {t('features.selfPurchase.recentTitle')}
+              </span>
+              <span className="font-mono text-[10px] text-[#7C9287]">
+                {t('features.selfPurchase.recentTotal', { count: selfPurchases.length, amount: formatVnd(selfPurchaseTotal) })}
+              </span>
             </div>
+            <div className="h-px w-full bg-[#ECF1E9]" />
+            <ul className="flex w-full flex-col">
+              {selfPurchases.slice(0, 5).map((receipt) => (
+                <li
+                  key={receipt.id}
+                  className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F0F4EC] px-4 py-[9px] text-[10.5px] last:border-0"
+                >
+                  <span className="truncate text-[#233A2E]">
+                    {receipt.purchaseDate} · {receipt.buyerName}
+                    {receipt.supplierName ? ` · ${receipt.supplierName}` : ''}
+                  </span>
+                  <span className="font-mono text-[10px] text-[#7C9287]">
+                    {t('features.selfPurchase.lineCount', { count: receipt.items.length })} · {formatVnd(receipt.totalCost)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
-            {/* Phân trang */}
-            <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border px-4 py-3 text-xs text-muted-foreground">
-              <span>
-                {t('features.inventory.paginationInfo', {
-                  from: (pageInfo.page - 1) * pageInfo.size + 1,
-                  to: Math.min(pageInfo.page * pageInfo.size, pageInfo.totalItems),
-                  total: pageInfo.totalItems,
+        <section id="mo-inventory-card" className="w-full overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]">
+          <div className="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-[14px]">
+            <span className="text-[9.5px] font-semibold uppercase tracking-[1.1px] text-[#8C9F94]">
+              {t('features.inventory.cardHead', { defaultValue: 'Cân đối tồn kho' })}
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                className="h-[26px] max-w-[190px] rounded-[8px] border border-[#E7EEE3] bg-[#F7F9F5] px-2 text-[10px] text-[#6B8175]"
+                value={selectedWorkArea}
+                aria-label={t('features.inventory.allWorkAreas')}
+                onChange={(e) => {
+                  setSelectedWorkArea(e.target.value)
+                  setPage(1)
+                }}
+              >
+                <option value="">{t('features.inventory.allWorkAreas')}</option>
+                {myAreas.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name?.trim() || t('features.areas.areaFallback', { id: a.id.slice(0, 8) })}
+                  </option>
+                ))}
+              </select>
+              <select
+                className="h-[26px] max-w-[190px] rounded-[8px] border border-[#E7EEE3] bg-[#F7F9F5] px-2 text-[10px] text-[#6B8175]"
+                value={selectedMaterial}
+                aria-label={t('features.inventory.allMaterials')}
+                onChange={(e) => {
+                  setSelectedMaterial(e.target.value)
+                  setPage(1)
+                }}
+              >
+                <option value="">{t('features.inventory.allMaterials')}</option>
+                {catalogMaterials.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.code} - {m.name}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => {
+                  setOnlyShortage((v) => !v)
+                  setPage(1)
+                }}
+                aria-pressed={onlyShortage}
+                className={`flex h-[26px] items-center gap-[5px] rounded-full border px-[9px] text-[10px] font-semibold transition-colors ${
+                  onlyShortage
+                    ? 'border-[#EFCFC7] bg-[#FBEDEA] text-[#A33F37]'
+                    : 'border-[#E7EEE3] bg-[#F7F9F5] text-[#8AA298] hover:text-[#0B2E1F]'
+                }`}
+              >
+                <AlertTriangle className="size-[10px]" aria-hidden />
+                {t('features.inventory.onlyShortage')}
+              </button>
+              <span
+                className={`flex w-fit items-center rounded-full px-[9px] py-1 text-[10px] font-bold ${
+                  totalShortageCount ? 'bg-[#FBEDEA] text-[#A33F37]' : 'bg-[#F1F6EE] text-[#4F7A61]'
+                }`}
+              >
+                {t('features.inventory.shortageCountChip', {
+                  defaultValue: '{{count}} thiếu hụt',
+                  count: totalShortageCount,
                 })}
               </span>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={pageInfo.page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="h-8 w-8 p-0"
-                >
-                  <ChevronLeft className="size-4" />
-                </Button>
-                <span className="px-2 font-medium text-foreground">
-                  {t('features.inventory.pageCurrent', {
-                    current: pageInfo.page,
-                    total: pageInfo.totalPages,
+            </div>
+          </div>
+          <div className="h-px w-full bg-[#ECF1E9]" />
+          <div className="flex w-full items-center gap-[10px] bg-[#F7F9F5] px-4 py-[10px]">
+            <span className="min-w-0 flex-1 whitespace-nowrap font-mono text-[9px] font-semibold uppercase tracking-[1px] text-[#8C9F94]">
+              {t('features.inventory.colWorkArea')}
+            </span>
+            <span className="min-w-0 flex-1 whitespace-nowrap font-mono text-[9px] font-semibold uppercase tracking-[1px] text-[#8C9F94]">
+              {t('features.inventory.colMaterial')}
+            </span>
+            <span className="w-[60px] shrink-0 whitespace-nowrap font-mono text-[9px] font-semibold uppercase tracking-[1px] text-[#8C9F94]">
+              {t('features.inventory.colUnit')}
+            </span>
+            <span className="w-[72px] shrink-0 whitespace-nowrap text-right font-mono text-[9px] font-semibold uppercase tracking-[1px] text-[#8C9F94]">
+              {t('features.inventory.colRequired')}
+            </span>
+            <span className="w-[72px] shrink-0 whitespace-nowrap text-right font-mono text-[9px] font-semibold uppercase tracking-[1px] text-[#8C9F94]">
+              {t('features.inventory.colAvailable')}
+            </span>
+            <span className="w-[72px] shrink-0 whitespace-nowrap text-right font-mono text-[9px] font-semibold uppercase tracking-[1px] text-[#8C9F94]">
+              {t('features.inventory.colAllocated')}
+            </span>
+            <span className="w-[112px] shrink-0 whitespace-nowrap font-mono text-[9px] font-semibold uppercase tracking-[1px] text-[#8C9F94]">
+              {t('features.inventory.colShortage')}
+            </span>
+            <span className="w-[92px] shrink-0 whitespace-nowrap text-right font-mono text-[9px] font-semibold uppercase tracking-[1px] text-[#8C9F94]">
+              {t('common.actions')}
+            </span>
+          </div>
+
+          {isPending ? (
+            <p className="py-10 text-center font-mono text-xs text-[#8AA298]">{t('common.loading')}</p>
+          ) : isError ? (
+            <div className="py-10 text-center">
+              <AlertCircle className="mx-auto mb-2 size-8 text-[#B4483F]/80" aria-hidden />
+              <p className="text-[11.5px] text-[#B4483F]">{t('features.inventory.loadError')}</p>
+              <Button variant="outline" size="sm" onClick={() => refetch()} className="mt-4">
+                {t('common.retry')}
+              </Button>
+            </div>
+          ) : rows.length === 0 ? (
+            <div className="py-8">
+              <EmptyState text={t('features.inventory.empty')} />
+            </div>
+          ) : (
+            <>
+              <ul className="flex w-full flex-col">
+                {rows.map((row) => {
+                  const isShortage = row.shortage > 0
+                  return (
+                    <li
+                      key={`${row.workAreaId}-${row.materialId}`}
+                      className="flex w-full items-center gap-[10px] border-b border-[#F0F4EC] px-4 py-[11px] transition-colors last:border-0 hover:bg-[#FAFCF8]"
+                    >
+                      <span className="flex min-w-0 flex-1 items-center gap-[6px]">
+                        <Layers className="size-[12px] shrink-0 text-[#A3B4A9]" aria-hidden />
+                        <span className="min-w-0 truncate text-[11px] text-[#2C463A]">
+                          {row.workAreaName || row.workAreaId}
+                        </span>
+                      </span>
+                      <span className="flex min-w-0 flex-1 items-center gap-[7px]">
+                        <span className="w-fit shrink-0 rounded-[5px] bg-[#F3F6F1] px-[6px] py-[2px] font-mono text-[8.5px] font-bold tracking-[0.5px] text-[#52705F]">
+                          {row.materialCode}
+                        </span>
+                        <span className="min-w-0 truncate text-[11.5px] font-semibold text-[#0B2E1F]">
+                          {row.materialName}
+                        </span>
+                      </span>
+                      <span className="w-[60px] shrink-0 font-mono text-[10px] text-[#7C9287]">{row.unit}</span>
+                      <span className="w-[72px] shrink-0 text-right font-mono text-[11px] text-[#233A2E]">
+                        {row.required}
+                      </span>
+                      <span className="w-[72px] shrink-0 text-right font-mono text-[11px] font-semibold text-[#233A2E]">
+                        {row.confirmedAvailable}
+                      </span>
+                      <span className="w-[72px] shrink-0 text-right font-mono text-[11px] text-[#7C9287]">
+                        {row.allocated}
+                      </span>
+                      <span className="w-[112px] shrink-0">
+                        <span
+                          className={`inline-flex items-center rounded-full border px-2 py-[3px] text-[9.5px] font-semibold ${
+                            isShortage
+                              ? 'border-[#EFCFC7] bg-[#FBEDEA] text-[#A33F37]'
+                              : 'border-[#CBE3D2] bg-[#E9F4EC] text-[#1B6B45]'
+                          }`}
+                        >
+                          {isShortage ? (
+                            <>
+                              {t('features.inventory.shortagePrefix', { defaultValue: 'Thiếu' })} {row.shortage} {row.unit}
+                            </>
+                          ) : (
+                            t('features.inventory.sufficientBadge')
+                          )}
+                        </span>
+                      </span>
+                      <span className="flex w-[92px] shrink-0 items-center justify-end gap-[4px]">
+                        <button
+                          type="button"
+                          onClick={() => setHistoryTarget(row)}
+                          title={t('features.inventory.viewHistory')}
+                          aria-label={t('features.inventory.viewHistory')}
+                          className="grid size-6 place-items-center rounded-[7px] text-[#5C7468] transition-colors hover:bg-[#EDF4EA] hover:text-[#0A5C36]"
+                        >
+                          <History className="size-[12px]" aria-hidden />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDetailAreaId(row.workAreaId)}
+                          title={t('features.inventory.viewRequirements')}
+                          aria-label={t('features.inventory.viewRequirements')}
+                          className="grid size-6 place-items-center rounded-[7px] text-[#5C7468] transition-colors hover:bg-[#EDF4EA] hover:text-[#0A5C36]"
+                        >
+                          <Layers className="size-[12px]" aria-hidden />
+                        </button>
+                      </span>
+                    </li>
+                  )
+                })}
+              </ul>
+
+              <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#ECF1E9] px-4 py-[11px]">
+                <span className="text-[10.5px] text-[#96AAA0]">
+                  {t('features.inventory.paginationInfo', {
+                    from: (pageInfo.page - 1) * pageInfo.size + 1,
+                    to: Math.min(pageInfo.page * pageInfo.size, pageInfo.totalItems),
+                    total: pageInfo.totalItems,
                   })}
                 </span>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={pageInfo.page >= pageInfo.totalPages}
-                  onClick={() => setPage((p) => p + 1)}
-                  className="h-8 w-8 p-0"
-                >
-                  <ChevronRight className="size-4" />
-                </Button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={pageInfo.page <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    aria-label={t('common.previous', { defaultValue: 'Trước' })}
+                    className="grid size-6 place-items-center rounded-[7px] border border-[#DBE5D6] bg-white text-[#3F7F5B] disabled:opacity-40"
+                  >
+                    <ChevronLeft className="size-3" aria-hidden />
+                  </button>
+                  <span className="font-mono text-[10px] text-[#6B8175]">
+                    {pageInfo.page}/{Math.max(1, pageInfo.totalPages)}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={pageInfo.page >= pageInfo.totalPages}
+                    onClick={() => setPage((p) => p + 1)}
+                    aria-label={t('common.next', { defaultValue: 'Sau' })}
+                    className="grid size-6 place-items-center rounded-[7px] border border-[#DBE5D6] bg-white text-[#3F7F5B] disabled:opacity-40"
+                  >
+                    <ChevronRight className="size-3" aria-hidden />
+                  </button>
+                </div>
               </div>
-            </div>
-          </>
-        )}
+            </>
+          )}
+        </section>
       </div>
 
       {/* D1b: Dialog điều chỉnh tồn kho (hỏng / mất / thanh lý) */}
@@ -447,11 +452,7 @@ export default function MaterialInventoryPage() {
       />
 
       {/* Chi tiết khu vực & Nhu cầu vật tư (E1, E2, E3, E4) */}
-      <AreaDetailDialog
-        areaId={detailAreaId}
-        open={Boolean(detailAreaId)}
-        onClose={() => setDetailAreaId(null)}
-      />
+      <AreaDetailDialog areaId={detailAreaId} open={Boolean(detailAreaId)} onClose={() => setDetailAreaId(null)} />
 
       {/* Vật tư người khác tự mua (26/11/2026) */}
       {selfPurchaseOpen && selectedWorkArea && (

@@ -905,7 +905,7 @@
   "shell.roleNote.PARISH": "Quản trị hệ thống (chỉ xem nghiệp vụ): theo dõi giáo xứ, mùa Giáng sinh và khu vực; quản lý tài khoản, danh mục và cấu hình dùng chung.",
   "shell.roleNote.COMMUNITY": "Điều phối cả giáo xứ trong mùa: nắm tiến độ từng khu, duyệt yêu cầu mua và tổng kết sau mùa.",
   "shell.roleNote.LEADER": "Phụ trách khu được giao: lập công việc, phân công tình nguyện viên, ghi giờ đóng góp và chốt kết quả khu.",
-  "shell.roleNote.MATERIAL_OFFICER": "Quản lý vật tư của giáo xứ: đề xuất và xác nhận mua, ghi nhận quyên góp, đồ mượn và phân bổ về khu.",
+  "shell.roleNote.MATERIAL_OFFICER": "Quản lý vật tư giáo xứ: đề xuất và xác nhận mua, ghi nhận quyên góp và phân bổ về khu.",
   "shell.collapseSidebar": "Thu gọn menu",
   "shell.expandSidebar": "Mở rộng menu",
   "shell.feed.assignedLeader": "Bạn được phân công phụ trách khu {{area}}",
@@ -1354,5 +1354,12 @@
   "features.timesheets.pendingCorrectionsHint": "Yêu cầu điều chỉnh giờ",
   "features.timesheets.totalHoursHint": "Trong khu vực này",
   "features.timesheets.emptyHint": "Đơn điểm danh và yêu cầu sửa giờ của tình nguyện viên trong khu sẽ hiện tại đây.",
-  "builder.saveBuild": "Lưu bản dựng"
+  "builder.saveBuild": "Lưu bản dựng",
+  "features.materialReports.cardHead": "Báo cáo vật tư",
+  "features.materialReports.countChip": "{{count}} báo cáo",
+  "features.materialReports.colTask": "Nhiệm vụ",
+  "features.materialReports.emptyHint": "Báo cáo sau thi công của tình nguyện viên sẽ xuất hiện tại đây để bạn xác nhận.",
+  "features.materialReports.footNote": "Chỉ tính báo cáo của việc đã hoàn thành (BR-44).",
+  "features.warehouse.distributionLinesCol": "Vật tư phân xuống",
+  "features.warehouse.distributionFoot": "nguồn từ mua hàng"
 }

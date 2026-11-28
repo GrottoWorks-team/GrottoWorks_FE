@@ -629,5 +629,14 @@
   "features.materials.needsSub": "Bảng tổng hợp các mặt hàng phát sinh thiếu hụt trên toàn giáo xứ để lập dự toán và kế hoạch mua sắm",
   "features.materials.needsLoadError": "Không thể tải danh sách tổng hợp nhu cầu mua vật tư.",
   "features.materials.needsEmpty": "Không có nhu cầu mua sắm thiếu hụt nào phù hợp với bộ lọc.",
-  "features.materials.pagination": "Hiển thị {{from}} - {{to}} trong tổng số {{total}} nhu cầu"
+  "features.materials.pagination": "Hiển thị {{from}} - {{to}} trong tổng số {{total}} nhu cầu",
+  "features.allocations.statCountHint": "Trong mùa hiện tại",
+  "features.allocations.statQtyHint": "Cộng mọi dòng vật tư",
+  "features.allocations.statStockHint": "Còn hàng chưa cấp",
+  "features.allocations.historyHead": "Lịch sử phân bổ",
+  "features.allocations.historyChip": "{{count}} lượt",
+  "features.allocations.historyFoot": "Số khả dụng trừ ngay khi phiếu được tạo.",
+  "features.allocations.emptyHint": "Phiếu phân bổ vật tư về nhiệm vụ sẽ xuất hiện tại đây.",
+  "features.purchases.estimatedTotal": "Tổng dự toán {{amount}}",
+  "features.purchases.amount": "Số tiền"
 }

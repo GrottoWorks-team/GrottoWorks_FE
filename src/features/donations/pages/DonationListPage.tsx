@@ -461,7 +461,7 @@ export default function DonationListPage() {
           </div>
 
           <div className="flex w-full shrink-0 flex-col gap-[14px] xl:w-[300px]">
-            <section className="w-full overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]">
+            <section id="mo-donations-card" className="w-full overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]">
               <div className="flex w-full items-center px-4 py-[14px]">
                 <span className="font-mono text-[9px] font-semibold uppercase tracking-[1.1px] text-[#8C9F94]">
                   {t('features.donations.needsTitle')}

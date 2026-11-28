@@ -415,6 +415,165 @@ export default function DistributionListPage() {
     },
   ]
 
+  // MO (khu nhận) theo bản Pen "Vật tư — Phiếu Phân Xuống": một thẻ gọn, không
+  // thống kê/aside vì MO chỉ cần xác nhận số nhận.
+  if (isOfficer) {
+    return (
+      <div>
+        <PageHeader
+          title={t('features.warehouse.distributionTitle')}
+          sub={t('features.warehouse.distributionSub')}
+        />
+
+        <section
+          id="mo-distribution-card"
+          className="w-full overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]"
+        >
+          <div className="flex w-full flex-wrap items-center justify-between gap-2 px-4 py-[14px]">
+            <span className="text-[9.5px] font-semibold uppercase tracking-[1.1px] text-[#8C9F94]">
+              {t('features.warehouse.distributionHead', { defaultValue: 'Phiếu phân xuống' })}
+            </span>
+            <div className="flex items-center gap-2">
+              <span className="flex w-fit items-center rounded-full bg-[#F1F6EE] px-[9px] py-1 text-[10px] font-bold text-[#4F7A61]">
+                {t('features.warehouse.distributionChip', { defaultValue: '{{count}} phiếu', count: pageInfo.totalItems })}
+              </span>
+              <select
+                aria-label={t('features.warehouse.allStatuses')}
+                className="h-[26px] rounded-[8px] border border-[#E7EEE3] bg-[#F7F9F5] px-2 text-[10px] text-[#6B8175]"
+                value={status}
+                onChange={(event) => {
+                  setStatus(event.target.value as ParishDistributionStatus | '')
+                  setPage(1)
+                }}
+              >
+                <option value="">{t('features.warehouse.allStatuses')}</option>
+                <option value="IN_TRANSIT">{t('features.warehouse.status.IN_TRANSIT')}</option>
+                <option value="RECEIVED">{t('features.warehouse.status.RECEIVED')}</option>
+                <option value="CANCELLED">{t('features.warehouse.status.CANCELLED')}</option>
+              </select>
+            </div>
+          </div>
+          <div className="h-px w-full bg-[#ECF1E9]" />
+          <div className="flex w-full items-center gap-3 bg-[#F7F9F5] px-4 py-[10px]">
+            <span className={cn(CELL, 'w-[100px] shrink-0 truncate')}>{t('features.warehouse.issuedAt')}</span>
+            <span className={cn(CELL, 'w-[150px] shrink-0 truncate')}>{t('features.warehouse.targetArea')}</span>
+            <span className={cn(CELL, 'min-w-0 flex-1')}>
+              {t('features.warehouse.distributionLinesCol', { defaultValue: 'Vật tư phân xuống' })}
+            </span>
+            <span className={cn(CELL, 'w-[110px] shrink-0 truncate')}>{t('common.status')}</span>
+            <span className={cn(CELL, 'w-[140px] shrink-0 text-right truncate')}>{t('common.actions')}</span>
+          </div>
+
+          {isPending ? (
+            <p className="py-10 text-center font-mono text-xs text-[#8AA298]">{t('common.loading')}</p>
+          ) : isError ? (
+            <div className="py-8 text-center">
+              <EmptyState text={t('features.warehouse.loadError')} />
+              <button
+                type="button"
+                onClick={() => void refetch()}
+                className="text-[11px] font-semibold text-[#0A5C36] hover:underline"
+              >
+                {t('common.retry')}
+              </button>
+            </div>
+          ) : rows.length === 0 ? (
+            <EmptyState text={t('features.warehouse.distributionEmpty')} />
+          ) : (
+            <ul className="flex w-full flex-col">
+              {rows.map((distribution) => {
+                const issued = viDateTime(distribution.issuedAt)
+                const tokens = issued.split(' ')
+                const date = tokens.find((token) => token.includes('/')) ?? issued
+                const time = tokens.find((token) => !token.includes('/')) ?? ''
+                return (
+                  <li
+                    key={distribution.id}
+                    className="flex w-full items-center gap-3 border-b border-[#F0F4EC] px-4 py-[11px] last:border-0"
+                  >
+                    <span className="flex w-[100px] shrink-0 flex-col gap-px">
+                      <span className="font-mono text-[10.5px] font-semibold text-[#233A2E]">{date}</span>
+                      <span className="font-mono text-[9px] text-[#A3B4A9]">{time}</span>
+                    </span>
+                    <span className="w-[150px] shrink-0 truncate text-[11.5px] font-bold text-[#0B2E1F]">
+                      {distribution.targetWorkAreaName}
+                    </span>
+                    <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
+                      {distribution.items.map((item) => (
+                        <span key={item.id} className="truncate text-[10.5px] text-[#5C7468]">
+                          {item.materialName}: {formatQuantity(item.issuedQuantity)} {item.unit}
+                          {item.receivedUsableQuantity !== null && (
+                            <>
+                              {' '}
+                              ({t('features.warehouse.receivedUsable')}{' '}
+                              {formatQuantity(item.receivedUsableQuantity)})
+                            </>
+                          )}
+                        </span>
+                      ))}
+                    </div>
+                    <span className="w-[110px] shrink-0 overflow-hidden">
+                      <StatusTag status={distribution.status} />
+                    </span>
+                    <span className="flex w-[140px] shrink-0 items-center justify-end gap-[6px]">
+                      {distribution.status === 'IN_TRANSIT' ? (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmTarget(distribution)}
+                          className="flex h-6 items-center gap-[4px] rounded-[7px] bg-[#0A5C36] px-2 text-[9.5px] font-bold text-white transition-colors hover:bg-[#0D7344]"
+                        >
+                          <PackageCheck className="size-[11px]" aria-hidden />
+                          {t('features.warehouse.receive')}
+                        </button>
+                      ) : null}
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+
+          <div className="flex w-full items-center justify-between border-t border-[#ECF1E9] px-4 py-[11px]">
+            <span className="text-[10.5px] text-[#96AAA0]">
+              {t('features.warehouse.paginationInfo', {
+                from: (pageInfo.page - 1) * pageInfo.size + 1,
+                to: Math.min(pageInfo.page * pageInfo.size, pageInfo.totalItems),
+                total: pageInfo.totalItems,
+              })}
+              {' · '}
+              {t('features.warehouse.distributionFoot', { defaultValue: 'nguồn từ mua hàng' })}
+            </span>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                aria-label={t('common.previous', { defaultValue: 'Trang trước' })}
+                disabled={pageInfo.page <= 1}
+                onClick={() => setPage((value) => Math.max(1, value - 1))}
+                className={cn(SEG, 'border border-[#E7EEE3] bg-white text-[#6B8175] disabled:opacity-45')}
+              >
+                ‹
+              </button>
+              <span className="px-2 font-mono text-[10px] font-bold text-[#0B2E1F]">
+                {pageInfo.page}/{pageInfo.totalPages}
+              </span>
+              <button
+                type="button"
+                aria-label={t('common.next', { defaultValue: 'Trang sau' })}
+                disabled={pageInfo.page >= pageInfo.totalPages}
+                onClick={() => setPage((value) => value + 1)}
+                className={cn(SEG, 'border border-[#E7EEE3] bg-white text-[#6B8175] disabled:opacity-45')}
+              >
+                ›
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {confirmTarget && <ConfirmDialog distribution={confirmTarget} onClose={() => setConfirmTarget(null)} />}
+      </div>
+    )
+  }
+
   return (
     <div>
       <PageHeader

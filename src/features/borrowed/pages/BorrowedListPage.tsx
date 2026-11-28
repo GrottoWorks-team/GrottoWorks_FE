@@ -3,10 +3,8 @@
 // Volunteer tạo chào cho mượn trên app mobile nên web không có form tạo.
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CheckCircle2, RotateCcw, ShieldAlert, X } from 'lucide-react'
+import { CheckCircle2, PackageOpen, RotateCcw, ShieldAlert, X } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
-import { DataTable } from '@/components/shared/DataTable'
-import { StatusTag } from '@/components/shared/StatusTag'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -338,146 +336,236 @@ export default function BorrowedListPage() {
 
   const borrowable = useMemo(() => items.filter((item) => item.status !== 'OFFERED'), [items])
 
-  const offerColumns = useMemo(
-    () => [
-      { key: 'item', header: t('features.borrowed.name'), render: (o: BorrowedItem) => <span className="font-semibold text-foreground">{o.itemName}</span> },
-      { key: 'owner', header: t('features.borrowed.owner'), render: (o: BorrowedItem) => o.ownerName },
-      { key: 'qty', header: t('features.allocations.qty'), align: 'right' as const, render: (o: BorrowedItem) => <span className="tabular">{o.quantity}</span> },
-      { key: 'return', header: t('features.borrowed.expectedReturn'), render: (o: BorrowedItem) => <span className="tabular">{viDate(o.expectedReturnDate)}</span> },
-      {
-        key: 'actions',
-        header: t('common.actions'),
-        render: (o: BorrowedItem) => (
-          <div className="flex justify-end gap-1">
-            <Button size="sm" variant="outline" onClick={() => setAccepting(o)}>
-              <CheckCircle2 className="size-4" /> {t('features.borrowed.accept')}
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => setRejecting(o)}>
-              <X className="size-4" /> {t('features.borrowed.reject')}
-            </Button>
-          </div>
-        ),
-      },
-    ],
-    [t],
-  )
-
-  const itemColumns = useMemo(
-    () => [
-      { key: 'item', header: t('features.borrowed.name'), render: (i: BorrowedItem) => <span className="font-semibold text-foreground">{i.itemName}</span> },
-      { key: 'owner', header: t('features.borrowed.owner'), render: (i: BorrowedItem) => i.ownerName },
-      { key: 'qty', header: t('features.allocations.qty'), align: 'right' as const, render: (i: BorrowedItem) => <span className="tabular">{i.quantity}</span> },
-      { key: 'status', header: t('common.status'), render: (i: BorrowedItem) => <StatusTag status={i.status} /> },
-      {
-        key: 'due',
-        header: t('features.borrowed.expectedReturn'),
-        render: (i: BorrowedItem) => (
-          <span className={i.overdue ? 'tabular font-semibold text-status-dangerText' : 'tabular'}>
-            {viDate(i.expectedReturnDate)}
-            {i.overdue && ` · ${t('features.borrowed.overdue', { n: '' })}`}
-          </span>
-        ),
-      },
-      {
-        key: 'actions',
-        header: t('common.actions'),
-        render: (i: BorrowedItem) => (
-          <div className="flex justify-end gap-1">
-            {i.status === 'ACCEPTED' && (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={async () => {
-                  try {
-                    await issue.mutateAsync({ itemId: i.id })
-                    toast(t('features.borrowed.issued'))
-                  } catch {
-                    toast(t('common.error'), 'alert')
-                  }
-                }}
-              >
-                {t('features.borrowed.issue')}
-              </Button>
-            )}
-            {(i.status === 'ISSUED' || i.status === 'IN_USE') && (
-              <>
-                <Button size="sm" variant="outline" onClick={() => setReturning(i)}>
-                  <RotateCcw className="size-4" /> {t('features.borrowed.return')}
-                </Button>
-                <Button size="sm" variant="outline" onClick={() => setIncident(i)}>
-                  <ShieldAlert className="size-4" /> {t('features.borrowed.incident')}
-                </Button>
-              </>
-            )}
-          </div>
-        ),
-      },
-    ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t],
-  )
-
-  const overdueColumns = useMemo(
-    () => [
-      {
-        key: 'item',
-        header: t('features.borrowed.name'),
-        render: (o: BorrowedItem) => <span className="font-semibold text-foreground">{o.itemName}</span>,
-      },
-      {
-        key: 'owner',
-        header: t('features.borrowed.owner'),
-        render: (o: BorrowedItem) => o.ownerName,
-      },
-      {
-        key: 'return',
-        header: t('features.borrowed.expectedReturn'),
-        render: (o: BorrowedItem) => <span className="tabular">{viDate(o.expectedReturnDate)}</span>,
-      },
-      {
-        key: 'actions',
-        header: t('common.actions'),
-        render: (o: BorrowedItem) => (
-          <div className="flex justify-end">
-            <Button size="sm" variant="outline" onClick={() => setAssigning(o)}>
-              {t('features.borrowed.assign')}
-            </Button>
-          </div>
-        ),
-      },
-    ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t],
-  )
-
   return (
     <div>
       <PageHeader title={t('features.borrowed.title')} sub={t('features.borrowed.sub')} />
 
-      <h2 className="mb-3 font-semibold text-foreground">{t('features.borrowed.offersTitle')}</h2>
-      {offersPending ? (
-        <p className="lbl-mono">{t('common.loading')}</p>
-      ) : (
-        <DataTable rows={offers} columns={offerColumns} emptyText={t('features.borrowed.noOffers')} />
-      )}
+      <div className="flex w-full flex-col items-start gap-[16px] xl:flex-row">
+        <div className="flex w-full min-w-0 flex-1 flex-col gap-[16px]">
+          <section id="mo-borrowed-offers" className="w-full overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]">
+            <div className="flex w-full items-center justify-between gap-3 px-4 py-[14px]">
+              <span className="text-[9.5px] font-semibold uppercase tracking-[1.1px] text-[#8C9F94]">
+                {t('features.borrowed.offersTitle')}
+              </span>
+              <span className="flex w-fit items-center rounded-full bg-[#F7F4E7] px-[9px] py-1 text-[10px] font-bold text-[#9A6A0C]">
+                {t('features.borrowed.offersCount', { defaultValue: '{{count}} chào', count: offers.length })}
+              </span>
+            </div>
+            <div className="h-px w-full bg-[#ECF1E9]" />
+            <div className="flex w-full items-center gap-3 bg-[#F7F9F5] px-4 py-[10px]">
+              <span className="min-w-0 flex-1 whitespace-nowrap font-mono text-[9px] font-semibold uppercase tracking-[1px] text-[#8C9F94]">
+                {t('features.borrowed.name')}
+              </span>
+              <span className="min-w-0 flex-1 whitespace-nowrap font-mono text-[9px] font-semibold uppercase tracking-[1px] text-[#8C9F94]">
+                {t('features.borrowed.owner')}
+              </span>
+              <span className="w-[70px] shrink-0 whitespace-nowrap text-right font-mono text-[9px] font-semibold uppercase tracking-[1px] text-[#8C9F94]">
+                {t('features.allocations.qty')}
+              </span>
+              <span className="w-[110px] shrink-0 whitespace-nowrap font-mono text-[9px] font-semibold uppercase tracking-[1px] text-[#8C9F94]">
+                {t('features.borrowed.expectedReturn')}
+              </span>
+              <span className="w-[120px] shrink-0 whitespace-nowrap text-right font-mono text-[9px] font-semibold uppercase tracking-[1px] text-[#8C9F94]">
+                {t('common.actions')}
+              </span>
+            </div>
 
-      <h2 className="mb-3 mt-8 font-semibold text-foreground">{t('features.borrowed.itemsTitle')}</h2>
-      {itemsPending ? (
-        <p className="lbl-mono">{t('common.loading')}</p>
-      ) : (
-        <DataTable rows={borrowable} columns={itemColumns} emptyText={t('features.borrowed.empty')} />
-      )}
+            {offersPending ? (
+              <p className="py-8 text-center font-mono text-xs text-[#8AA298]">{t('common.loading')}</p>
+            ) : offers.length === 0 ? (
+              <div className="flex flex-col items-center gap-[9px] px-4 py-10 text-center">
+                <PackageOpen className="size-6 text-[#C2D0C4]" aria-hidden />
+                <span className="text-[12px] font-semibold text-[#7C9287]">{t('features.borrowed.noOffers')}</span>
+                <span className="w-[340px] max-w-full text-[10px] leading-[15px] text-[#A3B4A9]">
+                  {t('features.borrowed.noOffersHint', {
+                    defaultValue: 'Chào cho mượn từ giáo dân sẽ xuất hiện tại đây để bạn duyệt.',
+                  })}
+                </span>
+              </div>
+            ) : (
+              <ul className="flex w-full flex-col">
+                {offers.map((o) => (
+                  <li
+                    key={o.id}
+                    className="flex w-full items-center gap-3 border-b border-[#F0F4EC] px-4 py-[11px] last:border-0"
+                  >
+                    <span className="min-w-0 flex-1 truncate text-[11.5px] font-bold text-[#0B2E1F]">{o.itemName}</span>
+                    <span className="min-w-0 flex-1 truncate text-[11px] text-[#5C7468]">{o.ownerName}</span>
+                    <span className="w-[70px] shrink-0 text-right font-mono text-[11px] text-[#233A2E]">{o.quantity}</span>
+                    <span className="w-[110px] shrink-0 font-mono text-[10px] text-[#5C7468]">{viDate(o.expectedReturnDate)}</span>
+                    <span className="flex w-[120px] shrink-0 items-center justify-end gap-[5px]">
+                      <button
+                        type="button"
+                        onClick={() => setAccepting(o)}
+                        aria-label={t('features.borrowed.accept')}
+                        title={t('features.borrowed.accept')}
+                        className="grid size-6 place-items-center rounded-[7px] bg-[#0A5C36] text-white transition-colors hover:bg-[#0D7344]"
+                      >
+                        <CheckCircle2 className="size-[11px]" aria-hidden />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setRejecting(o)}
+                        aria-label={t('features.borrowed.reject')}
+                        title={t('features.borrowed.reject')}
+                        className="grid size-6 place-items-center rounded-[7px] border border-[#EFCFC7] bg-[#FBEDEA] text-[#A33F37] transition-colors hover:bg-[#F7DDD8]"
+                      >
+                        <X className="size-[11px]" aria-hidden />
+                      </button>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
 
-      <h2 className="mb-3 mt-8 font-semibold text-foreground">{t('features.borrowed.overdueTitle')}</h2>
-      {overdue.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t('features.borrowed.noOverdue')}</p>
-      ) : (
-        <DataTable
-          rows={overdue}
-          columns={overdueColumns}
-          emptyText={t('features.borrowed.noOverdue')}
-        />
-      )}
+          <section className="w-full overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]">
+            <div className="flex w-full items-center justify-between gap-3 px-4 py-[14px]">
+              <span className="text-[9.5px] font-semibold uppercase tracking-[1.1px] text-[#8C9F94]">
+                {t('features.borrowed.itemsTitle')}
+              </span>
+              <span className="flex w-fit items-center rounded-full bg-[#F1F6EE] px-[9px] py-1 text-[10px] font-bold text-[#4F7A61]">
+                {t('features.borrowed.itemsCount', { defaultValue: '{{count}} món', count: borrowable.length })}
+              </span>
+            </div>
+            <div className="h-px w-full bg-[#ECF1E9]" />
+            <div className="flex w-full items-center gap-3 bg-[#F7F9F5] px-4 py-[10px]">
+              <span className="min-w-0 flex-1 whitespace-nowrap font-mono text-[9px] font-semibold uppercase tracking-[1px] text-[#8C9F94]">
+                {t('features.borrowed.name')}
+              </span>
+              <span className="min-w-0 flex-1 whitespace-nowrap font-mono text-[9px] font-semibold uppercase tracking-[1px] text-[#8C9F94]">
+                {t('features.borrowed.owner')}
+              </span>
+              <span className="w-[70px] shrink-0 whitespace-nowrap text-right font-mono text-[9px] font-semibold uppercase tracking-[1px] text-[#8C9F94]">
+                {t('features.allocations.qty')}
+              </span>
+              <span className="w-[110px] shrink-0 whitespace-nowrap font-mono text-[9px] font-semibold uppercase tracking-[1px] text-[#8C9F94]">
+                {t('common.status')}
+              </span>
+              <span className="w-[110px] shrink-0 whitespace-nowrap font-mono text-[9px] font-semibold uppercase tracking-[1px] text-[#8C9F94]">
+                {t('features.borrowed.expectedReturn')}
+              </span>
+              <span className="w-[120px] shrink-0 whitespace-nowrap text-right font-mono text-[9px] font-semibold uppercase tracking-[1px] text-[#8C9F94]">
+                {t('common.actions')}
+              </span>
+            </div>
+
+            {itemsPending ? (
+              <p className="py-8 text-center font-mono text-xs text-[#8AA298]">{t('common.loading')}</p>
+            ) : borrowable.length === 0 ? (
+              <div className="flex flex-col items-center gap-[9px] px-4 py-10 text-center">
+                <PackageOpen className="size-6 text-[#C2D0C4]" aria-hidden />
+                <span className="text-[12px] font-semibold text-[#7C9287]">{t('features.borrowed.empty')}</span>
+                <span className="w-[340px] max-w-full text-[10px] leading-[15px] text-[#A3B4A9]">
+                  {t('features.borrowed.emptyHint', {
+                    defaultValue: 'Đồ mượn đã duyệt và lịch hẹn trả sẽ được theo dõi tại đây.',
+                  })}
+                </span>
+              </div>
+            ) : (
+              <ul className="flex w-full flex-col">
+                {borrowable.map((i) => (
+                  <li
+                    key={i.id}
+                    className="flex w-full items-center gap-3 border-b border-[#F0F4EC] px-4 py-[11px] last:border-0"
+                  >
+                    <span className="min-w-0 flex-1 truncate text-[11.5px] font-bold text-[#0B2E1F]">{i.itemName}</span>
+                    <span className="min-w-0 flex-1 truncate text-[11px] text-[#5C7468]">{i.ownerName}</span>
+                    <span className="w-[70px] shrink-0 text-right font-mono text-[11px] text-[#233A2E]">{i.quantity}</span>
+                    <span className="w-[110px] shrink-0">
+                      <span className="inline-flex items-center rounded-full border border-[#E4EAE0] bg-[#F3F6F1] px-2 py-[3px] text-[9.5px] font-semibold text-[#6B8175]">
+                        {t(`status.${i.status}`, { defaultValue: i.status })}
+                      </span>
+                    </span>
+                    <span
+                      className={`w-[110px] shrink-0 font-mono text-[10px] ${
+                        i.overdue ? 'font-bold text-[#A33F37]' : 'text-[#5C7468]'
+                      }`}
+                    >
+                      {viDate(i.expectedReturnDate)}
+                    </span>
+                    <span className="flex w-[120px] shrink-0 items-center justify-end gap-[5px]">
+                      {i.status === 'ACCEPTED' && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await issue.mutateAsync({ itemId: i.id })
+                              toast(t('features.borrowed.issued'))
+                            } catch {
+                              toast(t('common.error'), 'alert')
+                            }
+                          }}
+                          className="flex h-6 items-center rounded-[7px] bg-[#0A5C36] px-2 text-[9.5px] font-bold text-white transition-colors hover:bg-[#0D7344]"
+                        >
+                          {t('features.borrowed.issue')}
+                        </button>
+                      )}
+                      {(i.status === 'ISSUED' || i.status === 'IN_USE') && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setReturning(i)}
+                            aria-label={t('features.borrowed.return')}
+                            title={t('features.borrowed.return')}
+                            className="grid size-6 place-items-center rounded-[7px] border border-[#E7EEE3] bg-white text-[#0A5C36] transition-colors hover:bg-[#EDF4EA]"
+                          >
+                            <RotateCcw className="size-[11px]" aria-hidden />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setIncident(i)}
+                            aria-label={t('features.borrowed.incident')}
+                            title={t('features.borrowed.incident')}
+                            className="grid size-6 place-items-center rounded-[7px] border border-[#EFCFC7] bg-[#FBEDEA] text-[#A33F37] transition-colors hover:bg-[#F7DDD8]"
+                          >
+                            <ShieldAlert className="size-[11px]" aria-hidden />
+                          </button>
+                        </>
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+
+        <aside className="flex w-full shrink-0 flex-col gap-[14px] xl:w-[300px]">
+          <section className="w-full overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]">
+            <div className="flex w-full items-center justify-between gap-3 px-4 py-[14px]">
+              <span className="font-mono text-[9px] font-semibold uppercase tracking-[1.1px] text-[#8C9F94]">
+                {t('features.borrowed.overdueTitle')}
+              </span>
+              <span className="flex w-fit items-center rounded-full bg-[#FBEDEA] px-[9px] py-1 text-[10px] font-bold text-[#A33F37]">
+                {t('features.borrowed.overdueCount', { defaultValue: '{{count}} món', count: overdue.length })}
+              </span>
+            </div>
+            <div className="h-px w-full bg-[#ECF1E9]" />
+            {overdue.length === 0 ? (
+              <p className="px-4 py-6 text-center text-[10.5px] text-[#A3B4A9]">{t('features.borrowed.noOverdue')}</p>
+            ) : (
+              <ul className="flex w-full flex-col px-4 pb-3 pt-1">
+                {overdue.map((o) => (
+                  <li key={o.id} className="flex w-full items-center justify-between gap-2 border-b border-[#F0F4EC] py-[9px] last:border-0">
+                    <span className="min-w-0">
+                      <span className="block truncate text-[11px] font-bold text-[#0B2E1F]">{o.itemName}</span>
+                      <span className="block truncate font-mono text-[9px] text-[#A3B4A9]">{o.ownerName}</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setAssigning(o)}
+                      className="shrink-0 text-[10px] font-bold text-[#0A5C36] hover:underline"
+                    >
+                      {t('features.borrowed.assign')}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </aside>
+      </div>
 
       {accepting && <AcceptDialog offer={accepting} onClose={() => setAccepting(null)} />}
       {assigning && <AssignDialog item={assigning} onClose={() => setAssigning(null)} />}
