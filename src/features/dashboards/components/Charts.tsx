@@ -408,8 +408,20 @@ export function BarRows({
   return (
     <div role="img" aria-label={ariaLabel} className="flex w-full flex-col gap-[10px]">
       {rows.map((row, index) => (
-        <div key={`${row.label}-${index}`} className="flex w-full items-center" style={{ gap }}>
-          <div className="shrink-0" style={{ width: labelWidth }}>
+        <div
+          key={`${row.label}-${index}`}
+          className="grid w-full items-center"
+          style={{
+            // Ba cột cố định theo số đo Pen: nhãn | thanh | giá trị. Mọi cột đều
+            // minmax(0,…) nên thẻ hẹp thì thanh co lại, không thể đẩy nhãn ra
+            // ngoài mép phải như flex được (flex không cắt được tổng bề rộng cố định).
+            gridTemplateColumns: trackWidth
+              ? `minmax(0,${labelWidth}px) minmax(0,${trackWidth}px) minmax(0,${valueWidth}px)`
+              : `minmax(0,${labelWidth}px) minmax(0,1fr) minmax(0,${valueWidth}px)`,
+            columnGap: gap,
+          }}
+        >
+          <div className="min-w-0">
             <p className="truncate text-[10px] font-semibold leading-[13px] text-[#233A2E]" title={row.label}>
               {row.label}
             </p>
@@ -421,13 +433,8 @@ export function BarRows({
           </div>
           <div
             data-chart-track
-            className="relative overflow-hidden"
-            style={{
-              height: trackHeight,
-              borderRadius: radius,
-              backgroundColor: TRACK_BG,
-              ...(trackWidth ? { width: trackWidth, flexShrink: 0 } : { flex: 1, minWidth: 0 }),
-            }}
+            className="relative w-full overflow-hidden"
+            style={{ height: trackHeight, borderRadius: radius, backgroundColor: TRACK_BG }}
           >
             {row.filled !== undefined ? (
               <>
@@ -469,8 +476,8 @@ export function BarRows({
             )}
           </div>
           <span
-            className={'shrink-0 text-right font-mono font-bold text-[#0B2E1F] ' + valueClass}
-            style={{ width: valueWidth }}
+            className={'block truncate text-right font-mono font-bold text-[#0B2E1F] ' + valueClass}
+            title={String(row.display ?? row.value)}
           >
             {row.display ?? row.value}
           </span>
@@ -513,7 +520,9 @@ export function StockBars({
         const tone = enough ? '#1B6B45' : CHART_RED
         return (
           <div key={`${row.label}-${index}`} className="flex w-full items-center gap-[10px]">
-            <div className="flex w-[110px] shrink-0 flex-col gap-px">
+            {/* Đủ chỗ thì đúng 110px như Pen; thiếu chỗ (hàng 3 cột ở màn hẹp) thì co
+                lại, chữ cắt bằng truncate, không đẩy giá trị ra ngoài thẻ. */}
+            <div className="flex w-[110px] min-w-[64px] shrink flex-col gap-px">
               <span className="truncate text-[10px] font-semibold leading-[13px] text-[#233A2E]" title={row.label}>
                 {row.label}
               </span>
@@ -522,7 +531,7 @@ export function StockBars({
               )}
             </div>
             <div
-              className="relative min-w-[120px] max-w-[210px] flex-1 overflow-hidden rounded-[4px]"
+              className="relative min-w-[56px] max-w-[210px] flex-1 overflow-hidden rounded-[4px]"
               style={{ height: trackHeight, backgroundColor: TRACK_BG }}
             >
               <div
@@ -535,10 +544,14 @@ export function StockBars({
                 aria-hidden
               />
             </div>
-            <span className="w-[64px] shrink-0 text-right font-mono text-[9px] font-bold" style={{ color: tone }}>
+            <span
+              className="w-[64px] shrink-0 truncate text-right font-mono text-[9px] font-bold"
+              style={{ color: tone }}
+              title={`${row.available} / ${row.required}`}
+            >
               {row.available} / {row.required}
             </span>
-            <span className="w-[64px] shrink-0 text-right text-[8.5px] font-semibold" style={{ color: tone }}>
+            <span className="w-[64px] shrink-0 truncate text-right text-[8.5px] font-semibold" style={{ color: tone }}>
               {row.note ?? (enough ? enoughLabel : shortLabel(Math.max(0, row.required - row.available)))}
             </span>
           </div>
@@ -668,11 +681,21 @@ export function PercentRing({
       </text>
     </svg>
   )
+  // Truyền từ t() nên không hard-code chữ; chỉ giãn hết bề ngang khi có chú giải
+  // hoặc kiểu xếp chồng. Vòng trần nằm trong hàng flex phải là shrink-0, không thì
+  // nó chiếm hết chỗ và bóp cột bên cạnh về 0 (nhãn bị cắt cụt).
+  const hasLegend = Boolean(legend && legend.length > 0)
   return (
     <div
       role="img"
       aria-label={ariaLabel}
-      className={stacked ? 'flex w-full flex-col gap-[8px]' : 'flex w-full items-center gap-[16px]'}
+      className={
+        stacked
+          ? 'flex w-full flex-col gap-[8px]'
+          : hasLegend
+            ? 'flex w-full items-center gap-[16px]'
+            : 'flex w-auto shrink-0 items-center'
+      }
     >
       {ring}
       {legend && legend.length > 0 && (

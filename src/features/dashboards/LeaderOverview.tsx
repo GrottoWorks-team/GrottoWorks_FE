@@ -344,6 +344,8 @@ export default function LeaderOverview() {
               { label: t('features.dashboards.chartTasksLegendOpen'), color: '#E9B949' },
             ]}
           >
+            {/* Vòng cố định 110px (shrink-0), cột chỉ số min-w-0 flex-1 nên luôn nằm
+                trong thẻ; track trong BarRows co theo bề ngang còn lại. */}
             <div className="flex w-full items-center gap-[16px]">
               <PercentRing
                 percent={completionPercent}
