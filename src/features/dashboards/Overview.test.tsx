@@ -23,6 +23,9 @@ vi.mock('@/features/areas/api', () => ({ useAreas: () => ({ data: [] }) }))
 vi.mock('@/features/communities/api', () => ({ useCommunities: () => ({ data: [] }) }))
 vi.mock('@/features/users/api', () => ({ useUsers: () => ({ data: [] }) }))
 vi.mock('@/features/parish/api', () => ({ useParish: () => ({ data: { id: 'parish-a', name: 'Giáo xứ A' } }) }))
+vi.mock('@/features/warehouse/api', () => ({
+  useParishInventory: () => ({ data: { data: [] }, isPending: false }),
+}))
 vi.mock('./api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./api')>()
   return {
@@ -48,12 +51,13 @@ function mount(view: React.ReactNode) {
 
 it('Admin shows the overview with readiness computed locally, without the season dashboard API', () => {
   mount(<ParishOverview />)
-  // 27/11/2026: bản thiết kế mới hiện tên mùa ở CẢ ô chọn mùa và bảng mùa.
+  // Khung Pen "Tổng Quan Giáo Xứ (có Chart)": dải KPI 6 thẻ + thẻ độ sẵn sàng tự tính.
   expect(screen.getAllByText('Mùa hiện tại').length).toBeGreaterThan(0)
-  expect(screen.getByText(i18n.t('features.dashboards.accountCount'))).toBeDefined()
+  expect(screen.getByText(i18n.t('features.dashboards.adminTitle'))).toBeDefined()
+  expect(screen.getByText(i18n.t('features.dashboards.kpiAccounts'))).toBeDefined()
+  expect(screen.getByText(i18n.t('features.dashboards.chartReadyTitle'))).toBeDefined()
   // 26/11/2026: `GET /dashboards/season` chỉ cho role PARISH (ADMIN bị 403) nên màn ADMIN
-  // tự tính độ sẵn sàng từ danh sách khu vực — thẻ readiness vẫn hiển thị, không gọi API.
-  expect(screen.getByText(i18n.t('features.dashboards.readinessTitle'))).toBeDefined()
+  // tự tính độ sẵn sàng từ danh sách khu vực — không gọi endpoint báo cáo nào.
   expect(screen.queryByText(/khu đã sẵn sàng/)).toBeNull()
   expect(useSeasonDashboard).not.toHaveBeenCalled()
   expect(api).not.toHaveBeenCalled()

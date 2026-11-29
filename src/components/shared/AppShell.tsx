@@ -108,7 +108,9 @@ export function AppShell({ role }: { role?: Role }) {
 
   return (
     <SeasonProvider scoped={showSeasonPicker}>
-      <div className="flex min-h-screen bg-[#F4F6F1]">
+      {/* Khung cao đúng màn hình: sidebar + header đứng yên, chỉ vùng main cuộn.
+          Trước đây để min-h-screen nên trang dài (6 màn chart) đẩy cả header đi. */}
+      <div className="flex h-screen overflow-hidden bg-[#F4F6F1]">
         {/* SIDEBAR — số đo/màu lấy đúng từ bản thiết kế Pen (KHOA.pen) */}
         <aside
           className={cn(
@@ -299,7 +301,7 @@ export function AppShell({ role }: { role?: Role }) {
               </Button>
             </div>
           </header>
-          <main className="flex-1 bg-[#F4F6F1] p-6">
+          <main className="min-h-0 flex-1 overflow-y-auto bg-[#F4F6F1] p-6">
             <Outlet />
           </main>
         </div>

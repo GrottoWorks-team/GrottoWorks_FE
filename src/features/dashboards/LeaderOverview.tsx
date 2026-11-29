@@ -1,50 +1,67 @@
-// Tổng quan trưởng khu (route /leader, index route).
-// Một leader CÓ THỂ lãnh nhiều khu → danh sách khu lấy thật từ useScopedAreas()
-// (lọc leaderId + mùa đang chọn), nhiều khu thì hiện select (`?area=`).
-// Số liệu khu đang chọn: GET /api/v1/dashboards/work-area?workAreaId= (Reporting).
-// Bố cục/màu/cỡ chữ theo bản thiết kế Pen "Khu — Dashboard Khu".
+// Tổng quan trưởng khu (route /leader, index route) — frame Pen "Khu — Dashboard Khu (có Chart)".
+// Bố cục đúng 3 hàng của frame:
+//   KPI Strip 6 → [SỨC KHỎE KHU & NHÂN LỰC] Row Health(2)
+//              → [NHIỆM VỤ & GIỜ CÔNG]        Row Work(2)
+//              → [VẬT TƯ & VIỆC CẦN LÀM]      Row Alerts(3)
+// Nguồn số (API thật):
+//   GET /dashboards/work-area?workAreaId=  → summary (tasks, materials, volunteers, readiness)
+//   GET /reports/materials?seasonId&workAreaId= → từng dòng vật tư của khu
+//   GET /work-areas/{id}/tasks             → danh sách nhiệm vụ (tiến độ từng việc)
+// Chart "Giờ công theo ngày" chưa có nguồn → thẻ "chưa có API", không vẽ số ước lượng.
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowUpRight, ListChecks, MapPin, Users } from 'lucide-react'
+import { ArrowUpRight, ClipboardList, Clock, ListChecks, MapPin, TriangleAlert, Users } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { EmptyState } from '@/components/shared/EmptyState'
-import { cn } from '@/lib/utils'
+import { useSeasonContext } from '@/features/season/season-context'
+import { useOperationalReport } from '@/features/reports/api'
+import { useTasks } from '@/features/tasks/api'
+import { formatQuantity } from '@/lib/format'
 import { useDashboardData, useWorkAreaDashboard } from './api'
-import type { WorkArea } from '@/types'
+import {
+  BarRows,
+  ChartCard,
+  KpiStrip,
+  MiniList,
+  NoApiCard,
+  PercentRing,
+  SectionLabel,
+  StockBars,
+  type MiniRow,
+  type RowDatum,
+} from './components/Charts'
 
-const CARD =
-  'w-full overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]'
-const RULE = 'h-px w-full bg-[#ECF1E9]'
-const TH = 'font-mono text-[9px] font-semibold uppercase tracking-[1px] text-[#8C9F94]'
 const SELECT_CLS =
   'h-[38px] max-w-56 rounded-[11px] border border-[#DBE5D6] bg-white px-3 text-[12px] font-semibold text-[#2C463A] focus-visible:outline-none focus-visible:border-[#0A5C36]'
 
-// Trạng thái khu vực (BE: PLANNING | ACTIVE | COMPLETED | CANCELLED…).
-const STATUS_PILL: Record<string, string> = {
-  PLANNING: 'border-[#EDD9A6] bg-[#FCF3DE] text-[#9A6A0C]',
-  ACTIVE: 'border-[#CBE3D2] bg-[#E9F4EC] text-[#1B6B45]',
-  IN_PROGRESS: 'border-[#CBE3D2] bg-[#E9F4EC] text-[#1B6B45]',
-  COMPLETED: 'border-[#DDE8D6] bg-[#EDF4EA] text-[#3F7F5B]',
-  CANCELLED: 'border-[#EFCFC7] bg-[#FBEDEA] text-[#A33F37]',
-}
-const STATUS_DOT: Record<string, string> = {
-  PLANNING: 'bg-[#C98A12]',
-  ACTIVE: 'bg-[#12805A]',
-  IN_PROGRESS: 'bg-[#12805A]',
-  COMPLETED: 'bg-[#3F7F5B]',
-  CANCELLED: 'bg-[#A33F37]',
+/** Nhãn trạng thái nhiệm vụ → % hoàn thành (chỉ 2 mức có thật trong BE). */
+const TASK_DOT: Record<string, string> = {
+  DONE: '#12805A',
+  COMPLETED: '#12805A',
+  REVIEW: '#E9B949',
+  SUBMITTED: '#E9B949',
+  REVISE: '#A33F37',
+  REVISION_REQUIRED: '#A33F37',
+  CANCELLED: '#C9DCC9',
 }
 
 export default function LeaderOverview() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
+  const { seasonId } = useSeasonContext()
   const { areas, coverage, userNameById, isPending } = useDashboardData()
 
   const requestedAreaId = searchParams.get('area')
   const area = areas.find((a) => a.id === requestedAreaId) ?? areas[0] ?? null
-  const { data: workAreaDashboard } = useWorkAreaDashboard(area?.id)
-  const workAreaSummary = workAreaDashboard?.summary
+  const { data: workAreaDashboard, isPending: dashboardPending } = useWorkAreaDashboard(area?.id)
+  const summary = workAreaDashboard?.summary
+
+  // Từng dòng vật tư của khu — /reports/materials cho phép role LEADER.
+  const materialsReport = useOperationalReport('materials', seasonId, area?.id)
+  // Danh sách nhiệm vụ thật của khu — nguồn của thẻ "Tiến độ theo nhiệm vụ".
+  const { data: tasks = [] } = useTasks(area?.id)
 
   const selectArea = (areaId: string) => {
     setSearchParams(
@@ -58,91 +75,229 @@ export default function LeaderOverview() {
     )
   }
 
-  const areaStatusLabel = (status: string) => {
+  const statusLabel = (status: string) => {
     const key = `status.${status}`
     const label = t(key)
     return label === key ? status : label
   }
 
-  const stats = [
+  // ── Tiến độ khu: ring % + 3 dòng đối chiếu có thật ─────────────────────────
+  const doneTasks = summary?.tasks.completed ?? 0
+  const totalTasks = summary?.tasks.total ?? 0
+  const progressRows: RowDatum[] = summary
+    ? [
+        {
+          label: t('features.dashboards.rowTasksDone'),
+          value: doneTasks,
+          display: `${doneTasks}/${totalTasks}`,
+          tone: 'accent',
+        },
+        {
+          label: t('features.dashboards.rowTasksUnassigned'),
+          value: summary.tasks.unassigned,
+          display: `${summary.tasks.unassigned}/${totalTasks}`,
+          tone: 'gold',
+        },
+        {
+          label: t('features.dashboards.kpiHours'),
+          value: summary.volunteers.approvedHours,
+          display: String(summary.volunteers.approvedHours),
+        },
+      ]
+    : []
+
+  // ── Nhân lực trong khu: VolunteerSummaryDto (assigned / withApprovedHours) ──
+  const peopleRows: RowDatum[] = summary
+    ? [
+        {
+          label: t('features.dashboards.chartManpowerVolunteer'),
+          sub: t('features.dashboards.chartManpowerRunning', {
+            n: summary.volunteers.withApprovedHours,
+            defaultValue: '{{n}} đang chạy',
+          }),
+          value: summary.volunteers.assigned,
+          display: String(summary.volunteers.assigned),
+          tone: 'accent',
+        },
+        {
+          label: t('features.dashboards.chartManpowerActive'),
+          sub: t('features.dashboards.chartManpowerParticipation', {
+            n: Math.round(summary.volunteers.participationPercent),
+            defaultValue: '{{n}}% tham gia',
+          }),
+          value: summary.volunteers.withApprovedHours,
+          display: String(summary.volunteers.withApprovedHours),
+        },
+      ]
+    : []
+
+  // ── Nhiệm vụ theo trạng thái: ring % + legend 3 dòng ───────────────────────
+  const completionPercent = totalTasks ? (doneTasks / totalTasks) * 100 : 0
+  const openTasks = Math.max(0, totalTasks - doneTasks)
+
+  // ── Vật tư của khu: required vs confirmedAvailable từng dòng ───────────────
+  const stockRows = useMemo(
+    () =>
+      (materialsReport.data?.rows ?? []).map((row) => ({
+        label: String(row.material ?? row.materialCode ?? '—'),
+        unit: row.unit ? String(row.unit) : null,
+        available: Number(row.confirmedAvailable ?? 0) || 0,
+        required: Number(row.required ?? 0) || 0,
+      })),
+    [materialsReport.data],
+  )
+
+  // ── Việc cần làm: suy thẳng từ dữ liệu thiếu, không bịa việc ───────────────
+  const todoRows: MiniRow[] = useMemo(() => {
+    const rows: MiniRow[] = []
+    const shortLines = (materialsReport.data?.rows ?? []).filter(
+      (row) => (Number(row.shortage ?? 0) || 0) > 0,
+    )
+    if (shortLines.length > 0) {
+      rows.push({
+        title: t('features.dashboards.todoShortage'),
+        sub: shortLines
+          .slice(0, 3)
+          .map((row) => `${String(row.material ?? '—')} ${formatQuantity(Number(row.shortage ?? 0) || 0, undefined, 0)}`)
+          .join(' · '),
+        dot: '#A33F37',
+      })
+    }
+    if ((summary?.tasks.unassigned ?? 0) > 0) {
+      rows.push({
+        title: t('features.dashboards.todoUnassignedTask'),
+        sub: t('features.dashboards.todoUnassignedSub', {
+          n: summary?.tasks.unassigned ?? 0,
+          defaultValue: '{{n}} nhiệm vụ chưa có người',
+        }),
+        dot: '#E9B949',
+      })
+    }
+    if ((summary?.tasks.overdue ?? 0) > 0) {
+      rows.push({
+        title: t('features.dashboards.kpiOverdue'),
+        sub: t('features.dashboards.todoOverdueSub', {
+          n: summary?.tasks.overdue ?? 0,
+          defaultValue: '{{n}} việc quá hạn',
+        }),
+        dot: '#A33F37',
+      })
+    }
+    if ((summary?.readiness.ready ?? 0) === 0) {
+      rows.push({
+        title: t('features.dashboards.todoNotReady'),
+        sub: t('features.dashboards.todoNotReadySub', {
+          defaultValue: 'Chưa có phiếu checklist nào được xác nhận',
+        }),
+        dot: '#C98A12',
+      })
+    }
+    if (!area?.officerId) {
+      rows.push({
+        title: t('features.dashboards.todoMissingOfficer'),
+        sub: t('features.dashboards.todoMissingOfficerSub', {
+          defaultValue: 'Khu chưa được gán trưởng nhóm vật tư',
+        }),
+        dot: '#C98A12',
+      })
+    }
+    return rows
+  }, [area, materialsReport.data, summary, t])
+
+  // ── Tiến độ theo nhiệm vụ: mỗi việc một dòng, trạng thái thật của BE ───────
+  const taskRows: MiniRow[] = useMemo(
+    () =>
+      tasks.slice(0, 8).map((task) => ({
+        title: task.title,
+        sub: t('features.dashboards.taskRowSub', {
+          due: task.dueDate ? task.dueDate.slice(0, 10) : '—',
+          people: task.assignees.length,
+          defaultValue: 'Hạn {{due}} · {{people}} người nhận',
+        }),
+        dot: TASK_DOT[task.backendStatus ?? task.status] ?? '#C9DCC9',
+      })),
+    [tasks, t],
+  )
+
+  // ── Dải KPI 6 thẻ ─────────────────────────────────────────────────────────
+  const checklistReady = (summary?.readiness.ready ?? 0) > 0
+  const kpis = [
     {
-      key: 'total',
-      icon: MapPin,
-      warn: false,
-      label: t('features.dashboards.myAreas'),
-      value: String(coverage.total),
-      hint: area?.name ?? t('features.dashboards.leaderTitleNoArea'),
+      label: t('features.dashboards.kpiTasks'),
+      value: String(totalTasks),
+      hint: t('features.dashboards.kpiCompletedCount', { done: doneTasks }),
+      icon: <ClipboardList />,
     },
     {
-      key: 'missingOfficer',
-      icon: Users,
-      warn: coverage.missingMaterialOfficer > 0,
-      label: t('features.dashboards.missingMaterialOfficer'),
-      value: String(coverage.missingMaterialOfficer),
-      hint: coverage.missingMaterialOfficer
-        ? t('features.dashboards.missingOfficerHint', { defaultValue: 'Khu chưa có người phụ trách vật tư' })
-        : t('features.dashboards.hasOfficerHint', { defaultValue: 'Đã có người phụ trách' }),
+      label: t('features.dashboards.kpiUnassigned'),
+      value: String(summary?.tasks.unassigned ?? 0),
+      hint: t('features.dashboards.kpiNeedPerson'),
+      tone: (summary?.tasks.unassigned ?? 0) > 0 ? ('warn' as const) : undefined,
+      icon: <Users />,
     },
     {
-      key: 'staffed',
-      icon: ListChecks,
-      warn: false,
-      label: t('features.dashboards.fullyStaffed'),
-      value: String(coverage.fullyStaffed),
-      hint: t('features.dashboards.fullyStaffedHint', { defaultValue: 'Sẵn sàng thi công' }),
+      label: t('features.dashboards.kpiOverdue'),
+      value: String(summary?.tasks.overdue ?? 0),
+      hint: (summary?.tasks.overdue ?? 0) > 0 ? t('features.dashboards.kpiNeedHandle') : t('features.dashboards.kpiOnTrack'),
+      tone: (summary?.tasks.overdue ?? 0) > 0 ? ('danger' as const) : undefined,
+      icon: <TriangleAlert />,
+    },
+    {
+      label: t('features.dashboards.kpiHours'),
+      value: String(summary?.volunteers.approvedHours ?? 0),
+      hint: t('features.dashboards.kpiApprovedHours'),
+      icon: <Clock />,
+    },
+    {
+      label: t('features.dashboards.kpiVolunteers'),
+      value: String(summary?.volunteers.assigned ?? 0),
+      hint: t('features.dashboards.kpiActiveVolunteers', { n: summary?.volunteers.withApprovedHours ?? 0 }),
+      icon: <Users />,
+    },
+    {
+      label: t('features.dashboards.kpiChecklist'),
+      value: checklistReady ? '100%' : '0%',
+      hint: checklistReady ? t('features.dashboards.kpiChecklistDone') : t('features.dashboards.kpiChecklistEmpty'),
+      tone: checklistReady ? undefined : ('warn' as const),
+      icon: <ListChecks />,
     },
   ]
 
-  const overview = [
-    {
-      key: 'overdue',
-      label: t('features.dashboards.lateTasks'),
-      value: String(workAreaSummary?.tasks.overdue ?? 0),
-      warn: (workAreaSummary?.tasks.overdue ?? 0) > 0,
-    },
-    {
-      key: 'revision',
-      label: t('features.dashboards.revisionTasks'),
-      value: String(workAreaSummary?.tasks.revisionRequired ?? 0),
-      warn: false,
-    },
-    {
-      key: 'unassigned',
-      label: t('features.dashboards.unassignedTasks'),
-      value: String(workAreaSummary?.tasks.unassigned ?? 0),
-      warn: (workAreaSummary?.tasks.unassigned ?? 0) > 0,
-    },
-    {
-      key: 'hours',
-      label: t('features.dashboards.approvedHours'),
-      value: String(workAreaSummary?.volunteers.approvedHours ?? 0),
-      warn: false,
-    },
-  ]
+  if (isPending) {
+    return (
+      <div>
+        <PageHeader title={t('features.dashboards.leaderTitleNoArea')} />
+        <p className="py-10 text-center font-mono text-xs text-[#8AA298]">{t('common.loading')}</p>
+      </div>
+    )
+  }
 
-  const progress = Math.round(workAreaSummary?.tasks.progressPercent ?? 0)
-  const unassigned = workAreaSummary?.tasks.unassigned ?? 0
+  if (!area) {
+    return (
+      <div>
+        <PageHeader title={t('features.dashboards.leaderTitleNoArea')} sub={t('features.dashboards.leaderSub')} />
+        <div className="rounded-[16px] border border-[#E3EAE0] bg-white">
+          <EmptyState text={t('features.tasks.noArea')} />
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div>
       <PageHeader
-        title={
-          area
-            ? area.name.startsWith(t('features.areas.namePrefix'))
-              ? area.name
-              : t('features.dashboards.leaderTitle', { name: area.name })
-            : t('features.dashboards.leaderTitleNoArea')
-        }
+        title={area.name}
         sub={t('features.dashboards.leaderFinding', {
-          unassigned,
-          overdue: workAreaSummary?.tasks.overdue ?? 0,
+          unassigned: summary?.tasks.unassigned ?? 0,
+          overdue: summary?.tasks.overdue ?? 0,
+          defaultValue: '{{unassigned}} việc chưa ai làm · {{overdue}} việc quá hạn',
         })}
         actions={
           <>
             {areas.length > 1 && (
               <select
                 aria-label={t('features.tasks.area')}
-                value={area?.id ?? ''}
+                value={area.id}
                 onChange={(e) => selectArea(e.target.value)}
                 className={SELECT_CLS}
               >
@@ -156,174 +311,173 @@ export default function LeaderOverview() {
             <button
               type="button"
               onClick={() => navigate('/leader/tasks')}
-              className="flex h-[38px] items-center gap-[7px] rounded-[11px] border border-[#DBE5D6] bg-white px-3 text-[12px] font-semibold text-[#2C463A] transition-colors hover:bg-[#F4F8F1]"
+              className="flex h-[36px] items-center gap-[7px] rounded-[11px] border border-[#DBE5D6] bg-white px-3 text-[11.5px] font-semibold text-[#2C463A] transition-colors hover:bg-[#F4F8F1]"
             >
               {t('features.dashboards.viewTasks', { defaultValue: 'Xem nhiệm vụ' })}
               <ArrowUpRight className="size-[13px] text-[#3F7F5B]" aria-hidden />
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/leader/volunteers')}
+              className="flex h-[36px] items-center gap-[7px] rounded-[11px] bg-[#0A5C36] px-3 text-[11.5px] font-bold text-white transition-colors hover:bg-[#0D7344]"
+            >
+              <Users className="size-[13px] text-[#F2D07A]" aria-hidden />
+              {t('features.dashboards.inviteVolunteers', { defaultValue: 'Mời tình nguyện viên' })}
             </button>
           </>
         }
       />
 
-      {isPending ? (
-        <p className="py-10 text-center font-mono text-xs text-[#8AA298]">{t('common.loading')}</p>
-      ) : !area ? (
-        <div className={CARD}>
-          <EmptyState text={t('features.tasks.noArea')} />
-        </div>
-      ) : (
-        <div className="flex w-full flex-col gap-[16px]">
-          <div className="grid w-full gap-[14px] sm:grid-cols-3">
-            {stats.map(({ key, icon: Icon, label, value, hint, warn }) => (
-              <section
-                key={key}
-                className="flex w-full flex-col gap-[9px] rounded-[16px] border border-[#E3EAE0] bg-white p-[15px] shadow-[0px_1px_2px_#06281B0A]"
-              >
-                <div className="flex w-full items-center justify-between gap-2">
-                  <span
-                    className={cn(
-                      'grid size-[26px] shrink-0 place-items-center rounded-[8px]',
-                      warn ? 'bg-[#F7F4E7]' : 'bg-[#EDF4EA]',
-                    )}
-                  >
-                    <Icon className={cn('size-[13px]', warn ? 'text-[#A8830F]' : 'text-[#3F7F5B]')} aria-hidden />
-                  </span>
-                  <span className="min-w-0 flex-1 text-right font-mono text-[8.5px] font-semibold uppercase leading-[13px] tracking-[1px] text-[#97AB9E]">
-                    {label}
-                  </span>
-                </div>
-                <span className="font-mono text-[28px] font-extrabold leading-none tracking-[-1px] text-[#0B2E1F]">
-                  {value}
-                </span>
-                <span className="w-full truncate text-[10.5px] leading-[15px] text-[#8AA298]">{hint}</span>
-              </section>
-            ))}
-          </div>
+      <div className="flex w-full flex-col gap-[16px]">
+        <KpiStrip items={kpis} />
 
-          <div className="flex w-full flex-col items-start gap-[16px] xl:flex-row">
-            <section className={cn(CARD, 'min-w-0 flex-1')}>
-              <div className="flex w-full items-center justify-between gap-3 px-4 py-[14px]">
-                <span className="text-[9.5px] font-semibold uppercase tracking-[1.1px] text-[#8C9F94]">
-                  {t('features.dashboards.priorityTitle')}
-                </span>
-                <span
-                  className={cn(
-                    'flex w-fit items-center rounded-full px-[9px] py-1 text-[10px] font-bold',
-                    unassigned > 0 ? 'bg-[#F7F4E7] text-[#9A6A0C]' : 'bg-[#F1F6EE] text-[#4F7A61]',
-                  )}
-                >
-                  {t('features.dashboards.taskCount', { defaultValue: '{{count}} nhiệm vụ', count: unassigned })}
-                </span>
+        <SectionLabel note={t('features.dashboards.sectionHealthAreaNote')}>
+          {t('features.dashboards.sectionHealthArea')}
+        </SectionLabel>
+        <div className="grid w-full gap-[14px] xl:grid-cols-2">
+          <ChartCard
+            id="area-chart-progress"
+            title={t('features.dashboards.chartAreaProgressTitle')}
+            sub={t('features.dashboards.chartAreaProgressSub')}
+            legend={[
+              { label: t('features.dashboards.chartTasksLegendDone'), color: '#1B6B45' },
+              { label: t('features.dashboards.chartTasksLegendOpen'), color: '#E9B949' },
+            ]}
+          >
+            <div className="flex w-full items-center gap-[16px]">
+              <PercentRing
+                percent={completionPercent}
+                label={t('features.dashboards.ringDone')}
+                size={110}
+                ariaLabel={t('features.dashboards.chartAreaProgressTitle')}
+              />
+              <div className="min-w-0 flex-1">
+                <BarRows
+                  rows={progressRows}
+                  max={Math.max(1, totalTasks, summary?.volunteers.approvedHours ?? 0)}
+                  trackWidth={150}
+                  trackHeight={13}
+                  valueWidth={56}
+                  emptyLabel={dashboardPending ? t('common.loading') : t('common.empty')}
+                  ariaLabel={t('features.dashboards.chartAreaProgressTitle')}
+                />
               </div>
-              <div className={RULE} />
-              <div className="flex w-full items-center gap-3 bg-[#F7F9F5] px-4 py-[10px]">
-                <span className={cn(TH, 'min-w-0 flex-1')}>{t('features.tasks.area')}</span>
-                <span className={cn(TH, 'w-[150px] shrink-0')}>{t('common.status')}</span>
-                <span className={cn(TH, 'w-[180px] shrink-0')}>{t('features.areas.officer')}</span>
-              </div>
-
-              <ul className="flex w-full flex-col">
-                {areas.map((row: WorkArea) => (
-                  <li
-                    key={row.id}
-                    className="flex w-full items-center gap-3 border-b border-[#F0F4EC] px-4 py-[12px] last:border-0"
-                  >
-                    <div className="flex min-w-0 flex-1 items-center gap-[10px]">
-                      <span className="grid size-7 shrink-0 place-items-center rounded-[9px] border border-[#DDE8D6] bg-[#EDF4EA]">
-                        <MapPin className="size-[13px] text-[#3F7F5B]" aria-hidden />
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => selectArea(row.id)}
-                        className="min-w-0 flex-1 truncate text-left text-[12px] font-bold text-[#0B2E1F] hover:text-[#0A5C36]"
-                      >
-                        {row.name}
-                      </button>
-                    </div>
-                    <span className="w-[150px] shrink-0">
-                      <span
-                        className={cn(
-                          'inline-flex items-center gap-[5px] rounded-full border px-[9px] py-1 text-[10px] font-semibold',
-                          STATUS_PILL[row.status] ?? 'border-[#E4EAE0] bg-[#F3F6F1] text-[#6B8175]',
-                        )}
-                      >
-                        <span className={cn('size-[5px] rounded-full', STATUS_DOT[row.status] ?? 'bg-[#A3B4A9]')} />
-                        {areaStatusLabel(row.status)}
-                      </span>
-                    </span>
-                    <span className="w-[180px] shrink-0 truncate text-[11px] text-[#5C7468]">
-                      {(row.officerId && userNameById.get(row.officerId)) ||
-                        t('features.dashboards.noOfficer', { defaultValue: 'Chưa có trưởng nhóm vật tư' })}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-
-              <div className="flex w-full items-center justify-between border-t border-[#ECF1E9] px-4 py-[11px]">
-                <span className="text-[10.5px] text-[#96AAA0]">
-                  {t('features.dashboards.priorityFoot', { defaultValue: 'Việc chưa phân công cho tình nguyện viên nào' })}
-                </span>
-              </div>
-            </section>
-
-            <div className="flex w-full shrink-0 flex-col gap-[16px] xl:w-[300px]">
-              <section className={CARD}>
-                <div className="px-4 py-[14px]">
-                  <span className="font-mono text-[9px] font-semibold uppercase tracking-[1.1px] text-[#8C9F94]">
-                    {t('features.dashboards.workAreaProgress')}
-                  </span>
-                </div>
-                <div className={RULE} />
-                <div className="flex w-full flex-col gap-[6px] px-4 pb-1 pt-3">
-                  <div className="flex w-full items-center justify-between">
-                    <span className="text-[10.5px] text-[#6B8175]">{t('features.dashboards.taskDone')}</span>
-                    <span className="font-mono text-[10.5px] font-bold text-[#9A6A0C]">
-                      {workAreaSummary?.tasks.completed ?? 0}/{workAreaSummary?.tasks.total ?? 0} · {progress}%
-                    </span>
-                  </div>
-                  <div className="relative h-[5px] w-full overflow-hidden rounded-[3px] bg-[#EEF3EB]">
-                    <div
-                      className="absolute left-0 top-0 h-[5px] rounded-[3px] bg-[#C98A12]"
-                      style={{ width: `${progress > 0 ? Math.max(progress, 2) : 0}%` }}
-                    />
-                  </div>
-                </div>
-                <div className="flex w-full flex-col px-4 pb-3 pt-1">
-                  {overview.map((row) => (
-                    <div
-                      key={row.key}
-                      className="flex w-full items-center justify-between gap-2 border-b border-[#F0F4EC] py-[9px] last:border-0"
-                    >
-                      <span className="text-[10.5px] text-[#6B8175]">{row.label}</span>
-                      <span
-                        className={cn(
-                          'font-mono text-[10.5px] font-bold',
-                          row.warn ? 'text-[#A65A12]' : 'text-[#0B2E1F]',
-                        )}
-                      >
-                        {row.value}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </section>
-
-              <section className="relative flex w-full flex-col gap-[8px] overflow-hidden rounded-[14px] bg-[#0A5C36] p-[13px_14px]">
-                <div className="absolute left-[180px] top-[-80px] size-[200px] rounded-full bg-[#E9B9492E] blur-[25px]" />
-                <span className="relative z-[1] w-fit font-mono text-[9px] font-bold tracking-[1.1px] text-[#F2D07A]">
-                  {t('features.dashboards.nextUpHead', { defaultValue: 'Việc cần làm trước' })}
-                </span>
-                <p className="relative z-[2] w-full text-[10.5px] leading-[16px] text-[#A9D7BF]">
-                  {t('features.dashboards.nextUpBody', {
-                    defaultValue: 'Phân công {{count}} nhiệm vụ đang trống người để khu kịp tiến độ.',
-                    count: unassigned,
-                  })}
-                </p>
-              </section>
             </div>
-          </div>
+          </ChartCard>
+
+          <ChartCard
+            id="area-chart-people"
+            title={t('features.dashboards.chartVolunteersTitle')}
+            sub={t('features.dashboards.chartManpowerSub')}
+          >
+            <BarRows
+              rows={peopleRows}
+              trackWidth={150}
+              trackHeight={13}
+              valueWidth={56}
+              emptyLabel={dashboardPending ? t('common.loading') : t('common.empty')}
+              ariaLabel={t('features.dashboards.chartVolunteersTitle')}
+            />
+          </ChartCard>
         </div>
-      )}
+
+        <SectionLabel note={t('features.dashboards.sectionWorkNote')}>
+          {t('features.dashboards.sectionWork')}
+        </SectionLabel>
+        <div className="grid w-full gap-[14px] xl:grid-cols-2">
+          <ChartCard
+            id="area-chart-task-status"
+            title={t('features.dashboards.chartTaskStatusTitle')}
+            sub={t('features.dashboards.chartTaskStatusInArea', {
+              n: totalTasks,
+              defaultValue: '{{n}} nhiệm vụ trong khu',
+            })}
+          >
+            <div className="flex w-full items-center gap-[14px]">
+              <PercentRing
+                percent={completionPercent}
+                label={t('features.dashboards.ringDone')}
+                size={104}
+                ariaLabel={t('features.dashboards.chartTaskStatusTitle')}
+                legend={[
+                  { label: t('status.COMPLETED'), value: `${doneTasks}/${totalTasks}`, tone: 'dark' as const },
+                  { label: t('status.OPEN'), value: `${openTasks}/${totalTasks}`, tone: 'gold' as const },
+                  {
+                    label: t('features.dashboards.kpiOverdue'),
+                    value: `${summary?.tasks.overdue ?? 0}/${totalTasks}`,
+                    tone: 'light' as const,
+                  },
+                ]}
+              />
+            </div>
+          </ChartCard>
+
+          <NoApiCard
+            id="area-chart-hours"
+            title={t('features.dashboards.chartHoursTitle')}
+            sub={t('features.dashboards.chartHoursSub')}
+            message={t('features.dashboards.noApiSeries')}
+            hint={t('features.dashboards.noApiSeriesHint')}
+          />
+        </div>
+
+        <SectionLabel note={t('features.dashboards.sectionAlertsNote')}>
+          {t('features.dashboards.sectionAlerts')}
+        </SectionLabel>
+        <div className="grid w-full gap-[14px] xl:grid-cols-3">
+          <ChartCard
+            id="area-chart-materials"
+            title={t('features.dashboards.chartAreaStockTitle')}
+            sub={t('features.dashboards.chartAreaStockSub', {
+              n: stockRows.length,
+              shortage: stockRows.filter((row) => row.required > 0 && row.available < row.required).length,
+              defaultValue: '{{n}} mặt hàng · {{shortage}} thiếu hụt',
+            })}
+          >
+            <StockBars
+              rows={stockRows}
+              emptyLabel={materialsReport.isPending ? t('common.loading') : t('common.empty')}
+              ariaLabel={t('features.dashboards.chartAreaStockTitle')}
+              enoughLabel={t('features.dashboards.chartEnoughShort')}
+              shortLabel={(missing) => t('features.dashboards.chartShortLabel', { n: missing })}
+            />
+          </ChartCard>
+
+          <ChartCard
+            id="area-chart-todo"
+            title={t('features.dashboards.chartTodoTitle')}
+            sub={t('features.dashboards.chartTodoSub', { n: todoRows.length })}
+          >
+            <MiniList
+              rows={todoRows}
+              emptyLabel={t('features.dashboards.chartTodoEmpty')}
+              ariaLabel={t('features.dashboards.chartTodoTitle')}
+            />
+          </ChartCard>
+
+          <ChartCard
+            id="area-chart-task-progress"
+            title={t('features.dashboards.chartTaskProgressTitle')}
+            sub={t('features.dashboards.chartTaskProgressSub')}
+          >
+            <MiniList
+              rows={taskRows}
+              emptyLabel={t('common.empty')}
+              ariaLabel={t('features.dashboards.chartTaskProgressTitle')}
+            />
+          </ChartCard>
+        </div>
+
+        <p className="text-[10px] leading-[15px] text-[#A3B4A9]">
+          {t('features.dashboards.leaderScopeFoot', {
+            areas: coverage.total,
+            people: userNameById.size,
+            defaultValue: 'Khu vực phụ trách: {{areas}} · tài khoản trong giáo xứ: {{people}}',
+          })}
+          {' · '}
+          <MapPin className="inline size-[11px] align-[-1px] text-[#7C9287]" aria-hidden /> {statusLabel(area.status)}
+        </p>
+      </div>
     </div>
   )
 }

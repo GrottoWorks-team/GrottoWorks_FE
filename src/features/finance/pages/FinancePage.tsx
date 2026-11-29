@@ -20,6 +20,7 @@ import { useSeasonContext } from '@/features/season/season-context'
 import { useSeasonAreas } from '@/features/areas/api'
 import { useOperationalReport } from '@/features/reports/api'
 import { useSelfPurchases } from '@/features/materials/selfPurchaseApi'
+import { AxisBarChart, ChartCard } from '@/features/dashboards/components/Charts'
 
 const SELECT_CLS =
   'h-8 rounded-[9px] border border-[#DBE5D6] bg-[#F7F9F5] px-2.5 text-[10.5px] text-[#2C463A] focus-visible:outline-none focus-visible:border-[#0A5C36]'
@@ -68,6 +69,18 @@ export default function FinancePage() {
     [selfPurchases.data],
   )
   const balance = donationMoney - purchaseActual - selfPurchaseTotal
+
+  // Chart "Ba kênh tiền trong mùa" (Pen: đơn vị triệu ₫).
+  // Bốn cột = bốn con số đang hiện ở 4 thẻ phía trên, cùng nguồn, không thêm dữ liệu.
+  const moneyColumns = [
+    { label: t('features.dashboards.chartMoneyDonation'), value: donationMoney, tone: 'base' as const },
+    { label: t('features.dashboards.chartMoneyPurchase'), value: purchaseActual, tone: 'accent' as const },
+    { label: t('features.dashboards.chartMoneySelf'), value: selfPurchaseTotal, tone: 'base' as const },
+    { label: t('features.dashboards.chartMoneyEstimate'), value: purchaseEstimate, tone: 'gold' as const },
+  ].map((column) => {
+    const million = column.value / 1_000_000
+    return { ...column, value: million, display: million.toFixed(2) }
+  })
   const isLoading = purchases.isPending || contributions.isPending || selfPurchases.isPending
   const isError = purchases.isError || contributions.isError || selfPurchases.isError
 
@@ -231,7 +244,33 @@ export default function FinancePage() {
               })}
             </div>
 
-            <div className="w-full overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]">
+            <div className="flex w-full flex-col items-start gap-[16px] xl:flex-row">
+              <div className="flex w-full min-w-0 flex-1 flex-col gap-[16px]">
+                <ChartCard
+                  id="finance-chart-channels"
+                  title={t('features.dashboards.chartMoneyTitle')}
+                  sub={t('features.dashboards.chartMoneyScale', {
+                    max: 8,
+                    defaultValue: 'Đơn vị: triệu ₫ · thang 0–{{max}}',
+                  })}
+                  legend={[
+                    { label: t('features.dashboards.chartMoneyLegendIn'), color: '#1B6B45' },
+                    { label: t('features.dashboards.chartMoneyLegendOut'), color: '#0A5C36' },
+                    { label: t('features.dashboards.chartMoneyLegendEstimate'), color: '#E9B949' },
+                  ]}
+                >
+                  <AxisBarChart
+                    data={moneyColumns}
+                    axisMax={8}
+                    plotHeight={196}
+                    barWidth={46}
+                    ticks={4}
+                    emptyLabel={isLoading ? t('common.loading') : t('common.empty')}
+                    ariaLabel={t('features.dashboards.chartMoneyTitle')}
+                  />
+                </ChartCard>
+
+                <div className="w-full overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]">
               <div className="flex w-full items-center justify-between gap-3 px-4 py-[14px]">
                 <span className="text-[9.5px] font-semibold uppercase tracking-[1.1px] text-[#8C9F94]">
                   {t('features.finance.selfPurchaseList')}
@@ -279,6 +318,67 @@ export default function FinancePage() {
                   })}
                 </span>
               </div>
+                </div>
+              </div>
+
+              <aside className="flex w-full shrink-0 flex-col gap-[14px] xl:w-[300px]">
+                <ChartCard
+                  id="finance-chart-ledger"
+                  title={t('features.dashboards.ledgerTitle')}
+                  sub={t('features.dashboards.ledgerSub')}
+                >
+                  <div className="flex w-full flex-col">
+                    {[
+                      {
+                        key: 'donation',
+                        label: t('features.dashboards.ledgerDonation'),
+                        value: donationMoney,
+                        tone: 'text-[#1B6B45]',
+                      },
+                      {
+                        key: 'purchase',
+                        label: t('features.dashboards.ledgerPurchase'),
+                        value: -purchaseActual,
+                        tone: 'text-[#0B2E1F]',
+                      },
+                      {
+                        key: 'self',
+                        label: t('features.dashboards.ledgerSelf'),
+                        value: -selfPurchaseTotal,
+                        tone: 'text-[#0B2E1F]',
+                      },
+                    ].map((row) => (
+                      <div
+                        key={row.key}
+                        className="flex w-full items-center justify-between gap-[10px] border-b border-[#F0F4EC] py-[9px]"
+                      >
+                        <span className="text-[10px] text-[#6B8175]">{row.label}</span>
+                        <span className={cn('shrink-0 font-mono text-[10.5px] font-bold', row.tone)}>
+                          {isLoading ? '—' : formatVnd(row.value)}
+                        </span>
+                      </div>
+                    ))}
+                    <div className="flex w-full items-center justify-between gap-[10px] py-[9px]">
+                      <span className="text-[10px] font-bold text-[#0B2E1F]">
+                        {t('features.dashboards.ledgerNet')}
+                      </span>
+                      <span
+                        className={cn(
+                          'shrink-0 font-mono text-[11px] font-extrabold',
+                          balance < 0 ? 'text-[#A33F37]' : 'text-[#1B6B45]',
+                        )}
+                      >
+                        {isLoading ? '—' : formatVnd(balance)}
+                      </span>
+                    </div>
+                    <p className="mt-[6px] text-[9.5px] leading-[14px] text-[#B3C4B8]">
+                      {balance < 0
+                        ? t('features.dashboards.ledgerOver', { value: formatVnd(Math.abs(balance)) })
+                        : t('features.dashboards.ledgerOk', { value: formatVnd(balance) })}
+                    </p>
+                  </div>
+                </ChartCard>
+              </aside>
             </div>
           </>
         )}

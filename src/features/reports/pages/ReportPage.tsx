@@ -25,6 +25,7 @@ import {
   type ReportType,
 } from '../api'
 import { useSeasonRecognition } from '@/features/recognition/api'
+import { BarRows, ChartCard, KpiStrip, PercentRing } from '@/features/dashboards/components/Charts'
 
 const TYPES: ReportType[] = ['TASKS', 'MATERIALS', 'PURCHASES', 'CONTRIBUTIONS', 'ATTENDANCE', 'READINESS']
 
@@ -52,6 +53,45 @@ export default function ReportPage() {
   })
 
   const rows = useMemo(() => data?.rows ?? [], [data])
+
+  // Chart tổng kết chỉ dùng cho báo cáo nhiệm vụ: `/reports/tasks` trả
+  // totals.tasks / totals.completed / totals.overdue — ba con số này cũng là
+  // các dòng "Tổng" của bảng bên dưới, không tính thêm gì khác.
+  const totals = data?.totals as Record<string, unknown> | undefined
+  const totalTasks = Number(totals?.tasks ?? 0) || 0
+  const doneTasks = Number(totals?.completed ?? 0) || 0
+  const overdueTasks = Number(totals?.overdue ?? 0) || 0
+  const completionPercent = totalTasks ? (doneTasks / totalTasks) * 100 : 0
+  // Ba dòng của Pen, đúng thứ tự trong frame: Đang mở (OPEN) → Hoàn thành (DONE) → Quá hạn.
+  const taskStatusRows = [
+    {
+      label: t('features.dashboards.rowOpenStatus'),
+      sub: t('features.dashboards.remainingOf', {
+        left: Math.max(0, totalTasks - doneTasks),
+        total: totalTasks,
+      }),
+      value: Math.max(0, totalTasks - doneTasks),
+      tone: 'gold' as const,
+    },
+    {
+      label: t('features.dashboards.rowDoneStatus'),
+      sub: t('features.dashboards.remainingOf', {
+        left: totalTasks - doneTasks,
+        total: totalTasks,
+      }),
+      value: doneTasks,
+      tone: 'accent' as const,
+    },
+    {
+      label: t('features.dashboards.rowOverdueStatus'),
+      sub: t('features.dashboards.remainingOf', {
+        left: totalTasks - overdueTasks,
+        total: totalTasks,
+      }),
+      value: overdueTasks,
+      tone: 'muted' as const,
+    },
+  ]
 
   const [jobId, setJobId] = useState<string | undefined>(() => {
     try {
@@ -245,6 +285,97 @@ export default function ReportPage() {
           </span>
         )}
       </div>
+
+      {/* Frame "Kết Mùa — Báo Cáo Tổng Kết (có Chart)": Body Row =
+          Main Column (KPI 4 + Task Status Chart 440×18 + bảng) | Side Column 320 (donut 104). */}
+      {type === 'TASKS' && data && !isPending && !isError ? (
+        <div className="mb-[16px] flex w-full flex-col items-start gap-[14px] xl:flex-row">
+          <div className="flex w-full min-w-0 flex-1 flex-col gap-[14px]">
+            <KpiStrip
+              columns={4}
+              items={[
+                {
+                  label: t('features.dashboards.kpiTasksInSeason'),
+                  value: String(totalTasks),
+                  hint: t('features.dashboards.kpiAllAreas'),
+                },
+                {
+                  label: t('features.dashboards.kpiTasksDone'),
+                  value: String(doneTasks),
+                  hint: t('features.dashboards.kpiProgressSeason', { n: Math.round(completionPercent) }),
+                },
+                {
+                  label: t('features.dashboards.kpiTasksOpen'),
+                  value: String(Math.max(0, totalTasks - doneTasks)),
+                  hint: t('features.dashboards.kpiWaiting'),
+                },
+                {
+                  label: t('features.dashboards.kpiTasksOverdue'),
+                  value: String(overdueTasks),
+                  hint: overdueTasks ? t('features.dashboards.kpiNeedHandle') : t('features.dashboards.kpiNoLate'),
+                  tone: overdueTasks ? ('danger' as const) : undefined,
+                },
+              ]}
+            />
+
+            <ChartCard
+              id="report-chart-task-status"
+              title={t('features.dashboards.chartTaskStatusCardTitle')}
+              sub={t('features.dashboards.chartTaskStatusCardSub', {
+                n: totalTasks,
+                done: doneTasks,
+                season: seasons.find((s) => s.id === selectedSeason)?.name ?? '—',
+              })}
+              legend={[
+                { label: t('status.COMPLETED'), color: '#1B6B45' },
+                { label: t('status.OPEN'), color: '#E9B949' },
+                { label: t('status.OVERDUE'), color: '#A33F37' },
+              ]}
+            >
+              <BarRows
+                rows={taskStatusRows}
+                max={totalTasks}
+                trackWidth={440}
+                trackHeight={18}
+                radius={5}
+                labelWidth={170}
+                valueWidth={60}
+                valueClass="text-[11px]"
+                emptyLabel={t('features.reports.noRows')}
+                ariaLabel={t('features.dashboards.chartTaskStatusCardTitle')}
+              />
+            </ChartCard>
+          </div>
+
+          <aside className="flex w-full shrink-0 flex-col gap-[14px] xl:w-[320px]">
+            <ChartCard
+              id="report-chart-completion"
+              title={t('features.dashboards.chartCompletionTitle')}
+              sub={t('features.dashboards.chartTaskCountSub', {
+                n: totalTasks,
+                defaultValue: '{{n}} nhiệm vụ',
+              })}
+            >
+              <PercentRing
+                percent={completionPercent}
+                label={t('features.dashboards.ringCompleted')}
+                size={104}
+                legendLayout="rows"
+                ariaLabel={t('features.dashboards.chartCompletionTitle')}
+                legend={[
+                  { label: t('status.COMPLETED'), value: String(doneTasks), tone: 'dark' as const },
+                  {
+                    label: t('status.OPEN'),
+                    value: String(Math.max(0, totalTasks - doneTasks)),
+                    tone: 'light' as const,
+                  },
+                  { label: t('status.OVERDUE'), value: String(overdueTasks), tone: 'gold' as const },
+                ]}
+              />
+            </ChartCard>
+          </aside>
+        </div>
+      ) : null}
 
       {isPending ? (
         <p className="py-10 text-center font-mono text-xs text-[#8AA298]">{t('common.loading')}</p>
