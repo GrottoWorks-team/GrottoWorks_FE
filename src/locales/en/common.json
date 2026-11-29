@@ -1616,5 +1616,18 @@
   "features.dashboards.todoLockedSub": "{{n}} accounts locked",
   "features.dashboards.todoNoCommunity": "No community linked to this season",
   "features.dashboards.ringCompleted": "done",
-  "features.dashboards.chartTaskCountSub": "{{n}} tasks"
+  "features.dashboards.chartTaskCountSub": "{{n}} tasks",
+  "error.parishLabel": "TAN DINH PARISH",
+  "error.code": "ERROR 404 · PAGE NOT FOUND",
+  "error.backPrevious": "Go back",
+  "error.footer": "Tan Dinh Parish · Christmas Season 2026",
+  "error.forbiddenCode": "ERROR 403 · INSUFFICIENT PERMISSION",
+  "error.forbiddenLongSub": "Your account does not have access to this area. If you need this data, ask the parish committee to grant you the appropriate permission.",
+  "error.forbiddenPanelHead": "REQUIRED ACCESS",
+  "error.forbiddenDenied": "DENIED",
+  "error.forbiddenRoleNote": "Current role has no system administration rights",
+  "error.forbiddenNeed": "Needs: {{role}}",
+  "error.forbiddenNeedAny": "higher permission",
+  "error.forbiddenAllowed": "AREAS YOU CAN OPEN",
+  "error.forbiddenPath": "GET {{path}} · requires {{role}}"
 }

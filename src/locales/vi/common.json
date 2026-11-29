@@ -43,7 +43,7 @@
   "login.subtitle": "Điều hành hang đá & cảnh tuyển Giáng sinh",
   "error.notFoundTitle": "Không tìm thấy trang",
   "error.notFoundSub": "Trang bạn vừa mở không tồn tại hoặc đã bị di chuyển.",
-  "error.forbiddenTitle": "Không đủ quyền",
+  "error.forbiddenTitle": "Không đủ quyền truy cập",
   "error.forbiddenSub": "Tài khoản của bạn không có quyền truy cập khu vực này.",
   "error.backHome": "Về trang chính",
   "profile.title": "Hồ sơ cá nhân",
@@ -1616,5 +1616,18 @@
   "features.dashboards.todoLockedSub": "{{n}} tài khoản bị khoá",
   "features.dashboards.todoNoCommunity": "Mùa chưa gắn cộng đoàn nào",
   "features.dashboards.ringCompleted": "hoàn thành",
-  "features.dashboards.chartTaskCountSub": "{{n}} nhiệm vụ"
+  "features.dashboards.chartTaskCountSub": "{{n}} nhiệm vụ",
+  "error.parishLabel": "GIÁO XỨ TÂN ĐỊNH",
+  "error.code": "LỖI 404 · KHÔNG TÌM THẤY TRANG",
+  "error.backPrevious": "Quay lại trang trước",
+  "error.footer": "Giáo xứ Tân Định · Mùa Giáng sinh 2026",
+  "error.forbiddenCode": "LỖI 403 · KHÔNG ĐỦ QUYỀN",
+  "error.forbiddenLongSub": "Tài khoản của bạn không có quyền truy cập khu vực này. Nếu cần xem dữ liệu, hãy liên hệ Ban hành giáo giáo xứ để được cấp quyền phù hợp.",
+  "error.forbiddenPanelHead": "QUYỀN TRUY CẬP YÊU CẦU",
+  "error.forbiddenDenied": "BỊ TỪ CHỐI",
+  "error.forbiddenRoleNote": "Vai trò hiện tại không có quyền quản trị hệ thống",
+  "error.forbiddenNeed": "Cần: {{role}}",
+  "error.forbiddenNeedAny": "quyền cao hơn",
+  "error.forbiddenAllowed": "KHU VỰC BẠN ĐƯỢC PHÉP",
+  "error.forbiddenPath": "GET {{path}} · yêu cầu quyền {{role}}"
 }

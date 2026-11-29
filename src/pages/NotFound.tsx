@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Bell, Boxes, Compass, Home, ListChecks, Route } from 'lucide-react'
+import { ArrowLeft, Church, Home } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
-import { roleHomePath, rolePrefix } from '@/lib/roles'
+import { errorLinks } from '@/lib/errorLinks'
+import { roleHomePath } from '@/lib/roles'
 
 /**
  * Trang 404 — toàn màn hình tối như bản thiết kế Pen "Không Tìm Thấy Trang — 404".
@@ -14,24 +15,10 @@ export default function NotFound() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const home = user ? roleHomePath(user.role) : '/login'
-  const prefix = user ? `/${rolePrefix(user.role)}` : ''
 
-  const quickLinks = [
-    { key: 'home', icon: Compass, label: t('error.quickOverview', { defaultValue: 'Tổng quan mùa' }), to: home },
-    {
-      key: 'warehouse',
-      icon: Boxes,
-      label: t('error.quickWarehouse', { defaultValue: 'Kho vật tư' }),
-      to: user?.role === 'COMMUNITY' ? '/community/warehouse' : `${prefix}/inventory`,
-    },
-    {
-      key: 'tasks',
-      icon: ListChecks,
-      label: t('error.quickTasks', { defaultValue: 'Nhiệm vụ khu' }),
-      to: user?.role === 'COMMUNITY' ? '/community/areas' : `${prefix}/tasks`,
-    },
-    { key: 'notifications', icon: Bell, label: t('error.quickNotifications', { defaultValue: 'Thông báo' }), to: `${prefix}/notifications` },
-  ]
+  // Lối tắt lấy từ menu thật của vai — trước đây tự ghép `/leader/inventory`
+  // nên bấm vào lại ra 404 chồng lên chính trang 404.
+  const quickLinks = errorLinks(user?.role, pathname)
 
   return (
     <main className="relative flex min-h-screen flex-col overflow-hidden bg-[#06281B]">
@@ -42,7 +29,7 @@ export default function NotFound() {
       <header className="relative z-10 flex w-full items-center justify-between px-9 py-5">
         <button type="button" onClick={() => navigate(home)} className="flex items-center gap-[11px]">
           <span className="grid size-9 place-items-center rounded-[11px] border border-[#FFFFFF1F] bg-[#FFFFFF14]">
-            <Route className="size-[17px] text-[#F2D07A]" aria-hidden />
+            <Church className="size-[17px] text-[#F2D07A]" aria-hidden />
           </span>
           <span className="flex flex-col items-start gap-px">
             <span className="text-[12.5px] font-extrabold tracking-[0.7px] text-white">GROTTOWORKS</span>
@@ -107,7 +94,7 @@ export default function NotFound() {
             {t('error.quickOpen', { defaultValue: 'CÓ THỂ BẠN MUỐN MỞ' })}
           </span>
           <div className="flex flex-wrap items-center justify-center gap-[10px]">
-            {quickLinks.map(({ key, icon: Icon, label, to }) => (
+            {quickLinks.map(({ key, icon: Icon, labelKey, to }) => (
               <button
                 key={key}
                 type="button"
@@ -115,7 +102,7 @@ export default function NotFound() {
                 className="flex h-[34px] items-center gap-[7px] rounded-[10px] border border-[#FFFFFF17] bg-[#FFFFFF0A] px-[13px] text-[11px] font-semibold text-[#B9D2C4] transition-colors hover:bg-[#FFFFFF14]"
               >
                 <Icon className="size-[13px]" aria-hidden />
-                {label}
+                {t(labelKey)}
               </button>
             ))}
           </div>

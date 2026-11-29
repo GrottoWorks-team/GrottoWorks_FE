@@ -23,7 +23,7 @@ import { cn } from '@/lib/utils'
 import type { Role } from '@/types'
 
 // Icon lucide theo key `icon` trong nav-config.
-const ICONS: Record<string, LucideIcon> = {
+export const ICONS: Record<string, LucideIcon> = {
   dashboard: LayoutDashboard, calendar: Calendar, areas: MapPin, users: Users,
   cart: ShoppingCart, lifebuoy: LifeBuoy, checklist: ListChecks, reports: FileText,
   tasks: ClipboardList, inbox: Inbox, clock: Clock, materials: Package,
