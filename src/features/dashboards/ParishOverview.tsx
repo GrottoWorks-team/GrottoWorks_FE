@@ -1,15 +1,15 @@
 // Tổng quan quản trị giáo xứ (route /parish, index route) — frame Pen "Tổng Quan Giáo Xứ — Dashboard".
 // Bố cục đúng 4 hàng của frame:
-//   KPI Strip 6 → [SỨC KHỎE MÙA & NHÂN SỰ] Row Readiness(2)
-//              → [THỰC THI & TÀI CHÍNH]      Row Ops(3)
-//              → [SO SÁNH MÙA & NHỊP HOẠT ĐỘNG] Row History(2)
-//              → [PHÂN BỔ & CẢNH BÁO]        Row Alerts(3)
+//   KPI Strip 5 → [SỨC KHỎE MÙA & NHÂN SỰ] Row Readiness(2)
+//              → [THỰC THI & TÀI CHÍNH]      tồn kho giáo xứ
+//              → [SO SÁNH MÙA]              số khu theo mùa
+//              → [PHÂN BỔ & CẢNH BÁO]        Row Alerts(2)
 // Nguồn số (API thật, chỉ những gì tài khoản quản trị đọc được):
 //   GET /seasons, /seasons/{id}/work-areas, /parishes/{id}/communities
 //   GET /admin/users (tài khoản + vai trò gốc), /parish-inventory (tồn kho tổng)
 // Bốn chart cần số tổng hợp báo cáo (`/dashboards/season`, `/reports/*`,
-// `/self-purchases`) hiện trả 403 cho tài khoản quản trị → thẻ "chưa có API",
-// KHÔNG vẽ số ước lượng.
+// `/self-purchases`) trả 403 cho tài khoản quản trị → đã BỎ HẲN khỏi màn này,
+// không để thẻ "chưa có API" cho biểu đồ không bao giờ có dữ liệu.
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
@@ -19,7 +19,6 @@ import {
   ChevronDown,
   CircleCheck,
   CircleX,
-  Layers,
   MapPin,
   TriangleAlert,
   UserCog,
@@ -42,7 +41,6 @@ import {
   ColumnChart,
   KpiStrip,
   MiniList,
-  NoApiCard,
   PercentRing,
   SectionLabel,
   StockBars,
@@ -247,13 +245,6 @@ export default function ParishOverview() {
       hint: t('features.dashboards.kpiCriteria', { ok: criteria.rows, total: criteria.total }),
       icon: <CircleCheck />,
     },
-    {
-      label: t('features.dashboards.kpiTasks'),
-      value: '—',
-      hint: t('features.dashboards.noApiReportsHint'),
-      tone: 'warn' as const,
-      icon: <Layers />,
-    },
   ]
 
   const columns = useMemo(
@@ -385,76 +376,51 @@ export default function ParishOverview() {
           <SectionLabel note={t('features.dashboards.sectionOpsNote')}>
             {t('features.dashboards.sectionOps')}
           </SectionLabel>
-          <div className="grid w-full gap-[14px] xl:grid-cols-3">
-            <NoApiCard
-              id="parish-chart-task-status"
-              title={t('features.dashboards.chartTaskStatusTitle')}
-              sub={t('features.dashboards.chartTaskStatusSub')}
-              message={t('features.dashboards.noApiFinance')}
-              hint={t('features.dashboards.noApiReportsHint')}
+          {/* Ba biểu đồ vận hành của Pen cần `/reports/*` — vai Quản trị bị máy chủ
+              chặn 403 (quản trị không gắn giáo xứ) nên đã bỏ hẳn, không để thẻ
+              "Chưa có API" cho biểu đồ không bao giờ có dữ liệu ở màn này. */}
+          <ChartCard
+            id="parish-chart-stock"
+            title={t('features.dashboards.chartStockParishTitle')}
+            sub={t('features.dashboards.chartStockParishSub', { n: inventoryRows.length })}
+          >
+            <StockBars
+              rows={inventoryRows.map((row) => ({
+                label: row.label,
+                available: row.available,
+                required: row.available,
+                note: formatQuantity(row.available, undefined, 0),
+              }))}
+              emptyLabel={inventoryPending ? t('common.loading') : t('common.empty')}
+              ariaLabel={t('features.dashboards.chartStockParishTitle')}
+              enoughLabel={t('features.dashboards.chartEnoughShort')}
+              shortLabel={(missing) => t('features.dashboards.chartShortLabel', { n: missing })}
+              trackHeight={12}
             />
-
-            <NoApiCard
-              id="parish-chart-money"
-              title={t('features.dashboards.chartMoneyTitle')}
-              sub={t('features.dashboards.chartMoneySub')}
-              message={t('features.dashboards.noApiFinance')}
-              hint={t('features.dashboards.noApiFinanceHint')}
-            />
-
-            <ChartCard
-              id="parish-chart-stock"
-              title={t('features.dashboards.chartStockParishTitle')}
-              sub={t('features.dashboards.chartStockParishSub', { n: inventoryRows.length })}
-            >
-              <StockBars
-                rows={inventoryRows.map((row) => ({
-                  label: row.label,
-                  available: row.available,
-                  required: row.available,
-                  note: formatQuantity(row.available, undefined, 0),
-                }))}
-                emptyLabel={inventoryPending ? t('common.loading') : t('common.empty')}
-                ariaLabel={t('features.dashboards.chartStockParishTitle')}
-                enoughLabel={t('features.dashboards.chartEnoughShort')}
-                shortLabel={(missing) => t('features.dashboards.chartShortLabel', { n: missing })}
-                trackHeight={12}
-              />
-            </ChartCard>
-          </div>
+          </ChartCard>
 
           <SectionLabel note={t('features.dashboards.sectionHistoryNote')}>
             {t('features.dashboards.sectionHistory')}
           </SectionLabel>
-          <div className="grid w-full gap-[14px] xl:grid-cols-2">
-            <ChartCard
-              id="parish-chart-seasons"
-              title={t('features.dashboards.chartSeasonCompareTitle')}
-              sub={t('features.dashboards.chartSeasonCompareSub')}
-            >
-              <ColumnChart
-                data={seasonColumns}
-                plotHeight={158}
-                barWidth={46}
-                foot={t('features.dashboards.chartSeasonCompareFoot')}
-                emptyLabel={t('common.empty')}
-                ariaLabel={t('features.dashboards.chartSeasonCompareTitle')}
-              />
-            </ChartCard>
-
-            <NoApiCard
-              id="parish-chart-activity"
-              title={t('features.dashboards.chartActivityTitle')}
-              sub={t('features.dashboards.chartActivitySub')}
-              message={t('features.dashboards.noApiSeries')}
-              hint={t('features.dashboards.noApiSeriesHint')}
+          <ChartCard
+            id="parish-chart-seasons"
+            title={t('features.dashboards.chartSeasonCompareTitle')}
+            sub={t('features.dashboards.chartSeasonCompareSub')}
+          >
+            <ColumnChart
+              data={seasonColumns}
+              plotHeight={158}
+              barWidth={46}
+              foot={t('features.dashboards.chartSeasonCompareFoot')}
+              emptyLabel={t('common.empty')}
+              ariaLabel={t('features.dashboards.chartSeasonCompareTitle')}
             />
-          </div>
+          </ChartCard>
 
           <SectionLabel note={t('features.dashboards.sectionAlertsNote')}>
             {t('features.dashboards.sectionAlerts')}
           </SectionLabel>
-          <div className="grid w-full gap-[14px] xl:grid-cols-3">
+          <div className="grid w-full gap-[14px] xl:grid-cols-2">
             <ChartCard
               id="parish-chart-coverage"
               title={t('features.dashboards.chartCoverageTitle')}
@@ -483,14 +449,6 @@ export default function ParishOverview() {
                 ariaLabel={t('features.dashboards.chartTodoTitle')}
               />
             </ChartCard>
-
-            <NoApiCard
-              id="parish-chart-top-materials"
-              title={t('features.dashboards.chartTopMaterialsTitle')}
-              sub={t('features.dashboards.chartTopMaterialsSub')}
-              message={t('features.dashboards.noApiFinance')}
-              hint={t('features.dashboards.noApiMaterialsHint')}
-            />
           </div>
 
           {/* Bảng mùa — giữ nguyên khối danh sách của màn (Pen đặt ở dưới cùng) */}
