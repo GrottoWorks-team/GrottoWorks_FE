@@ -7,7 +7,7 @@
 // Trang này KHÔNG liên quan tới bản thiết kế công trình (design review). ADMIN
 // xem nhiều giáo xứ nên mỗi giáo xứ có ảnh + ghim riêng (`?parish=`).
 //
-// Ảnh và metadata bản đồ dùng API; toạ độ ghim còn lưu ở localStorage.
+// Ảnh + metadata + toạ độ ghim đều đọc/ghi qua BE (xem `../api.ts`).
 // Khung ảnh tái dùng ImageReviewCanvas (zoom/pan + marker theo %).
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'

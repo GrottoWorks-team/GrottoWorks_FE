@@ -1,8 +1,8 @@
-// LƯU TRỮ CỤC BỘ (FE-only) cho Bản đồ giáo xứ — CHỈ DÙNG TẠM.
+// LƯU TRỮ CỤC BỘ (FE-only) cho Bản đồ giáo xứ — CHỈ CÒN ĐỂ DỌN DỮ LIỆU CŨ.
 //
-// Lý do: BE (`GrottoWorks_BE`) chưa có endpoint `/parishMaps` và cũng chưa có
-// API cập nhật toạ độ work area. Ảnh mặt bằng vẫn nằm ở IndexedDB
-// (`lib/blobStore.ts`); ở đây giữ metadata của bản đồ + **toạ độ ghim khu**.
+// BE đã có `/parishes/{id}/map` (ảnh + metadata) và `WorkArea.mapX/mapY` (ghim),
+// nên FE đọc/ghi qua API. File này chỉ còn dùng để xoá metadata giả lập còn sót
+// trong localStorage từ trước 26/11/2026 — đừng thêm tính năng mới vào đây.
 //
 // Từ 11/11/2026: lưu **theo từng giáo xứ** (`parishId`) vì ADMIN xem được nhiều
 // giáo xứ. Dữ liệu cũ (một bản đồ dùng chung) được tự động chuyển sang giáo xứ
