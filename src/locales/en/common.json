@@ -1621,5 +1621,7 @@
   "error.forbiddenNeed": "Needs: {{role}}",
   "error.forbiddenNeedAny": "higher permission",
   "error.forbiddenAllowed": "AREAS YOU CAN OPEN",
-  "error.forbiddenPath": "GET {{path}} · requires {{role}}"
+  "error.forbiddenPath": "GET {{path}} · requires {{role}}",
+  "features.map.addArea": "Add work area",
+  "features.map.addAreaOnMap": "Click the map to place the new work area."
 }

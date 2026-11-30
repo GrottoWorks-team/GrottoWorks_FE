@@ -29,6 +29,7 @@ import type { ParishScope } from '@/features/parish/hooks'
 import { ParishSwitcher } from '@/features/parish/components/ParishSwitcher'
 import { AREA_ICONS } from '@/features/areas/components/AreaCard'
 import { AreaDetailDialog } from '@/features/areas/components/AreaDetailDialog'
+import { AreaFormDialog } from '@/features/areas/pages/AreaFormDialog'
 import { ImageReviewCanvas } from '@/features/designs/components/ImageReviewCanvas'
 import type { CanvasMarker } from '@/features/designs/components/ImageReviewCanvas'
 import type { NormalizedPoint } from '@/features/designs/coords'
@@ -96,6 +97,8 @@ function ParishMapContent({ scope, embedded }: { scope: ParishScope; embedded: b
   // GrottoWorks_BE/docs/BE-TODO-demo-2026-11-10.md.
   const canUpload = user?.role === 'PARISH'
   const canPin = user?.role === 'COMMUNITY'
+  // Tạo khu vực: BE mở cho ADMIN + PARISH → web là Quản trị và Ban hành giáo.
+  const canCreate = user?.role === 'PARISH' || user?.role === 'COMMUNITY'
 
   // Giữ nguyên thứ tự tạo: khu tạo trước ở trên, tạo sau ở dưới.
   const scopedAreas = useMemo(() => areas, [areas])
@@ -105,6 +108,9 @@ function ParishMapContent({ scope, embedded }: { scope: ParishScope; embedded: b
 
   const [activeAreaId, setActiveAreaId] = useState<string | null>(null)
   const [placingId, setPlacingId] = useState<string | null>(null)
+  // Chế độ "bấm lên bản đồ để đặt khu mới": giữ toạ độ bấm được rồi mở form.
+  const [creatingOnMap, setCreatingOnMap] = useState(false)
+  const [newPin, setNewPin] = useState<NormalizedPoint | null>(null)
   // 26/11/2026: bấm vào khu trên bản đồ mở chi tiết (có tab Hình ảnh).
   const [detailAreaId, setDetailAreaId] = useState<string | null>(null)
 
@@ -208,6 +214,11 @@ function ParishMapContent({ scope, embedded }: { scope: ParishScope; embedded: b
   }
 
   const placeAt = async (point: NormalizedPoint) => {
+    if (creatingOnMap) {
+      setNewPin(point)
+      setCreatingOnMap(false)
+      return
+    }
     if (!placingId) return
     try {
       await setPin.mutateAsync({
@@ -349,12 +360,12 @@ function ParishMapContent({ scope, embedded }: { scope: ParishScope; embedded: b
               <ImageReviewCanvas
                 src={imageUrl}
                 markers={markers}
-                addMode={canPin && !!placingId}
+                addMode={(canPin && !!placingId) || creatingOnMap}
                 onSelectMarker={(id) => {
                   setActiveAreaId(id)
                   if (!placingId) setDetailAreaId(id)
                 }}
-                onAddMarker={canPin ? (point) => void placeAt(point) : undefined}
+                onAddMarker={canPin || creatingOnMap ? (point) => void placeAt(point) : undefined}
                 onLoadError={() => setImageError(true)}
               />
             ) : (
@@ -368,7 +379,11 @@ function ParishMapContent({ scope, embedded }: { scope: ParishScope; embedded: b
               </p>
             )}
             <p className="mt-3 text-xs text-muted-foreground">
-              {placingId ? t('features.map.clickOnMap') : t('features.map.hint')}
+              {creatingOnMap
+                ? t('features.map.addAreaOnMap')
+                : placingId
+                  ? t('features.map.clickOnMap')
+                  : t('features.map.hint')}
             </p>
           </Card>
 
@@ -380,6 +395,17 @@ function ParishMapContent({ scope, embedded }: { scope: ParishScope; embedded: b
                 {markers.length}/{numbered.length}
               </span>
             </div>
+            {canCreate && (
+              <Button
+                size="sm"
+                variant={creatingOnMap ? 'default' : 'outline'}
+                className="mb-3 w-full"
+                onClick={() => setCreatingOnMap((v) => !v)}
+              >
+                <MapPin className="size-3.5" />
+                {creatingOnMap ? t('features.map.placing') : t('features.map.addArea')}
+              </Button>
+            )}
 
             {numbered.length === 0 ? (
               <EmptyState text={t('features.map.emptyAreas')} />
@@ -454,6 +480,16 @@ function ParishMapContent({ scope, embedded }: { scope: ParishScope; embedded: b
 
       {/* Chi tiết khu vực — mở từ marker/danh sách, có tab Hình ảnh */}
       <AreaDetailDialog areaId={detailAreaId} open={Boolean(detailAreaId)} onClose={() => setDetailAreaId(null)} />
+
+      {/* Tạo khu vực mới ngay tại điểm vừa bấm trên sơ đồ */}
+      {newPin && (
+        <AreaFormDialog
+          defaultSeasonId={seasonId ?? seasonIds?.[0]}
+          parishId={parishId}
+          initialPin={newPin}
+          onClose={() => setNewPin(null)}
+        />
+      )}
     </div>
   )
 }

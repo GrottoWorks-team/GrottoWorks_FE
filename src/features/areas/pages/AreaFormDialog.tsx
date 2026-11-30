@@ -104,12 +104,15 @@ export function AreaFormDialog({
   area,
   defaultSeasonId,
   parishId,
+  initialPin,
 }: {
   onClose: () => void
   area?: WorkArea | null // null/undefined = create
   defaultSeasonId?: string
   /** Giáo xứ đang quản lý (ADMIN xem nhiều giáo xứ); bỏ trống = giáo xứ trong hồ sơ. */
   parishId?: string
+  /** Toạ độ bấm sẵn trên bản đồ giáo xứ (tạo khu mới từ sơ đồ). */
+  initialPin?: NormalizedPoint | null
 }) {
   const { t } = useTranslation()
   const toast = useToast()
@@ -168,8 +171,8 @@ export function AreaFormDialog({
   const mapParishId =
     seasons.find((s) => s.id === initialSeasonId)?.parishId ?? parishId ?? user?.parishId ?? ''
   const { data: mapRecord } = useParishMap(mapParishId)
-  const [pin, setPinValue] = useState<NormalizedPoint | null>(null)
-  const [pinTouched, setPinTouched] = useState(false)
+  const [pin, setPinValue] = useState<NormalizedPoint | null>(initialPin ?? null)
+  const [pinTouched, setPinTouched] = useState(Boolean(initialPin))
   const [mapImageUrl, setMapImageUrl] = useState('')
   const mapHref =
     user?.role === 'PARISH'

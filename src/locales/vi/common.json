@@ -1621,5 +1621,7 @@
   "error.forbiddenNeed": "Cần: {{role}}",
   "error.forbiddenNeedAny": "quyền cao hơn",
   "error.forbiddenAllowed": "KHU VỰC BẠN ĐƯỢC PHÉP",
-  "error.forbiddenPath": "GET {{path}} · yêu cầu quyền {{role}}"
+  "error.forbiddenPath": "GET {{path}} · yêu cầu quyền {{role}}",
+  "features.map.addArea": "Thêm khu vực",
+  "features.map.addAreaOnMap": "Bấm lên bản đồ để đặt khu vực mới."
 }
