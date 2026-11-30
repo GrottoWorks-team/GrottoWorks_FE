@@ -142,7 +142,7 @@ export function AccountFormDialog({
           <select id="account-role" className={SELECT_CLS} {...register('role')}>
             {availableRoles.map((r) => (
               <option key={r} value={r}>
-                {t(`role.${r}`, { defaultValue: r })}
+                {t(`role.be.${r}`, { defaultValue: r })}
               </option>
             ))}
           </select>

@@ -29,7 +29,7 @@
   "role.PARISH": "Administrator",
   "role.COMMUNITY": "Pastoral council",
   "role.LEADER": "Area leader",
-  "role.MATERIAL_OFFICER": "Pastoral council head",
+  "role.MATERIAL_OFFICER": "Warehouse officer",
   "shell.notifications": "Notifications",
   "shell.profile": "Profile",
   "login.email": "Email",
@@ -1623,5 +1623,10 @@
   "error.forbiddenAllowed": "AREAS YOU CAN OPEN",
   "error.forbiddenPath": "GET {{path}} · requires {{role}}",
   "features.map.addArea": "Add work area",
-  "features.map.addAreaOnMap": "Click the map to place the new work area."
+  "features.map.addAreaOnMap": "Click the map to place the new work area.",
+  "role.be.ADMIN": "System administrator",
+  "role.be.PARISH": "Parish committee",
+  "role.be.LEADER": "Area leader",
+  "role.be.MO": "Warehouse officer",
+  "role.be.VOLUNTEER": "Volunteer"
 }

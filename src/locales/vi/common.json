@@ -29,7 +29,7 @@
   "role.PARISH": "Quản trị",
   "role.COMMUNITY": "Ban hành giáo",
   "role.LEADER": "Trưởng khu",
-  "role.MATERIAL_OFFICER": "Trưởng ban hành giáo",
+  "role.MATERIAL_OFFICER": "Thủ kho / Phụ trách vật tư",
   "shell.notifications": "Thông báo",
   "shell.profile": "Hồ sơ",
   "login.email": "Email",
@@ -1623,5 +1623,10 @@
   "error.forbiddenAllowed": "KHU VỰC BẠN ĐƯỢC PHÉP",
   "error.forbiddenPath": "GET {{path}} · yêu cầu quyền {{role}}",
   "features.map.addArea": "Thêm khu vực",
-  "features.map.addAreaOnMap": "Bấm lên bản đồ để đặt khu vực mới."
+  "features.map.addAreaOnMap": "Bấm lên bản đồ để đặt khu vực mới.",
+  "role.be.ADMIN": "Quản trị viên hệ thống",
+  "role.be.PARISH": "Ban hành giáo",
+  "role.be.LEADER": "Trưởng khu",
+  "role.be.MO": "Thủ kho / Phụ trách vật tư",
+  "role.be.VOLUNTEER": "Tình nguyện viên"
 }

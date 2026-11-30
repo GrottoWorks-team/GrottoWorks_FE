@@ -46,7 +46,9 @@ export function Forbidden() {
   const season = seasons.find((item) => item.status === 'ACTIVE') ?? seasons[0]
 
   const home = user ? roleHomePath(user.role) : '/login'
-  const roleLabel = user ? t(`role.${user.rawRole ?? user.role}`, { defaultValue: user.role }) : ''
+  const roleLabel = user
+    ? t(user.rawRole ? `role.be.${user.rawRole}` : `role.${user.role}`, { defaultValue: user.role })
+    : ''
 
   const needRole =
     Object.entries(NEED_ROLE).find(([area]) => pathname.startsWith(area))?.[1] ??

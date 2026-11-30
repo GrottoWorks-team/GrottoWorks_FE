@@ -97,12 +97,14 @@ export default function ParishOverview() {
       const code = (account.rawRole ?? 'VOLUNTEER').toUpperCase()
       counts.set(code, (counts.get(code) ?? 0) + 1)
     }
+    // Nhãn theo MÃ VAI CỦA MÁY CHỦ (rawRole): PARISH ở đây là ban hành giáo,
+    // khác hẳn vai giao diện `PARISH` của tài khoản quản trị.
     const labelKey: Record<string, string> = {
-      ADMIN: 'role.ADMIN',
-      PARISH: 'role.PARISH',
-      LEADER: 'role.LEADER',
-      MO: 'role.MO',
-      VOLUNTEER: 'role.VOLUNTEER',
+      ADMIN: 'role.be.ADMIN',
+      PARISH: 'role.be.PARISH',
+      LEADER: 'role.be.LEADER',
+      MO: 'role.be.MO',
+      VOLUNTEER: 'role.be.VOLUNTEER',
     }
     return ['ADMIN', 'PARISH', 'LEADER', 'MO', 'VOLUNTEER']
       .filter((code) => counts.has(code))
@@ -296,7 +298,7 @@ export default function ParishOverview() {
         <div className="flex shrink-0 items-center gap-[9px]">
           <button
             type="button"
-            onClick={() => navigate('/parish/seasons')}
+            onClick={() => navigate('/parish/communities?tab=seasons')}
             className="flex h-[36px] items-center gap-[7px] rounded-[11px] border border-[#DBE5D6] bg-white px-3 transition-colors hover:bg-[#F4F8F1]"
           >
             <CalendarDays className="size-[13px] text-[#2C463A]" aria-hidden />
@@ -304,13 +306,6 @@ export default function ParishOverview() {
               {focusSeason?.name ?? t('nav.parish.seasons')}
             </span>
             <ChevronDown className="size-3 text-[#8AA298]" aria-hidden />
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate('/parish/seasons?create=1')}
-            className="flex h-[36px] items-center rounded-[11px] bg-[#0A5C36] px-3 text-[11.5px] font-bold text-white transition-colors hover:bg-[#0D7344]"
-          >
-            {t('features.dashboards.createSeason', { defaultValue: 'Tạo mùa mới' })}
           </button>
         </div>
       </div>
