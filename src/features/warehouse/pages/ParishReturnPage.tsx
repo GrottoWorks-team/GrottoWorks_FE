@@ -17,6 +17,7 @@ import { formatQuantity, viDateTime } from '@/lib/format'
 import { useSeasons } from '@/features/season/api'
 import { useSeasonContext } from '@/features/season/season-context'
 import { useAreas } from '@/features/areas/api'
+import { useStockBlockers } from '../blockersApi'
 import { useInventory } from '@/features/materials/api'
 import {
   useCancelParishReturn,
@@ -57,6 +58,8 @@ function CreateDialog({ seasonId, isParish, onClose }: { seasonId: string; isPar
   }, [myAreas, workAreaId])
 
   const inventory = useInventory({ seasonId, workAreaId: workAreaId || undefined, size: 100 })
+  // P2-5: vật tư còn bị phân bổ cho việc chưa nghiệm thu → không trả về kho tổng được.
+  const { data: blockers = [] } = useStockBlockers(workAreaId || undefined)
   const stock = (inventory.data?.data ?? []).filter((row) => row.unallocated > 0)
   const stockById = useMemo(() => new Map(stock.map((row) => [row.materialId, row])), [stock])
 
@@ -119,9 +122,24 @@ function CreateDialog({ seasonId, isParish, onClose }: { seasonId: string; isPar
           </select>
         </div>
 
+        {/* P2-5: nói rõ còn vướng gì thay vì chỉ báo lỗi 409 khi bấm trả. */}
+        {workAreaId && blockers.length > 0 && (
+          <div className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            <p className="font-semibold">{t('features.returns.blockersTitle')}</p>
+            <ul className="mt-1 space-y-0.5">
+              {blockers.slice(0, 5).map((blocker) => (
+                <li key={blocker.materialId}>
+                  {blocker.code} - {blocker.name}: {formatQuantity(blocker.allocated)} {blocker.unit}{' '}
+                  {t('features.returns.blockerHeld', { n: blocker.tasks.length })}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-1">{t('features.returns.blockersHint')}</p>
+          </div>
+        )}
+
         <div className="space-y-2">
-          <Label>{t('features.returns.lines')}</Label>
-          {lines.map((line, index) => {
+          <Label>{t('features.returns.lines')}</Label>          {lines.map((line, index) => {
             const available = line.materialId ? stockById.get(line.materialId)?.unallocated ?? 0 : 0
             return (
               <div key={index} className="grid grid-cols-[1fr_110px_auto] items-end gap-2">
