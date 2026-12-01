@@ -46,6 +46,7 @@ const TimesheetPage = lazy(() => import('@/features/timesheets/pages/TimesheetPa
 const ChecklistPage = lazy(() => import('@/features/checklist/pages/ChecklistPage'))
 const ReportPage = lazy(() => import('@/features/reports/pages/ReportPage'))
 const MaterialReportsPage = lazy(() => import('@/features/materialReports/pages/MaterialReportsPage'))
+const StocktakePage = lazy(() => import('@/features/stocktake/pages/StocktakePage'))
 const MaterialReceiptsPage = lazy(() => import('@/features/support/pages/MaterialReceiptsPage'))
 const CommitteeOverview = lazy(() => import('@/features/dashboards/CommitteeOverview'))
 const LeaderOverview = lazy(() => import('@/features/dashboards/LeaderOverview'))
@@ -80,8 +81,10 @@ const PAGES: Record<string, ComponentType> = {
   '/material-officer/materials': MaterialListPage,
   '/material-officer/inventory': MaterialInventoryPage,
   '/material-officer/distributions': DistributionListPage,
+  '/material-officer/stocktake': StocktakePage,
   '/community/warehouse': ParishInventoryPage,
   '/community/warehouse/distributions': DistributionListPage,
+  '/community/stocktake': StocktakePage,
   '/community/purchases': CommitteeApprovalPage,
   '/community/donations': DonationListPage,
   // 26/11/2026: minh bạch tiền — tách mua vật tư vs quyên góp (không có sổ quỹ, chỉ đối chiếu).
