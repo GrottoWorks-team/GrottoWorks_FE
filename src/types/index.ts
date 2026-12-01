@@ -223,6 +223,8 @@ export interface BorrowedItem {
 
 /** Một dòng vật tư của phiếu cấp phát (`MaterialAllocationItemDto`). */
 export interface AllocationItem {
+  /** Id của dòng phân bổ — dùng làm `materialAllocationItemId` khi nộp báo cáo vật tư. */
+  id: string;
   materialId: string; materialCode: string; materialName: string; unit: string;
   /** Số lượng đã cấp — BE giữ nguyên lịch sử, không sửa ngược. */
   allocatedQuantity: number;

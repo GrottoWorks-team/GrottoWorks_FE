@@ -54,7 +54,7 @@ const mockAllocations: Allocation[] = [
     allocatedBy: 'u4',
     allocationDate: '2026-10-10T00:00:00+00:00',
     items: [
-      { materialId: 'm12', materialCode: 'LED-10M', materialName: 'Dây đèn LED 10m', unit: 'cuộn', allocatedQuantity: 10 },
+      { id: 'ai1', materialId: 'm12', materialCode: 'LED-10M', materialName: 'Dây đèn LED 10m', unit: 'cuộn', allocatedQuantity: 10 },
     ],
   },
 ]

@@ -55,6 +55,8 @@ import { cn } from '@/lib/utils'
 import { ApiError } from '@/lib/api'
 import { viDate, viDateTime } from '@/lib/format'
 import { TaskDesignPanel } from '../components/TaskDesignPanel'
+import { TaskMaterialReportDialog } from '../components/TaskMaterialReportDialog'
+import { useTaskMaterialReports } from '@/features/materialReports/api'
 
 const TEXTAREA_CLS =
   'mt-1 w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground transition-colors focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/30'
@@ -131,6 +133,8 @@ export default function TaskDetailPage() {
     Boolean(task?.id),
   )
   const assignVolunteer = useAssignVolunteer()
+  const { data: materialReports = [] } = useTaskMaterialReports(task?.id)
+  const [materialReportOpen, setMaterialReportOpen] = useState(false)
   const markNoShow = useMarkAssignmentNoShow()
   const [noShowTarget, setNoShowTarget] = useState<{ id: string; version: number; name: string } | null>(null)
   const [noShowReason, setNoShowReason] = useState('')
@@ -753,8 +757,21 @@ export default function TaskDetailPage() {
             )}
           </Card>
 
-          {/* Trưởng nhóm nhiệm vụ: BE `PUT/DELETE /tasks/{id}/team-leader` (LEADER).
-              Khi đã chỉ định, chỉ assignment này được gửi tiến độ / nộp hoàn thành. */}
+          {/* 02/12/2026: việc đã xong → trưởng khu báo cáo vật tư dư; MO nghiệm thu thì hàng dư về lại kho của khu. */}
+          {task.backendStatus === 'COMPLETED' &&
+            isAreaLeader &&
+            taskAllocations.length > 0 &&
+            !materialReports.some((report) => report.status !== 'REVISION_REQUIRED') && (
+              <Card className="p-6">
+                <p className="lbl-mono">{t('features.tasks.materialReport.cardTitle')}</p>
+                <p className="mt-2 text-sm text-muted-foreground">{t('features.tasks.materialReport.cardHint')}</p>
+                <Button className="mt-3" size="sm" onClick={() => setMaterialReportOpen(true)}>
+                  {t('features.tasks.materialReport.open')}
+                </Button>
+              </Card>
+            )}
+
+          {/* Trưởng nhóm nhiệm vụ: BE `PUT/DELETE /tasks/{id}/team-leader` (LEADER).              Khi đã chỉ định, chỉ assignment này được gửi tiến độ / nộp hoàn thành. */}
           <Card className="p-6">
             <div className="flex items-center justify-between gap-3">
               <p className="lbl-mono">{t('features.tasks.teamLeaderTitle')}</p>
@@ -1164,8 +1181,11 @@ export default function TaskDetailPage() {
         </Dialog>
       )}
 
-      {/* Dialog: Ghi nhận vắng mặt — POST /task-assignments/{id}/no-show (P2-2) */}
-      {noShowTarget && (
+      {materialReportOpen && task && (
+        <TaskMaterialReportDialog taskId={task.id} onClose={() => setMaterialReportOpen(false)} />
+      )}
+
+      {/* Dialog: Ghi nhận vắng mặt — POST /task-assignments/{id}/no-show (P2-2) */}      {noShowTarget && (
         <Dialog
           open
           onClose={() => setNoShowTarget(null)}
