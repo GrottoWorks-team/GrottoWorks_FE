@@ -47,7 +47,7 @@ Trước tính năng này, một khu vực công tác (`WorkArea`) chỉ có d�
 | **A** | Editor đầy đủ + nháp `localStorage` + asset demo + liên kết task chỉ đọc | ✅ Đã xong |
 | **A2** | Nháp local + lịch sử phiên bản local + nút Lưu "trên máy" (không cloud) | ✅ Đã xong 10/11/2026 |
 | **B** | Cloud scene: `GET/PUT` + `scene_version` snapshot, nháp local có `baseRevision`, `If-Match`/409, phân quyền server | ✅ Đã xong 02/12/2026 (BE `P2-14_WorkAreaDesignScene`; FE `HttpSceneRepository`) |
-| **C** | Catalog asset/template do ADMIN quản lý trên cloud + `.glb` thật + thumbnail + scene template | ⏳ Chờ BE |
+| **C** | Catalog asset/template do ADMIN quản lý trên cloud + `.glb` thật + thumbnail + scene template | ✅ Catalog + `.glb` + thumbnail đã xong 02/12/2026 (BE `P2-15_DesignAssetCatalog`, FE `/parish/templates`); scene template (preset) còn để sau |
 
 Ranh giới lưu trữ nằm ở `DraftStore` (local) và `SceneApi` (cloud); logic
 scene/layer/transform không biết backend. Giai đoạn A dùng `LocalSceneRepository`

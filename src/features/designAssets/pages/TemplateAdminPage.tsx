@@ -1,0 +1,263 @@
+// 02/12/2026 (3D giai đoạn C): trang quản trị catalog mẫu model 3D.
+//
+// Chỉ quản trị hệ thống dùng được (BE trả 403 `DESIGN_ASSET_ADMIN_ONLY` cho người khác).
+// Luồng: tải `.glb` (+ ảnh thumbnail tuỳ chọn) lên file service → tạo mẫu DRAFT kèm kích
+// thước thật → PUBLISH để trình dựng 3D dùng được. Mẫu đã PUBLISHED là bất biến: muốn sửa
+// nội dung phải tạo mẫu mới với `code` khác (scene đã lưu trỏ theo code).
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Boxes, Upload } from 'lucide-react'
+import { PageHeader } from '@/components/shared/PageHeader'
+import { EmptyState } from '@/components/shared/EmptyState'
+import { Card } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { StatusTag } from '@/components/shared/StatusTag'
+import { useToast } from '@/components/ui/toast'
+import { uploadFile } from '@/features/files/api'
+import { ApiError } from '@/lib/api'
+import {
+  useCreateDesignAsset,
+  useDeprecateDesignAsset,
+  useDesignAssets,
+  usePublishDesignAsset,
+} from '../api'
+
+const SELECT_CLS =
+  'w-full rounded-md border border-border bg-card px-3 py-2 text-sm'
+
+interface FormState {
+  code: string
+  name: string
+  category: string
+  realWidthM: string
+  realHeightM: string
+  realDepthM: string
+  license: string
+  sourceUrl: string
+}
+
+const EMPTY_FORM: FormState = {
+  code: '',
+  name: '',
+  category: '',
+  realWidthM: '1',
+  realHeightM: '1',
+  realDepthM: '1',
+  license: '',
+  sourceUrl: '',
+}
+
+export default function TemplateAdminPage() {
+  const { t } = useTranslation()
+  const toast = useToast()
+  const { data: assets = [], isPending, isError, error } = useDesignAssets()
+  const create = useCreateDesignAsset()
+  const publish = usePublishDesignAsset()
+  const deprecate = useDeprecateDesignAsset()
+
+  const [form, setForm] = useState<FormState>(EMPTY_FORM)
+  const [glbFile, setGlbFile] = useState<File | null>(null)
+  const [thumbnailFile, setThumbnailFile] = useState<File | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+
+  const adminOnly = error instanceof ApiError && error.status === 403
+  const set = (key: keyof FormState) => (event: { target: { value: string } }) =>
+    setForm((current) => ({ ...current, [key]: event.target.value }))
+
+  const onSubmit = async () => {
+    if (!glbFile) {
+      toast(t('designAssets.needFile'), 'alert')
+      return
+    }
+
+    setSubmitting(true)
+    try {
+      const glb = await uploadFile(glbFile, 'DESIGN_ASSET')
+      const thumbnail = thumbnailFile ? await uploadFile(thumbnailFile, 'DESIGN_ASSET') : null
+      await create.mutateAsync({
+        code: form.code.trim().toLowerCase(),
+        name: form.name.trim(),
+        category: form.category.trim(),
+        glbFileId: glb.fileId,
+        thumbnailFileId: thumbnail?.fileId ?? null,
+        realWidthM: Number(form.realWidthM),
+        realHeightM: Number(form.realHeightM),
+        realDepthM: Number(form.realDepthM),
+        license: form.license.trim() || null,
+        sourceUrl: form.sourceUrl.trim() || null,
+      })
+      setForm(EMPTY_FORM)
+      setGlbFile(null)
+      setThumbnailFile(null)
+      toast(t('designAssets.created'))
+    } catch (failure) {
+      const message =
+        failure instanceof ApiError
+          ? t(`errors.${failure.code}`, { defaultValue: failure.message })
+          : t('common.error')
+      toast(message, 'alert')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <>
+      <PageHeader title={t('designAssets.title')} sub={t('designAssets.sub')} />
+
+      {adminOnly ? (
+        <EmptyState text={t('designAssets.adminOnly')} />
+      ) : (
+        <div className="space-y-4">
+          <Card className="space-y-3 p-4">
+            <p className="lbl-mono flex items-center gap-1.5">
+              <Upload className="size-4" aria-hidden />
+              {t('designAssets.createTitle')}
+            </p>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <Label htmlFor="asset-code">{t('designAssets.code')}</Label>
+                <Input
+                  id="asset-code"
+                  value={form.code}
+                  onChange={set('code')}
+                  placeholder="da-tang-01"
+                />
+                <p className="mt-1 text-xs text-muted-foreground">{t('designAssets.codeHint')}</p>
+              </div>
+              <div>
+                <Label htmlFor="asset-name">{t('designAssets.name')}</Label>
+                <Input id="asset-name" value={form.name} onChange={set('name')} />
+              </div>
+              <div>
+                <Label htmlFor="asset-category">{t('designAssets.category')}</Label>
+                <Input id="asset-category" value={form.category} onChange={set('category')} />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-5">
+              <div>
+                <Label htmlFor="asset-width">{t('designAssets.width')}</Label>
+                <Input id="asset-width" value={form.realWidthM} onChange={set('realWidthM')} />
+              </div>
+              <div>
+                <Label htmlFor="asset-height">{t('designAssets.height')}</Label>
+                <Input id="asset-height" value={form.realHeightM} onChange={set('realHeightM')} />
+              </div>
+              <div>
+                <Label htmlFor="asset-depth">{t('designAssets.depth')}</Label>
+                <Input id="asset-depth" value={form.realDepthM} onChange={set('realDepthM')} />
+              </div>
+              <div>
+                <Label htmlFor="asset-license">{t('designAssets.license')}</Label>
+                <Input id="asset-license" value={form.license} onChange={set('license')} />
+              </div>
+              <div>
+                <Label htmlFor="asset-source">{t('designAssets.sourceUrl')}</Label>
+                <Input id="asset-source" value={form.sourceUrl} onChange={set('sourceUrl')} />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="asset-glb">{t('designAssets.glbFile')} *</Label>
+                <input
+                  id="asset-glb"
+                  type="file"
+                  accept=".glb,.gltf,model/gltf-binary"
+                  className={SELECT_CLS}
+                  onChange={(event) => setGlbFile(event.target.files?.[0] ?? null)}
+                />
+              </div>
+              <div>
+                <Label htmlFor="asset-thumb">{t('designAssets.thumbnail')}</Label>
+                <input
+                  id="asset-thumb"
+                  type="file"
+                  accept="image/*"
+                  className={SELECT_CLS}
+                  onChange={(event) => setThumbnailFile(event.target.files?.[0] ?? null)}
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <Button onClick={() => void onSubmit()} disabled={submitting || create.isPending}>
+                {submitting ? t('designAssets.creating') : t('designAssets.create')}
+              </Button>
+            </div>
+          </Card>
+
+          <Card className="p-4">
+            <p className="lbl-mono mb-2 flex items-center gap-1.5">
+              <Boxes className="size-4" aria-hidden />
+              {t('designAssets.listTitle')}
+            </p>
+
+            {isPending ? (
+              <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+            ) : isError ? (
+              <EmptyState text={t('common.error')} />
+            ) : assets.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t('designAssets.empty')}</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-border text-left text-xs text-muted-foreground">
+                      <th className="py-1.5 pr-3">{t('designAssets.code')}</th>
+                      <th className="py-1.5 pr-3">{t('designAssets.name')}</th>
+                      <th className="py-1.5 pr-3">{t('designAssets.category')}</th>
+                      <th className="py-1.5 pr-3">{t('designAssets.dimensions')}</th>
+                      <th className="py-1.5 pr-3">{t('designAssets.statusLabel')}</th>
+                      <th className="py-1.5" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {assets.map((asset) => (
+                      <tr key={asset.id} className="border-b border-border/60">
+                        <td className="py-1.5 pr-3 font-mono text-xs">{asset.code}</td>
+                        <td className="py-1.5 pr-3">{asset.name}</td>
+                        <td className="py-1.5 pr-3">{asset.category}</td>
+                        <td className="py-1.5 pr-3 text-xs text-muted-foreground">
+                          {asset.realWidthM} × {asset.realHeightM} × {asset.realDepthM} m
+                        </td>
+                        <td className="py-1.5 pr-3">
+                          <StatusTag status={asset.status} />
+                        </td>
+                        <td className="py-1.5 text-right">
+                          {asset.status === 'DRAFT' ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => publish.mutate(asset.id)}
+                              disabled={publish.isPending}
+                            >
+                              {t('designAssets.publish')}
+                            </Button>
+                          ) : asset.status === 'PUBLISHED' ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => deprecate.mutate(asset.id)}
+                              disabled={deprecate.isPending}
+                            >
+                              {t('designAssets.deprecate')}
+                            </Button>
+                          ) : null}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        </div>
+      )}
+    </>
+  )
+}

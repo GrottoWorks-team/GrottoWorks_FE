@@ -11,6 +11,9 @@
 // Không tạo file .glb giả và không gọi nguồn ngoài.
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
+import { api } from '@/lib/api'
+import { getFileDownloadUrl } from '@/features/files/api'
+import type { DesignAssetDto } from '@/features/designAssets/api'
 import type { AssetDefinition } from './types'
 
 export const MANIFEST_URL = '/models/manifest.json'
@@ -48,6 +51,44 @@ export async function fetchGlbAssets(): Promise<AssetDefinition[]> {
   } catch {
     return []
   }
+}
+
+/**
+ * 02/12/2026 (giai đoạn C): catalog mẫu `.glb` do ADMIN quản lý (`GET /api/v1/design-assets`).
+ * `id` phải là `code` ổn định vì scene lưu `assetId` = code; file tải qua presigned URL.
+ * Lỗi mạng/mất quyền → rơi về manifest dev (nếu có), không bịa asset.
+ */
+export async function fetchCatalogAssets(): Promise<AssetDefinition[]> {
+  let catalog: DesignAssetDto[]
+  try {
+    catalog = await api<DesignAssetDto[]>('/api/v1/design-assets?status=PUBLISHED')
+  } catch {
+    return fetchGlbAssets()
+  }
+
+  const resolved = await Promise.all(
+    catalog.map(async (asset): Promise<AssetDefinition | null> => {
+      try {
+        const glb = await getFileDownloadUrl(asset.glbFileId)
+        const thumbnail = asset.thumbnailFileId
+          ? await getFileDownloadUrl(asset.thumbnailFileId).catch(() => null)
+          : null
+        return {
+          id: asset.code,
+          name: asset.name,
+          category: asset.category,
+          source: 'GLB' as const,
+          url: glb.downloadUrl,
+          ...(thumbnail?.downloadUrl ? { thumbnailUrl: thumbnail.downloadUrl } : {}),
+        }
+      } catch {
+        // Một mẫu lỗi không được làm sập cả thư viện.
+        return null
+      }
+    }),
+  )
+
+  return resolved.filter((asset): asset is AssetDefinition => asset !== null)
 }
 
 /**
@@ -109,7 +150,7 @@ export function useAssetCatalog(): {
 } {
   const { data: glbAssets = [], isPending } = useQuery({
     queryKey: assetCatalogKey,
-    queryFn: fetchGlbAssets,
+    queryFn: fetchCatalogAssets,
     staleTime: 5 * 60_000,
   })
 

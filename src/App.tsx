@@ -18,6 +18,7 @@ const Profile = lazy(() => import('@/pages/Profile'))
 const Landing = lazy(() => import('@/features/landing/LandingPage'))
 const Register = lazy(() => import('@/features/landing/RegisterPage'))
 const UserRegister = lazy(() => import('@/pages/Register'))
+const TemplateAdminPage = lazy(() => import('@/features/designAssets/pages/TemplateAdminPage'))
 const ForgotPassword = lazy(() => import('@/pages/ForgotPassword'))
 const ResetPassword = lazy(() => import('@/pages/ResetPassword'))
 const VolunteerNotice = lazy(() => import('@/pages/VolunteerNotice'))
@@ -153,6 +154,8 @@ const DYNAMIC: Partial<Record<Role, { path: string; Page: ComponentType }[]>> = 
   ],
   PARISH: [
     { path: 'purchases/:id', Page: PurchaseDetailPage },
+    // 02/12/2026 (3D giai đoạn C): catalog mẫu model 3D — BE chỉ cho ADMIN sửa.
+    { path: 'templates', Page: TemplateAdminPage },
     // Bản đồ giáo xứ đã gộp vào tab Khu vực (26/11/2026).
     { path: 'communities/map', Page: LegacyParishMapRedirect },
     // URL cũ vẫn mở được → chuyển về hub đúng tab/trang con.
