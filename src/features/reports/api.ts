@@ -9,7 +9,15 @@ import type {
   SystemJobDto,
 } from '@/types'
 
-export type ReportType = 'TASKS' | 'MATERIALS' | 'PURCHASES' | 'CONTRIBUTIONS' | 'ATTENDANCE' | 'READINESS'
+export type ReportType =
+  | 'TASKS'
+  | 'MATERIALS'
+  | 'PURCHASES'
+  | 'CONTRIBUTIONS'
+  | 'ATTENDANCE'
+  | 'READINESS'
+  // P2-9 (01/12/2026): quyết toán chi thu + sổ quỹ
+  | 'FINANCE'
 
 export interface ReportColumn {
   key: string
@@ -46,6 +54,7 @@ const PATHS: Record<ReportType, string> = {
   CONTRIBUTIONS: 'contributions',
   ATTENDANCE: 'attendance',
   READINESS: 'readiness',
+  FINANCE: 'finance',
 }
 
 export const reportKeys = {

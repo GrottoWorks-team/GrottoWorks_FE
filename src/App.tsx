@@ -64,6 +64,7 @@ const BackupPage = lazy(() => import('@/features/parish/pages/BackupPage'))
 const BuilderPage = lazy(() => import('@/features/builder/pages/BuilderPage'))
 const FinancePage = lazy(() => import('@/features/finance/pages/FinancePage'))
 const FinanceStatementPage = lazy(() => import('@/features/finance/pages/FinanceStatementPage'))
+const FundLedgerPage = lazy(() => import('@/features/funds/pages/FundLedgerPage'))
 const GrottoDesignerPage = lazy(() => import('@/features/designer/pages/GrottoDesignerPage'))
 
 // Trang tháº­t theo route `to` cá»§a nav-config; má»¥c chÆ°a cÃ³ â†’ Placeholder.
@@ -93,6 +94,10 @@ const PAGES: Record<string, ComponentType> = {
   '/community/donations': DonationListPage,
   // 26/11/2026: minh bạch tiền — tách mua vật tư vs quyên góp (không có sổ quỹ, chỉ đối chiếu).
   '/community/finance': FinancePage,
+  // P1-5 (01/12/2026): sổ quỹ thu/chi — nguồn của “số dư quỹ” trong bản công bố.
+  '/community/fund-ledger': FundLedgerPage,
+  '/leader/fund-ledger': FundLedgerPage,
+  '/material-officer/fund-ledger': FundLedgerPage,
   '/material-officer/material-reports': MaterialReportsPage,
   '/material-officer/support-materials': MaterialReceiptsPage,
   '/material-officer/material-needs': SeasonMaterialNeedsPage,

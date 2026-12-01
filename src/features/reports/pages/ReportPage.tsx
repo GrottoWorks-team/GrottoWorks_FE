@@ -26,7 +26,15 @@ import {
 } from '../api'
 import { useSeasonRecognition } from '@/features/recognition/api'
 
-const TYPES: ReportType[] = ['TASKS', 'MATERIALS', 'PURCHASES', 'CONTRIBUTIONS', 'ATTENDANCE', 'READINESS']
+const TYPES: ReportType[] = [
+  'TASKS',
+  'MATERIALS',
+  'PURCHASES',
+  'CONTRIBUTIONS',
+  'ATTENDANCE',
+  'READINESS',
+  'FINANCE',
+]
 
 const SELECT_CLS =
   'mt-1 flex h-10 w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground transition-colors focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/30'

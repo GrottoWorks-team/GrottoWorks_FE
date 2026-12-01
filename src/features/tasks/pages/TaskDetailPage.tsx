@@ -41,6 +41,7 @@ import {
   useTask,
   useTaskApplications,
   useTaskAssignments,
+  useMarkAssignmentNoShow,
   useTaskProgress,
   useTaskReviewPackage,
   useTaskStartEligibility,
@@ -130,6 +131,9 @@ export default function TaskDetailPage() {
     Boolean(task?.id),
   )
   const assignVolunteer = useAssignVolunteer()
+  const markNoShow = useMarkAssignmentNoShow()
+  const [noShowTarget, setNoShowTarget] = useState<{ id: string; version: number; name: string } | null>(null)
+  const [noShowReason, setNoShowReason] = useState('')
   const setTeamLeader = useSetTaskTeamLeader()
   const clearTeamLeader = useClearTaskTeamLeader()
   const cancelTask = useCancelTask()
@@ -719,7 +723,30 @@ export default function TaskDetailPage() {
                         )}
                       </p>
                     </div>
+                    <div className="flex shrink-0 items-center gap-1">
                     <StatusTag status={assignment.status} />
+                    {/* P2-2: người đã nhận việc nhưng không đến → trả suất cho người đang chờ. */}
+                    {!readOnly &&
+                      isAreaLeader &&
+                      (assignment.status === 'ACCEPTED' || assignment.status === 'IN_PROGRESS') && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-destructive"
+                          onClick={() => {
+                            setNoShowReason('')
+                            setNoShowTarget({
+                              id: assignment.id,
+                              version: assignment.version,
+                              name:
+                                userNameById.get(assignment.volunteerId) ?? assignment.volunteerId,
+                            })
+                          }}
+                        >
+                          {t('features.tasks.markNoShow')}
+                        </Button>
+                      )}
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -1133,6 +1160,54 @@ export default function TaskDetailPage() {
                 </ul>
               </div>
             )}
+          </div>
+        </Dialog>
+      )}
+
+      {/* Dialog: Ghi nhận vắng mặt — POST /task-assignments/{id}/no-show (P2-2) */}
+      {noShowTarget && (
+        <Dialog
+          open
+          onClose={() => setNoShowTarget(null)}
+          title={t('features.tasks.markNoShowTitle', { name: noShowTarget.name })}
+          footer={
+            <>
+              <Button variant="outline" onClick={() => setNoShowTarget(null)}>
+                {t('common.cancel')}
+              </Button>
+              <Button
+                variant="destructive"
+                disabled={noShowReason.trim().length === 0 || markNoShow.isPending}
+                onClick={async () => {
+                  try {
+                    await markNoShow.mutateAsync({
+                      taskId: task.id,
+                      assignmentId: noShowTarget.id,
+                      reason: noShowReason.trim(),
+                      version: noShowTarget.version,
+                    })
+                    toast(t('features.tasks.noShowSaved'))
+                    setNoShowTarget(null)
+                  } catch (error) {
+                    toast(error instanceof ApiError ? error.message : t('common.error'), 'alert')
+                  }
+                }}
+              >
+                {t('features.tasks.markNoShow')}
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-2">
+            <p className="text-sm text-muted-foreground">{t('features.tasks.markNoShowHint')}</p>
+            <Label htmlFor="no-show-reason">{t('features.tasks.noShowReason')}</Label>
+            <textarea
+              id="no-show-reason"
+              className={TEXTAREA_CLS}
+              rows={3}
+              value={noShowReason}
+              onChange={(e) => setNoShowReason(e.target.value)}
+            />
           </div>
         </Dialog>
       )}

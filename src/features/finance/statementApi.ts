@@ -25,6 +25,9 @@ export interface FinanceStatementDto {
   selfPurchaseCost: number
   parishPurchaseCost: number
   netAmount: number
+  fundIncome: number
+  fundExpense: number
+  fundBalance: number
   lines: FinanceStatementLineDto[]
   note: string | null
   publishedBy: string | null

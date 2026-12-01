@@ -7,7 +7,7 @@ import {
   LogOut, LayoutDashboard, Calendar, MapPin, Users, ShoppingCart, LifeBuoy,
   ListChecks, FileText, ClipboardList, ClipboardCheck, UserPlus, Inbox, Clock,
   Package, Gift, Backpack, Boxes, UserCog, Church, Tags, Star, History, Database,
-  MapPinned, Info, Bell, PanelLeftClose, PanelLeftOpen,
+  MapPinned, Info, Bell, PanelLeftClose, PanelLeftOpen, Wallet,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
@@ -30,6 +30,7 @@ const ICONS: Record<string, LucideIcon> = {
   gift: Gift, borrowed: Backpack, boxes: Boxes, accounts: UserCog,
   church: Church, tags: Tags, star: Star, history: History, backup: Database,
   assign: UserPlus, confirm: ClipboardCheck, map: MapPinned, bell: Bell,
+  wallet: Wallet,
 }
 
 /** Khoá localStorage cho trạng thái thu gọn sidebar (yêu cầu UI 05/11/2026). */

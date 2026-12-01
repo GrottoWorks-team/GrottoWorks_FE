@@ -539,6 +539,7 @@ export type AssignmentStatus =
   | 'APPROVED'
   | 'DECLINED'
   | 'CANCELLED'
+  | 'NO_SHOW'
 
 export interface AssignmentDto {
   id: string
@@ -606,6 +607,31 @@ export function useAssignVolunteer() {
           overrideSkillMismatch: input.overrideSkillMismatch ?? false,
           overrideReason: input.overrideReason ?? null,
         }),
+      }),
+    onSuccess: (_data, vars) => {
+      qc.invalidateQueries({ queryKey: assignmentKeys.list(vars.taskId) })
+      qc.invalidateQueries({ queryKey: taskKeys.detail(vars.taskId) })
+    },
+  })
+}
+
+/**
+ * `POST /api/v1/task-assignments/{id}/no-show` — LEADER ghi nhận thành viên đã nhận
+ * việc nhưng không đến; suất được trả lại để duyệt người đang chờ (P2-2).
+ */
+export function useMarkAssignmentNoShow() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: {
+      taskId: string
+      assignmentId: string
+      reason: string
+      version: number
+    }) =>
+      api<AssignmentDto>(`/api/v1/task-assignments/${input.assignmentId}/no-show`, {
+        method: 'POST',
+        headers: { 'If-Match': `"${input.version}"` },
+        body: JSON.stringify({ version: input.version, reason: input.reason }),
       }),
     onSuccess: (_data, vars) => {
       qc.invalidateQueries({ queryKey: assignmentKeys.list(vars.taskId) })

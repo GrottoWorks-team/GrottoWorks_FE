@@ -49,6 +49,8 @@ export const NAV: Record<Role, NavGroup[]> = {
         { label: 'nav.community.donations', to: '/community/donations', icon: 'gift' },
         // 26/11/2026: trang đối chiếu tiền (mua vật tư / quyên góp / vật tư tự mua).
         { label: 'nav.community.finance', to: '/community/finance', icon: 'reports' },
+        // 01/12/2026 (P1-5): sổ quỹ thực thu/chi có chứng từ.
+        { label: 'nav.community.fundLedger', to: '/community/fund-ledger', icon: 'wallet' },
       ],
     },
     {
@@ -77,6 +79,7 @@ export const NAV: Record<Role, NavGroup[]> = {
         { label: 'nav.leader.timesheets', to: '/leader/timesheets', icon: 'clock' },
         { label: 'nav.leader.checklist', to: '/leader/checklist', icon: 'checklist' },
         { label: 'nav.leader.finance', to: '/leader/finance', icon: 'reports' },
+        { label: 'nav.leader.fundLedger', to: '/leader/fund-ledger', icon: 'wallet' },
         {
           label: 'nav.leader.notifications',
           to: '/leader/notifications',
@@ -111,6 +114,7 @@ export const NAV: Record<Role, NavGroup[]> = {
         { label: 'nav.material-officer.borrowed', to: '/material-officer/borrowed', icon: 'borrowed' },
         { label: 'nav.material-officer.allocations', to: '/material-officer/allocations', icon: 'boxes' },
         { label: 'nav.material-officer.finance', to: '/material-officer/finance', icon: 'reports' },
+        { label: 'nav.material-officer.fundLedger', to: '/material-officer/fund-ledger', icon: 'wallet' },
         {
           label: 'nav.material-officer.notifications',
           to: '/material-officer/notifications',
