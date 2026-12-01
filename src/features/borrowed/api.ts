@@ -85,15 +85,18 @@ export function useAcceptLoanOffer() {
       version,
       workAreaId,
       expectedReturnDate,
+      materialId,
     }: {
       offerId: string
       version: number
       workAreaId?: string
       expectedReturnDate?: string
+      /** P2-3: vật tư trong danh mục mà món đồ mượn này bù vào (bỏ trống nếu ngoài danh mục). */
+      materialId?: string | null
     }) =>
       api<BorrowedItem>(`/api/v1/loan-offers/${offerId}/accept`, {
         method: 'POST',
-        body: JSON.stringify({ version, workAreaId, expectedReturnDate }),
+        body: JSON.stringify({ version, workAreaId, expectedReturnDate, materialId: materialId || null }),
       }),
   )
 }

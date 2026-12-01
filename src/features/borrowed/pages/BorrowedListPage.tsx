@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
 import { useScopedAreas } from '@/features/areas/api'
+import { useMaterials } from '@/features/materials/api'
 import { ApiError } from '@/lib/api'
 import { viDate } from '@/lib/format'
 import {
@@ -35,9 +36,11 @@ function AcceptDialog({ offer, onClose }: { offer: BorrowedItem; onClose: () => 
   const { t } = useTranslation()
   const toast = useToast()
   const { data: areas = [] } = useScopedAreas()
+  const { data: materials = [] } = useMaterials()
   const accept = useAcceptLoanOffer()
   const [areaId, setAreaId] = useState(offer.workAreaId ?? '')
   const [returnDate, setReturnDate] = useState(offer.expectedReturnDate)
+  const [materialId, setMaterialId] = useState('')
 
   const submit = async () => {
     try {
@@ -46,6 +49,7 @@ function AcceptDialog({ offer, onClose }: { offer: BorrowedItem; onClose: () => 
         version: offer.version,
         workAreaId: areaId || undefined,
         expectedReturnDate: returnDate || undefined,
+        materialId: materialId || null,
       })
       toast(t('features.borrowed.accepted'))
       onClose()
@@ -85,6 +89,23 @@ function AcceptDialog({ offer, onClose }: { offer: BorrowedItem; onClose: () => 
         <div>
           <Label htmlFor="accept-return">{t('features.borrowed.expectedReturn')}</Label>
           <Input id="accept-return" type="date" value={returnDate} onChange={(e) => setReturnDate(e.target.value)} />
+        </div>
+        <div>
+          <Label htmlFor="accept-material">{t('features.borrowed.materialLink')}</Label>
+          <select
+            id="accept-material"
+            className={SELECT_CLS}
+            value={materialId}
+            onChange={(e) => setMaterialId(e.target.value)}
+          >
+            <option value="">{t('features.borrowed.materialNone')}</option>
+            {materials.map((material) => (
+              <option key={material.id} value={material.id}>
+                {material.name} ({material.unit})
+              </option>
+            ))}
+          </select>
+          <p className="mt-1 text-[11px] text-muted-foreground">{t('features.borrowed.materialHint')}</p>
         </div>
       </div>
     </Dialog>

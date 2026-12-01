@@ -199,6 +199,8 @@ export interface BorrowedItem {
   seasonId: string
   workAreaId?: string
   taskId?: string
+  /** P2-3: vật tư trong danh mục mà món đồ mượn này bù vào (không bắt buộc). */
+  materialId?: string | null
   offeredBy: string
   acceptedBy?: string
   ownerName: string
