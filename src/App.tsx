@@ -63,6 +63,7 @@ const ActivityPage = lazy(() => import('@/features/parish/pages/ActivityPage'))
 const BackupPage = lazy(() => import('@/features/parish/pages/BackupPage'))
 const BuilderPage = lazy(() => import('@/features/builder/pages/BuilderPage'))
 const FinancePage = lazy(() => import('@/features/finance/pages/FinancePage'))
+const FinanceStatementPage = lazy(() => import('@/features/finance/pages/FinanceStatementPage'))
 const GrottoDesignerPage = lazy(() => import('@/features/designer/pages/GrottoDesignerPage'))
 
 // Trang tháº­t theo route `to` cá»§a nav-config; má»¥c chÆ°a cÃ³ â†’ Placeholder.
@@ -96,10 +97,12 @@ const PAGES: Record<string, ComponentType> = {
   '/material-officer/support-materials': MaterialReceiptsPage,
   '/material-officer/material-needs': SeasonMaterialNeedsPage,
   '/material-officer/purchases': PurchaseListPage,
+  '/material-officer/finance': FinanceStatementPage,
   '/material-officer/purchases-confirm': PurchaseConfirmPage,
   // BE: POST /purchase-requests/{id}/approve|reject chỉ cho LEADER, và ADMIN
   // không đọc được danh sách (403) → trang duyệt đặt ở nhánh /leader.
   '/leader/purchases': CommitteeApprovalPage,
+  '/leader/finance': FinanceStatementPage,
   '/material-officer/donations': DonationListPage,
   '/material-officer/borrowed': BorrowedListPage,
   '/material-officer/allocations': AllocationPage,

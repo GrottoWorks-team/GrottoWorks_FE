@@ -15,6 +15,7 @@ import { useSeasons } from '@/features/season/api'
 import { useSeasonContext } from '@/features/season/season-context'
 import { useOperationalReport } from '@/features/reports/api'
 import { useSelfPurchases } from '@/features/materials/selfPurchaseApi'
+import { FinanceStatementCard } from '../components/FinanceStatementCard'
 
 const SELECT_CLS =
   'flex h-9 rounded-md border border-border bg-card px-2.5 py-1 text-xs text-foreground transition-colors focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/30'
@@ -152,6 +153,13 @@ export default function FinancePage() {
               </p>
               <p className="mt-1 text-xs text-muted-foreground">{t('features.finance.balanceHint')}</p>
             </div>
+          </div>
+
+          <div className="rounded-card border border-border bg-card p-4">
+            <p className="mb-3 text-sm font-semibold text-foreground">
+              {t('features.finance.statement.title')}
+            </p>
+            <FinanceStatementCard seasonId={seasonId} canManage />
           </div>
 
           <div className="rounded-card border border-border bg-card p-4">

@@ -76,6 +76,7 @@ export const NAV: Record<Role, NavGroup[]> = {
         { label: 'nav.leader.volunteers', to: '/leader/volunteers', icon: 'users' },
         { label: 'nav.leader.timesheets', to: '/leader/timesheets', icon: 'clock' },
         { label: 'nav.leader.checklist', to: '/leader/checklist', icon: 'checklist' },
+        { label: 'nav.leader.finance', to: '/leader/finance', icon: 'reports' },
         {
           label: 'nav.leader.notifications',
           to: '/leader/notifications',
@@ -109,6 +110,7 @@ export const NAV: Record<Role, NavGroup[]> = {
         { label: 'nav.material-officer.donations', to: '/material-officer/donations', icon: 'gift' },
         { label: 'nav.material-officer.borrowed', to: '/material-officer/borrowed', icon: 'borrowed' },
         { label: 'nav.material-officer.allocations', to: '/material-officer/allocations', icon: 'boxes' },
+        { label: 'nav.material-officer.finance', to: '/material-officer/finance', icon: 'reports' },
         {
           label: 'nav.material-officer.notifications',
           to: '/material-officer/notifications',
