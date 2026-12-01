@@ -174,8 +174,21 @@ export function useApproveStocktake() {
   )
 }
 
-export function useRejectStocktake() {
-  return useStocktakeMutation((payload: { stocktakeId: string; version: number; reason: string }) =>
+/**
+ * P2-4: thêm vật tư “ngoài sổ” (tồn hệ thống 0) vào phiên kiểm kê đang DRAFT — hàng có thực nhưng chưa có trong sổ.
+ *   POST /api/v1/stocktakes/{id}/items
+ */
+export function useAddStocktakeItem() {
+  return useStocktakeMutation((payload: { stocktakeId: string; version: number; materialId: string }) =>
+    api<{ data?: StocktakeDto } | StocktakeDto>(`/api/v1/stocktakes/${payload.stocktakeId}/items`, {
+      method: 'POST',
+      headers: { 'If-Match': `"${payload.version}"` },
+      body: JSON.stringify({ version: payload.version, materialId: payload.materialId }),
+    }).then(unwrap),
+  )
+}
+
+export function useRejectStocktake() {  return useStocktakeMutation((payload: { stocktakeId: string; version: number; reason: string }) =>
     api<{ data?: StocktakeDto } | StocktakeDto>(`/api/v1/stocktakes/${payload.stocktakeId}/reject`, {
       method: 'POST',
       headers: { 'If-Match': `"${payload.version}"` },

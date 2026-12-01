@@ -16,9 +16,11 @@ import { useToast } from '@/components/ui/toast'
 import { useAuth } from '@/lib/auth'
 import { formatQuantity, viDateTime } from '@/lib/format'
 import { useSeasons } from '@/features/season/api'
+import { useMaterials } from '@/features/materials/api'
 import { useSeasonContext } from '@/features/season/season-context'
 import { useAreas } from '@/features/areas/api'
 import {
+  useAddStocktakeItem,
   useApproveStocktake,
   useOpenStocktake,
   useRejectStocktake,
@@ -368,6 +370,68 @@ function RejectDialog({ stocktake, onClose }: { stocktake: StocktakeDto; onClose
   )
 }
 
+function AddItemDialog({ stocktake, onClose }: { stocktake: StocktakeDto; onClose: () => void }) {
+  const { t } = useTranslation()
+  const toast = useToast()
+  const addItem = useAddStocktakeItem()
+  const { data: materials = [] } = useMaterials()
+  const [materialId, setMaterialId] = useState('')
+
+  const candidates = materials.filter(
+    (material) => !stocktake.items.some((item) => item.materialId === material.id),
+  )
+
+  const submit = async () => {
+    try {
+      await addItem.mutateAsync({
+        stocktakeId: stocktake.id,
+        version: stocktake.version,
+        materialId,
+      })
+      toast(t('features.stocktake.addItemDone'))
+      onClose()
+    } catch (error) {
+      toast(error instanceof Error ? error.message : t('common.error'), 'alert')
+    }
+  }
+
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={t('features.stocktake.addItemTitle')}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
+          <Button onClick={() => void submit()} disabled={!materialId || addItem.isPending}>
+            {t('features.stocktake.addItem')}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-2">
+        <p className="text-xs text-muted-foreground">{t('features.stocktake.addItemHint')}</p>
+        <Label htmlFor="stocktake-add-item">{t('features.stocktake.material')}</Label>
+        <select
+          id="stocktake-add-item"
+          className={SELECT_CLS + ' w-full'}
+          value={materialId}
+          onChange={(event) => setMaterialId(event.target.value)}
+        >
+          <option value="">{t('common.selectPlaceholder')}</option>
+          {candidates.map((material) => (
+            <option key={material.id} value={material.id}>
+              {material.name} ({material.unit})
+            </option>
+          ))}
+        </select>
+      </div>
+    </Dialog>
+  )
+}
+
 function ApproveDialog({ stocktake, onClose }: { stocktake: StocktakeDto; onClose: () => void }) {
   const { t } = useTranslation()
   const toast = useToast()
@@ -435,6 +499,7 @@ export default function StocktakePage() {
   const [counting, setCounting] = useState<StocktakeDto | null>(null)
   const [rejecting, setRejecting] = useState<StocktakeDto | null>(null)
   const [approving, setApproving] = useState<StocktakeDto | null>(null)
+  const [addingItem, setAddingItem] = useState<StocktakeDto | null>(null)
 
   useEffect(() => {
     if (headerSeasonId) setSeasonId((current) => current || headerSeasonId)
@@ -575,14 +640,26 @@ export default function StocktakePage() {
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-center gap-1">
                           {stocktake.status === 'DRAFT' && canCount && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="h-8 text-xs"
-                              onClick={() => setCounting(stocktake)}
-                            >
-                              {t('features.stocktake.count')}
-                            </Button>
+                            <>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-8 text-xs"
+                                onClick={() => setCounting(stocktake)}
+                              >
+                                {t('features.stocktake.count')}
+                              </Button>
+                              {/* P2-4: hàng có thực nhưng sổ = 0 vẫn phải kiểm kê được. */}
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 text-xs"
+                                onClick={() => setAddingItem(stocktake)}
+                              >
+                                <Plus className="size-3.5" />
+                                {t('features.stocktake.addItem')}
+                              </Button>
+                            </>
                           )}
                           {stocktake.status === 'SUBMITTED' && isParish && (
                             <>
@@ -666,6 +743,7 @@ export default function StocktakePage() {
       )}
       {rejecting && <RejectDialog stocktake={rejecting} onClose={() => setRejecting(null)} />}
       {approving && <ApproveDialog stocktake={approving} onClose={() => setApproving(null)} />}
+      {addingItem && <AddItemDialog stocktake={addingItem} onClose={() => setAddingItem(null)} />}
     </div>
   )
 }
