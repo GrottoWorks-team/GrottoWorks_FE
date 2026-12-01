@@ -51,6 +51,8 @@ export interface Season {
   /** Dùng cho If-Match khi PATCH/activate/complete — BE chặn ghi đè bằng 412. */
   version?: number
   createdAt?: string
+  /** P1-2: mùa đã được giáo xứ xác nhận tất toán (bắt buộc trước khi lưu trữ). */
+  settledAt?: string | null
 }
 
 export type AreaType = 'GROTTO' | 'TREE' | 'LIGHTING' | 'YARD' | 'STAGE'

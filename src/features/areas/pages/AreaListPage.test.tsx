@@ -160,6 +160,7 @@ vi.mock('@/features/areas/api', () => ({
   useAssignWorkAreaMaterialOfficer: () => ({ mutateAsync: vi.fn().mockResolvedValue({}), isPending: false }),
   useArea: (id?: string) => ({ data: mockAreas.find((a) => a.id === id), isPending: false }),
   useAreaProgress: () => ({ data: undefined, isPending: false }),
+  useConfirmAreaNoWork: () => ({ mutateAsync: vi.fn().mockResolvedValue({ id: 'a1' }), isPending: false }),
 }))
 
 vi.mock('@/features/season/api', () => ({

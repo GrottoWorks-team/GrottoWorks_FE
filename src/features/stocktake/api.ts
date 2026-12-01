@@ -38,6 +38,7 @@ export interface StocktakeDto {
   submittedAt: string | null
   approvedBy: string | null
   approvedAt: string | null
+  selfApprovalReason: string | null
   rejectedBy: string | null
   rejectedAt: string | null
   rejectionReason: string | null
@@ -157,12 +158,19 @@ export function useSubmitStocktake() {
 }
 
 export function useApproveStocktake() {
-  return useStocktakeMutation((payload: { stocktakeId: string; version: number }) =>
-    api<{ data?: StocktakeDto } | StocktakeDto>(`/api/v1/stocktakes/${payload.stocktakeId}/approve`, {
-      method: 'POST',
-      headers: { 'If-Match': `"${payload.version}"` },
-      body: JSON.stringify({ version: payload.version }),
-    }).then(unwrap),
+  return useStocktakeMutation(
+    (payload: { stocktakeId: string; version: number; selfApprovalReason?: string | null }) =>
+      api<{ data?: StocktakeDto } | StocktakeDto>(
+        `/api/v1/stocktakes/${payload.stocktakeId}/approve`,
+        {
+          method: 'POST',
+          headers: { 'If-Match': `"${payload.version}"` },
+          body: JSON.stringify({
+            version: payload.version,
+            selfApprovalReason: payload.selfApprovalReason ?? null,
+          }),
+        },
+      ).then(unwrap),
   )
 }
 

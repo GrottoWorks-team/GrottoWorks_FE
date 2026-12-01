@@ -47,6 +47,9 @@ export interface SeasonDto {
   estimatedBudget: number | null
   createdAt: string
   updatedAt: string | null
+  /** P1-2: thời điểm giáo xứ xác nhận tất toán cuối mùa. */
+  settledAt?: string | null
+  settledByUserId?: string | null
   /** Optimistic concurrency — BE bắt buộc gửi lại qua header If-Match khi PATCH. */
   version?: number
 }

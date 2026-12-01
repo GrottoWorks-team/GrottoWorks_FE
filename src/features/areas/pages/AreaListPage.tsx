@@ -7,17 +7,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { LayoutGrid, Table2, Pencil, Plus, UserPlus, FileImage, Map as MapIcon } from 'lucide-react'
+import { LayoutGrid, Table2, Pencil, Plus, UserPlus, FileImage, Map as MapIcon, CircleSlash } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { DataTable } from '@/components/shared/DataTable'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { StatusTag } from '@/components/shared/StatusTag'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { useToast } from '@/components/ui/toast'
 import { Button } from '@/components/ui/button'
 import { viDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/lib/auth'
 import { useSeasonContext } from '@/features/season/season-context'
-import { useAreas, useSeasons, useUsers } from '../api'
+import { useAreas, useConfirmAreaNoWork, useSeasons, useUsers } from '../api'
 import { AreaCard } from '../components/AreaCard'
 import { AreaDetailDialog } from '../components/AreaDetailDialog'
 import { AreaFormDialog, SELECT_CLS } from './AreaFormDialog'
@@ -32,6 +34,7 @@ export default function AreaListPage() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
+  const toast = useToast()
   // Ban hành giáo (COMMUNITY) chỉ quản lý/phân bổ khu vực — không mở bản thiết kế.
   // PARISH (quản trị) vẫn xem/duyệt bản thiết kế.
   const { user } = useAuth()
@@ -60,6 +63,17 @@ export default function AreaListPage() {
   )
   const { data: rawAreas = [], isPending: isAreasPending } = useAreas(seasonIds)
   const { data: users = [] } = useUsers()
+  const confirmNoWork = useConfirmAreaNoWork()
+  const [noWorkArea, setNoWorkArea] = useState<WorkArea | null>(null)
+
+  const onConfirmNoWork = async (area: WorkArea) => {
+    try {
+      await confirmNoWork.mutateAsync({ id: area.id, version: area.version })
+      toast(t('features.areas.noWorkDone'))
+    } catch (error) {
+      toast(error instanceof Error ? error.message : t('common.error'), 'alert')
+    }
+  }
 
   // Đồng bộ khi URL đổi từ ngoài (link có `?season=`, back/forward). Không xử lý
   // trường hợp URL MẤT param: đó chính là lúc người dùng chọn "Tất cả mùa".
@@ -222,6 +236,21 @@ export default function AreaListPage() {
                 >
                   <Pencil className="size-4" />
                 </Button>
+                {(a.status === 'PLANNED' || a.status === 'IN_PROGRESS') && (
+                  // P1-3: khu không phát sinh việc nào vẫn phải đi tiếp sang kiểm tra sẵn sàng.
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={t('features.areas.noWork')}
+                    title={t('features.areas.noWork')}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setNoWorkArea(a)
+                    }}
+                  >
+                    <CircleSlash className="size-4" />
+                  </Button>
+                )}
               </>
             )}
           </div>
@@ -371,6 +400,18 @@ export default function AreaListPage() {
         />
       )}
       {assigning && <AreaAssignDialog area={assigning} onClose={() => setAssigning(null)} />}
+      <ConfirmDialog
+        open={Boolean(noWorkArea)}
+        title={t('features.areas.noWorkTitle')}
+        description={t('features.areas.noWorkHint', {
+          name: noWorkArea ? displayName(noWorkArea) : '',
+        })}
+        confirmLabel={t('features.areas.noWork')}
+        onConfirm={() => {
+          if (noWorkArea) void onConfirmNoWork(noWorkArea)
+        }}
+        onClose={() => setNoWorkArea(null)}
+      />
       <AreaDetailDialog
         areaId={detailAreaId}
         open={Boolean(detailAreaId)}

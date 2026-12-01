@@ -368,6 +368,58 @@ function RejectDialog({ stocktake, onClose }: { stocktake: StocktakeDto; onClose
   )
 }
 
+function ApproveDialog({ stocktake, onClose }: { stocktake: StocktakeDto; onClose: () => void }) {
+  const { t } = useTranslation()
+  const toast = useToast()
+  const approve = useApproveStocktake()
+  const [reason, setReason] = useState('')
+  const tooShort = reason.trim().length < 10
+
+  const submit = async () => {
+    try {
+      await approve.mutateAsync({
+        stocktakeId: stocktake.id,
+        version: stocktake.version,
+        selfApprovalReason: reason.trim(),
+      })
+      toast(t('features.stocktake.approved'))
+      onClose()
+    } catch (error) {
+      toast(error instanceof Error ? error.message : t('common.error'), 'alert')
+    }
+  }
+
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={t('features.stocktake.selfApprovalTitle')}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
+          <Button onClick={() => void submit()} disabled={approve.isPending || tooShort}>
+            {t('features.stocktake.approve')}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-2">
+        <p className="text-sm text-muted-foreground">{t('features.stocktake.selfApprovalHint')}</p>
+        <Label htmlFor="stocktake-self-approval-reason">{t('features.stocktake.reason')}</Label>
+        <Textarea
+          id="stocktake-self-approval-reason"
+          rows={3}
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+        />
+        {tooShort && <p className="text-xs text-destructive">{t('features.stocktake.selfApprovalTooShort')}</p>}
+      </div>
+    </Dialog>
+  )
+}
+
 export default function StocktakePage() {
   const { t } = useTranslation()
   const toast = useToast()
@@ -382,6 +434,7 @@ export default function StocktakePage() {
   const [openOpen, setOpenOpen] = useState(false)
   const [counting, setCounting] = useState<StocktakeDto | null>(null)
   const [rejecting, setRejecting] = useState<StocktakeDto | null>(null)
+  const [approving, setApproving] = useState<StocktakeDto | null>(null)
 
   useEffect(() => {
     if (headerSeasonId) setSeasonId((current) => current || headerSeasonId)
@@ -406,6 +459,12 @@ export default function StocktakePage() {
   const canCount = isParish || isOfficer
 
   const onApprove = async (stocktake: StocktakeDto) => {
+    // P1-1: whoever counted the stock must justify approving it themselves.
+    if (stocktake.countedBy === user?.id) {
+      setApproving(stocktake)
+      return
+    }
+
     try {
       await approve.mutateAsync({ stocktakeId: stocktake.id, version: stocktake.version })
       toast(t('features.stocktake.approved'))
@@ -606,6 +665,7 @@ export default function StocktakePage() {
         />
       )}
       {rejecting && <RejectDialog stocktake={rejecting} onClose={() => setRejecting(null)} />}
+      {approving && <ApproveDialog stocktake={approving} onClose={() => setApproving(null)} />}
     </div>
   )
 }
