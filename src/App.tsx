@@ -47,6 +47,7 @@ const ChecklistPage = lazy(() => import('@/features/checklist/pages/ChecklistPag
 const ReportPage = lazy(() => import('@/features/reports/pages/ReportPage'))
 const MaterialReportsPage = lazy(() => import('@/features/materialReports/pages/MaterialReportsPage'))
 const StocktakePage = lazy(() => import('@/features/stocktake/pages/StocktakePage'))
+const ParishReturnPage = lazy(() => import('@/features/warehouse/pages/ParishReturnPage'))
 const MaterialReceiptsPage = lazy(() => import('@/features/support/pages/MaterialReceiptsPage'))
 const CommitteeOverview = lazy(() => import('@/features/dashboards/CommitteeOverview'))
 const LeaderOverview = lazy(() => import('@/features/dashboards/LeaderOverview'))
@@ -81,9 +82,11 @@ const PAGES: Record<string, ComponentType> = {
   '/material-officer/materials': MaterialListPage,
   '/material-officer/inventory': MaterialInventoryPage,
   '/material-officer/distributions': DistributionListPage,
+  '/material-officer/returns': ParishReturnPage,
   '/material-officer/stocktake': StocktakePage,
   '/community/warehouse': ParishInventoryPage,
   '/community/warehouse/distributions': DistributionListPage,
+  '/community/warehouse/returns': ParishReturnPage,
   '/community/stocktake': StocktakePage,
   '/community/purchases': CommitteeApprovalPage,
   '/community/donations': DonationListPage,
