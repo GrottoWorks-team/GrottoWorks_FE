@@ -14,7 +14,7 @@ export type TaskBackendStatus =
 
 export type TaskBackendPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL'
 
-export type TaskBackendType = 'WORK' | 'PURCHASE' | 'CORRECTIVE'
+export type TaskBackendType = 'WORK' | 'PURCHASE' | 'CORRECTIVE' | 'DISMANTLE'
 
 export interface TaskDto {
   id: string

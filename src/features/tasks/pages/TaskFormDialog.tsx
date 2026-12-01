@@ -75,6 +75,8 @@ const schema = z.object({
   ),
   materialIds: z.array(z.string()),
   dueDate: z.string().min(1, 'features.tasks.dueDateRequired'),
+  // Việc thu dọn cuối mùa (BE TaskType.DISMANTLE) không tính vào điều kiện hoàn thành khu.
+  taskType: z.enum(['WORK', 'DISMANTLE']),
 })
 
 type FormData = z.infer<typeof schema>
@@ -130,6 +132,7 @@ export function TaskFormDialog({
           volunteersNeeded: task.volunteersNeeded,
           materialIds: task.materialIds,
           dueDate: task.dueDate,
+          taskType: task.taskType === 'DISMANTLE' ? 'DISMANTLE' : 'WORK',
         }
       : {
           title: '',
@@ -143,6 +146,7 @@ export function TaskFormDialog({
           volunteersNeeded: 1,
           materialIds: [],
           dueDate: '',
+          taskType: 'WORK',
         },
   })
 
@@ -340,6 +344,16 @@ export function TaskFormDialog({
               ))}
             </select>
             {err(errors.areaId?.message)}
+          </div>
+        )}
+        {!editing && (
+          <div>
+            <Label htmlFor="task-type">{t('features.tasks.taskType')}</Label>
+            <select id="task-type" className={SELECT_CLS} {...register('taskType')}>
+              <option value="WORK">{t('features.tasks.typeWork')}</option>
+              <option value="DISMANTLE">{t('features.tasks.typeDismantle')}</option>
+            </select>
+            <p className="mt-1 text-xs text-muted-foreground">{t('features.tasks.typeDismantleHint')}</p>
           </div>
         )}
         {areaId && (

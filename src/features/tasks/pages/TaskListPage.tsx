@@ -75,6 +75,10 @@ export default function TaskListPage() {
               <span className="ml-2 inline-flex items-center rounded-full border border-destructive/30 bg-destructive/10 px-2 py-0.5 text-[11px] font-semibold text-destructive">
                 {t('features.tasks.typeCorrective')}
               </span>
+            ) : x.taskType === 'DISMANTLE' ? (
+              <span className="ml-2 inline-flex items-center rounded-full border border-brand-pine/30 bg-brand-pineLight px-2 py-0.5 text-[11px] font-semibold text-brand-pine">
+                {t('features.tasks.typeDismantle')}
+              </span>
             ) : null}
           </div>
         ),

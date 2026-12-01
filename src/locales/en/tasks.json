@@ -340,5 +340,9 @@
   "features.readiness.evidenceAttached": "Evidence attached",
   "features.readiness.evidenceLinkMissing": "Evidence download link not found",
   "features.readiness.itemsUpdated": "Checklist updated",
-  "features.readiness.versionLabel": "Version: #{{version}}"
+  "features.readiness.versionLabel": "Version: #{{version}}",
+  "features.tasks.taskType": "Task type",
+  "features.tasks.typeWork": "Regular task",
+  "features.tasks.typeDismantle": "End-of-season clean-up",
+  "features.tasks.typeDismantleHint": "For dismantling and clean-up after the event. It does not count towards finishing the area/season and may run after the season is closed."
 }

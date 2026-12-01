@@ -340,5 +340,9 @@
   "features.readiness.evidenceAttached": "Đã đính kèm minh chứng thành công",
   "features.readiness.evidenceLinkMissing": "Không tìm thấy liên kết tải minh chứng",
   "features.readiness.itemsUpdated": "Đã cập nhật danh mục kiểm tra",
-  "features.readiness.versionLabel": "Phiên bản: #{{version}}"
+  "features.readiness.versionLabel": "Phiên bản: #{{version}}",
+  "features.tasks.taskType": "Loại việc",
+  "features.tasks.typeWork": "Việc thường",
+  "features.tasks.typeDismantle": "Việc thu dọn cuối mùa",
+  "features.tasks.typeDismantleHint": "Dùng cho tháo dỡ, thu dọn sau buổi lễ. Việc này không tính vào điều kiện hoàn thành khu/mùa và có thể chạy sau khi mùa đã chốt."
 }
