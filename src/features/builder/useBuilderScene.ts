@@ -42,6 +42,8 @@ export function useBuilderScene({
   const [isLoading, setIsLoading] = useState(true)
   const [savedJson, setSavedJson] = useState<string | null>(null)
   const [saveState, setSaveState] = useState<SaveState>('idle')
+  /** 02/12/2026: tải bản đã lưu thất bại → chặn editor để không ghi đè bản thật bằng scene trống. */
+  const [loadFailed, setLoadFailed] = useState(false)
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
   const [activeLayerId, setActiveLayerId] = useState<string | null>(null)
   const [transformMode, setTransformMode] = useState<TransformMode>('translate')
@@ -54,22 +56,34 @@ export function useBuilderScene({
   useEffect(() => {
     let live = true
     setIsLoading(true)
-    void sceneRepository.load(workAreaId).then((loaded) => {
-      if (!live) return
-      const next =
-        loaded ??
-        createScene({
-          id: `scene-${workAreaId}`,
-          workAreaId,
-          name: sceneName,
-          layerNames: defaultLayerNames,
-        })
-      setScene(next)
-      setSavedJson(loaded ? serializeScene(loaded) : null)
-      setActiveLayerId(next.layers[0]?.id ?? null)
-      setSelectedItemId(null)
-      setIsLoading(false)
-    })
+    setLoadFailed(false)
+    void sceneRepository
+      .load(workAreaId)
+      .then((loaded) => {
+        if (!live) return
+        const next =
+          loaded ??
+          createScene({
+            id: `scene-${workAreaId}`,
+            workAreaId,
+            name: sceneName,
+            layerNames: defaultLayerNames,
+          })
+        setScene(next)
+        setSavedJson(loaded ? serializeScene(loaded) : null)
+        setActiveLayerId(next.layers[0]?.id ?? null)
+        setSelectedItemId(null)
+      })
+      .catch(() => {
+        // Không đọc được bản đã lưu (mất mạng/mất quyền) → KHÔNG tạo scene rỗng để tránh
+        // người dùng lưu đè bản thật bằng một công trình trống.
+        if (!live) return
+        setLoadFailed(true)
+        setScene(null)
+      })
+      .finally(() => {
+        if (live) setIsLoading(false)
+      })
     return () => {
       live = false
     }
@@ -148,8 +162,10 @@ export function useBuilderScene({
       setScene(saved)
       setSavedJson(serializeScene(saved))
       setSaveState('saved')
-    } catch {
+    } catch (error) {
+      // Giữ nguyên scene trên màn hình để người dùng không mất phần vừa dựng.
       setSaveState('error')
+      throw error
     }
   }, [scene])
 
@@ -168,6 +184,8 @@ export function useBuilderScene({
   return {
     scene,
     isLoading,
+    /** Tải bản đã lưu thất bại → không cho dựng để tránh ghi đè bản thật. */
+    loadFailed,
     dirty,
     /** Đã từng lưu vào repository chưa (phân biệt "đã lưu" và "chưa lưu lần nào"). */
     hasSaved: savedJson !== null,

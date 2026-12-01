@@ -119,6 +119,11 @@ export interface Task {
    */
   backendStatus?: 'OPEN' | 'NOT_STARTED' | 'IN_PROGRESS' | 'SUBMITTED' | 'REVISION_REQUIRED' | 'COMPLETED' | 'CANCELLED';
   submittedPhotos: number; submittedNotes?: string;
+  /**
+   * Hướng dẫn làm (cách làm từng bước) — BE `TaskDto.workInstructions`. Tách khỏi
+   * `submittedNotes` (điều kiện nghiệm thu). Nhiệm vụ tạo từ lớp thiết kế 3D mang hướng dẫn của lớp đó.
+   */
+  workInstructions?: string;
   /** Ưu tiên từ TaskExecution (LOW|MEDIUM|HIGH|CRITICAL) — BE trả sẵn trong TaskDto. */
   priority?: TaskPriority;
   version?: number;

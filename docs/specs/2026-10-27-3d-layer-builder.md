@@ -7,6 +7,10 @@
 - **Trạng thái**: Đã thống nhất thiết kế (Validated Design) — giai đoạn A đã triển khai
 - **Cập nhật**: 2026-11-09 — chốt mô hình **nháp local + cloud snapshot + catalog mẫu do ADMIN quản lý**
 - **Triển khai 10/11/2026**: **FE-local** — `LocalDraftStore` + `LocalSceneVersionStore`; cloud/catalog ADMIN hoãn đến khi được sửa BE
+- **Triển khai 02/12/2026 — giai đoạn B (cloud scene) đã xong**: BE lưu `work_area_scene` + `scene_version`
+  (`GET/PUT /api/v1/work-areas/{id}/design-scene`, `If-Match`/409), `sceneRepository` của FE đã chuyển sang API
+  (`HttpSceneRepository`), app TNV đọc đúng bản đã lưu. Thêm **"Tạo nhiệm vụ cho lớp này"**: mở `TaskFormDialog`
+  với tên lớp + **hướng dẫn làm** (trường mới `TaskDto.workInstructions`) điền sẵn từ các hạng mục của lớp.
 - **Nguồn**: `grottoworks-3d-layer-builder-task-management.md` (yêu cầu gốc ở thư mục dự án) + code `src/features/builder`
 
 ---
@@ -42,7 +46,7 @@ Trước tính năng này, một khu vực công tác (`WorkArea`) chỉ có d�
 |---|---|---|
 | **A** | Editor đầy đủ + nháp `localStorage` + asset demo + liên kết task chỉ đọc | ✅ Đã xong |
 | **A2** | Nháp local + lịch sử phiên bản local + nút Lưu "trên máy" (không cloud) | ✅ Đã xong 10/11/2026 |
-| **B** | Cloud scene: `GET/PUT` + `scene_version` snapshot, nháp local có `baseRevision`, `If-Match`/409, phân quyền server | ⏳ Chờ BE |
+| **B** | Cloud scene: `GET/PUT` + `scene_version` snapshot, nháp local có `baseRevision`, `If-Match`/409, phân quyền server | ✅ Đã xong 02/12/2026 (BE `P2-14_WorkAreaDesignScene`; FE `HttpSceneRepository`) |
 | **C** | Catalog asset/template do ADMIN quản lý trên cloud + `.glb` thật + thumbnail + scene template | ⏳ Chờ BE |
 
 Ranh giới lưu trữ nằm ở `DraftStore` (local) và `SceneApi` (cloud); logic

@@ -28,6 +28,7 @@ import { ApiError } from '@/lib/api'
 import { useArea } from '@/features/areas/api'
 import { useAuth } from '@/lib/auth'
 import { useTasks } from '@/features/tasks/api'
+import { TaskFormDialog } from '@/features/tasks/pages/TaskFormDialog'
 import { useAssetCatalog } from '../assets'
 import { syncSceneDesign } from '../designLink'
 import { AssetLibrary } from '../components/AssetLibrary'
@@ -35,6 +36,7 @@ import { BuilderCanvas } from '../components/BuilderCanvas'
 import type { CanvasTransform } from '../components/BuilderCanvas'
 import { LayerPanel } from '../components/LayerPanel'
 import { itemsOfLayer, sortedLayers } from '../scene'
+import { buildLayerTaskDraft } from '../layerTaskDraft'
 import { useBuilderScene } from '../useBuilderScene'
 import type { PlaceMode, TransformMode } from '../types'
 
@@ -74,6 +76,7 @@ export default function BuilderPage() {
   const {
     scene,
     isLoading,
+    loadFailed,
     dirty,
     hasSaved,
     saveState,
@@ -101,11 +104,27 @@ export default function BuilderPage() {
   } = builder
 
   const [draggingAssetId, setDraggingAssetId] = useState<string | null>(null)
+  // 02/12/2026: lớp đang mở form "Tạo nhiệm vụ cho lớp này" (null = đóng).
+  const [taskLayerId, setTaskLayerId] = useState<string | null>(null)
+  const taskDraft = useMemo(() => {
+    if (!scene || !taskLayerId) return null
+    const layer = scene.layers.find((row) => row.id === taskLayerId)
+    if (!layer) return null
+    const assetNames = Object.fromEntries(assets.map((asset) => [asset.id, asset.name]))
+    return buildLayerTaskDraft(scene, layer, assetNames)
+  }, [assets, scene, taskLayerId])
 
   // Lưu scene = lưu BẢN THIẾT KẾ của khu vực: đồng bộ thêm hồ sơ Design
   // (designType THREE_D) để trang Bản thiết kế hiển thị/duyệt được.
   const saveAll = useCallback(async () => {
-    await save()
+    try {
+      await save()
+    } catch (error) {
+      // 409 = người khác vừa lưu (If-Match lệch): báo rõ để tải lại thay vì ghi đè.
+      const conflict = error instanceof ApiError && error.status === 409
+      toast(t(conflict ? 'builder.sceneConflict' : 'builder.saveError'), 'alert')
+      return
+    }
     if (!scene || !user) return
     try {
       // Tên hồ sơ thiết kế ưu tiên tên khu vực (scene có thể tạo trước khi tải xong area).
@@ -165,6 +184,17 @@ export default function BuilderPage() {
         : saveState === 'error'
           ? t('builder.saveError')
           : t('builder.save')
+
+  if (loadFailed) {
+    // Mất mạng/mất quyền khi đọc bản đã lưu: không mở editor trống để tránh ghi đè bản thật.
+    return (
+      <EmptyState
+        text={t('builder.loadFailed')}
+        onRetry={() => window.location.reload()}
+        retryLabel={t('common.retry')}
+      />
+    )
+  }
 
   if (isLoading || !scene) {
     return (
@@ -365,9 +395,20 @@ export default function BuilderPage() {
             tasksNotFound={tasksNotFound}
             onLinkTask={builder.linkTask}
             onUnlinkTask={builder.unlinkTask}
+            onCreateTask={setTaskLayerId}
           />
         </div>
       </div>
+
+      {taskLayerId && taskDraft ? (
+        <TaskFormDialog
+          fixedAreaId={areaId}
+          initialLayerId={taskLayerId}
+          initialTitle={taskDraft.title}
+          initialWorkInstructions={taskDraft.instructions}
+          onClose={() => setTaskLayerId(null)}
+        />
+      ) : null}
 
       <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{t('builder.scopeNote')}</p>
       {activeLayer && (

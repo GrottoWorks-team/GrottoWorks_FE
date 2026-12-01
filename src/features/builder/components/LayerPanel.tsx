@@ -37,6 +37,7 @@ export function LayerPanel({
   tasksNotFound,
   onLinkTask,
   onUnlinkTask,
+  onCreateTask,
 }: {
   scene: ConstructionScene
   activeLayerId: string | null
@@ -56,6 +57,8 @@ export function LayerPanel({
   tasksNotFound?: boolean
   onLinkTask: (layerId: string, taskId: string) => void
   onUnlinkTask: (layerId: string, taskId: string) => void
+  /** 02/12/2026: mở form tạo nhiệm vụ với tên lớp + hướng dẫn thi công điền sẵn. */
+  onCreateTask?: (layerId: string) => void
 }) {
   const { t } = useTranslation()
   const layers = sortedLayers(scene)
@@ -224,6 +227,16 @@ export function LayerPanel({
               {t('builder.linkedTasks')}
             </p>
 
+            {onCreateTask ? (
+              <button
+                type="button"
+                onClick={() => onCreateTask(active.id)}
+                className="mb-2 flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-brand-pine/60 px-2 py-1.5 text-xs font-semibold text-brand-pine transition-colors hover:bg-brand-pine/10"
+              >
+                <Plus className="size-3.5" aria-hidden />
+                {t('builder.createTaskForLayer')}
+              </button>
+            ) : null}
             {tasksError ? (
               <p className="flex items-start gap-1 text-[11px] text-status-dangerText">
                 <CircleAlert className="mt-px size-3 shrink-0" aria-hidden />

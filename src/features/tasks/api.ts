@@ -22,6 +22,8 @@ export interface TaskDto {
   name: string
   description?: string | null
   completionCriteria?: string | null
+  /** 02/12/2026: hướng dẫn làm — khác `completionCriteria` (điều kiện nghiệm thu). */
+  workInstructions?: string | null
   taskType: TaskBackendType
   purchaseRequestId?: string | null
   priority: TaskBackendPriority
@@ -111,6 +113,7 @@ export function mapTaskDtoToTask(dto: TaskDto): Task {
     priority: dto.priority,
     submittedPhotos: 0,
     submittedNotes: dto.completionCriteria || undefined,
+    workInstructions: dto.workInstructions || undefined,
     version: dto.version,
     teamLeaderAssignmentId: dto.teamLeaderAssignmentId ?? null,
   }
@@ -263,6 +266,7 @@ export function useCreateTask() {
       name: data.title,
       description: data.description || null,
       completionCriteria: data.submittedNotes || null,
+      workInstructions: data.workInstructions || null,
       // BE bắt buộc `deadline`, domain chặn deadline <= startAt, và
       // `requiredVolunteers`/`estimatedMinutes` phải hợp lệ → luôn gửi giá trị đã chuẩn hoá.
       priority: data.priority ?? 'MEDIUM',
@@ -304,6 +308,8 @@ export function useUpdateTask() {
         payload.deadline = endOfDay(data.dueDate)?.toISOString() ?? null
       // Tiêu chí hoàn thành đi cùng PATCH (BE UpdateTaskRequest có completionCriteria).
       if (data.submittedNotes !== undefined) payload.completionCriteria = data.submittedNotes || null
+      // Hướng dẫn làm cũng thuộc nhóm field planning của PATCH /tasks/{id}.
+      if (data.workInstructions !== undefined) payload.workInstructions = data.workInstructions || null
 
       // PATCH /api/v1/tasks/{id} chỉ nhận field planning — KHÔNG có `status`,
       // `skills`, `assignees` hay `materialIds`. Gửi body rỗng thì BE trả 400
