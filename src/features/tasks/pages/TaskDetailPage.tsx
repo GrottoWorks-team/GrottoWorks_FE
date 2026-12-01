@@ -757,9 +757,9 @@ export default function TaskDetailPage() {
             )}
           </Card>
 
-          {/* 02/12/2026: việc đã xong → trưởng khu báo cáo vật tư dư; MO nghiệm thu thì hàng dư về lại kho của khu. */}
+          {/* 02/12/2026: việc đã xong → leader CỦA VIỆC báo cáo vật tư dư; MO nghiệm thu thì hàng dư về lại kho của khu. */}
           {task.backendStatus === 'COMPLETED' &&
-            isAreaLeader &&
+            !readOnly &&
             taskAllocations.length > 0 &&
             !materialReports.some((report) => report.status !== 'REVISION_REQUIRED') && (
               <Card className="p-6">
