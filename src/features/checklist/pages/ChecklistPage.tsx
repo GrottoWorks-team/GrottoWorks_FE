@@ -1,9 +1,9 @@
 // Checklist sẵn sàng (/leader/checklist, /community/checklist) — BE Readiness.
-// Quy trình 12/11/2026:
-//   1. Trưởng khu tạo phiếu + đặt tiêu chí cho khu của mình (BE `createReadinessCheck` = LEADER).
-//   2. LEADER nộp minh chứng cho từng mục rồi đánh dấu Đạt/Không đạt (bắt buộc có minh chứng mới được Đạt).
-//   3. LEADER duyệt khu vực (`confirmAreaReadiness`) → khu READY; mọi khu READY → mùa chuyển READY.
-//   4. Ban hành giáo theo dõi và **mở lại** phiếu khi cần (BE `reopenReadinessCheck` = PARISH + LEADER).
+// Quy trình 02/12/2026:
+//   1. Ban hành giáo (FE `COMMUNITY` = BE `PARISH`) tạo phiếu + đặt tiêu chí **ngay khi tạo khu vực**.
+//   2. LEADER tải minh chứng cho từng mục rồi bấm **Gửi duyệt sẵn sàng** (`submitReadinessForReview`).
+//   3. Ban hành giáo ghi Đạt/Không đạt, rồi **duyệt sẵn sàng** (`confirmAreaReadiness`) → khu READY.
+//   4. Ban hành giáo **mở lại** phiếu khi cần (BE `reopenReadinessCheck`).
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check, Link2, Paperclip, Plus, X } from 'lucide-react'
@@ -35,6 +35,7 @@ import {
   useRecordReadinessResult,
   useReopenReadiness,
   useSeasonReadiness,
+  useSubmitReadiness,
 } from '../api'
 import type { ReadinessItem } from '@/types'
 
@@ -99,11 +100,11 @@ export default function ChecklistPage() {
   const { user } = useAuth()
   const { data: areas = [] } = useScopedAreas()
   const isLeader = user?.role === 'LEADER'
-  // FE `COMMUNITY` = ban hành giáo (BE `PARISH`): theo dõi tiến độ, mở lại phiếu khi cần.
+  // FE `COMMUNITY` = ban hành giáo (BE `PARISH`): tạo phiếu, ghi kết quả, duyệt/mở lại sẵn sàng.
   const isParishBoard = user?.role === 'COMMUNITY'
-  // 26/11/2026: BE chỉ cho LEADER của khu tạo phiếu / ghi kết quả / confirm (`confirmAreaReadiness`).
-  // Trước đây PARISH cũng thấy nút tạo phiếu + duyệt khu vực nên bấm vào luôn 403 Forbidden.
-  const canCreateCheck = isLeader
+  // 02/12/2026: BE chỉ cho PARISH định nghĩa/nghiệm thu/duyệt; LEADER chỉ tải minh chứng + gửi duyệt.
+  const canCreateCheck = isParishBoard
+  const canDecide = isParishBoard
   const myAreas = useMemo(
     () => (isLeader ? areas.filter((a) => a.leaderId === user?.id) : areas),
     [isLeader, areas, user?.id],
@@ -117,11 +118,17 @@ export default function ChecklistPage() {
   // Query bị `enabled: false` (khu chưa có phiếu) luôn ở trạng thái pending →
   // chỉ coi là đang tải khi thực sự có `readinessCheckId` để gọi.
   const checkLoading = Boolean(row?.readinessCheckId) && checkPending
+  // LEADER gửi duyệt khi phiếu còn đang lập / cần sửa / vừa mở lại.
+  const canSubmit =
+    isLeader &&
+    Boolean(check) &&
+    ['PLANNING', 'NEEDS_CORRECTION', 'REOPENED'].includes(String(check?.status))
 
   const record = useRecordReadinessResult()
   const recheck = useRecheckReadinessItem()
   const confirm = useConfirmReadiness()
-  // 26/11/2026: BE cho PARISH + LEADER mở lại phiếu đã READY (bắt buộc nêu lý do — BR-53).
+  const submitReview = useSubmitReadiness()
+  // 02/12/2026: chỉ ban hành giáo mở lại phiếu đã READY (bắt buộc nêu lý do — BR-53).
   const reopen = useReopenReadiness()
   const [reopening, setReopening] = useState(false)
   const [reopenReason, setReopenReason] = useState('')
@@ -257,6 +264,16 @@ export default function ChecklistPage() {
     }
   }
 
+  const onSubmitReview = async () => {
+    if (!check) return
+    try {
+      await submitReview.mutateAsync({ checkId: check.id, version: check.version })
+      toast(t('features.checklist.submitted'))
+    } catch (error) {
+      fail(error)
+    }
+  }
+
   const onReopen = async () => {
     if (!check) return
     if (!reopenReason.trim()) return setReopenError(true)
@@ -321,7 +338,7 @@ export default function ChecklistPage() {
         key: 'actions',
         header: t('common.actions'),
         render: (i: ReadinessItem) => {
-          if (!isLeader) return <span className="text-muted-foreground">—</span>
+          if (!canDecide) return <span className="text-muted-foreground">—</span>
           if (i.status === 'PENDING') {
             // Bắt buộc có minh chứng trước khi đánh Đạt (BE trả 422 READINESS_EVIDENCE_REQUIRED).
             const canPass = i.evidenceFileIds.length > 0
@@ -372,7 +389,7 @@ export default function ChecklistPage() {
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t, isLeader, check?.version],
+    [t, isLeader, canDecide, check?.version],
   )
 
   if (!myAreas.length && isLeader) return <EmptyState text={t('features.tasks.noArea')} />
@@ -427,12 +444,17 @@ export default function ChecklistPage() {
               <span className="font-semibold text-foreground">{check?.name ?? t('features.checklist.title')}</span>
               {check && <StatusTag status={check.status} />}
             </div>
-            {isLeader && check && check.status !== 'READY' && (
+            {canSubmit && check && (
+              <Button onClick={onSubmitReview} disabled={submitReview.isPending}>
+                {t('features.checklist.submitForReview')}
+              </Button>
+            )}
+            {canDecide && check && check.status !== 'READY' && (
               <Button onClick={onConfirm} disabled={confirm.isPending}>
                 {t('features.checklist.confirmParish')}
               </Button>
             )}
-            {(isLeader || isParishBoard) && check?.status === 'READY' && (
+            {canDecide && check?.status === 'READY' && (
               <Button
                 variant="outline"
                 onClick={() => {

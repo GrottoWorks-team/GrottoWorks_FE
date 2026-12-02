@@ -117,6 +117,16 @@ export function useConfirmReadiness() {
   )
 }
 
+/** POST /readiness-checks/{id}/submit — LEADER gửi phiếu (kèm minh chứng) cho ban hành giáo duyệt (02/12/2026). */
+export function useSubmitReadiness() {
+  return useReadinessMutation(({ checkId, version }: { checkId: string; version: number }) =>
+    api<ReadinessCheck>(`/api/v1/readiness-checks/${checkId}/submit`, {
+      method: 'POST',
+      body: JSON.stringify({ version }),
+    }),
+  )
+}
+
 export function useReopenReadiness() {
   return useReadinessMutation(({ checkId, version, reason }: { checkId: string; version: number; reason: string }) =>
     api<ReadinessCheck>(`/api/v1/readiness-checks/${checkId}/reopen`, {

@@ -265,9 +265,8 @@ export function AreaFormDialog({
   const level = watch('level')
   const currentSeasonId = watch('seasonId')
 
-  // Ước lượng vật tư chỉ sửa được khi mùa CHƯA kích hoạt (BE chặn ở trạng thái khác).
-  const estimateEditable =
-    seasons.find((s) => s.id === currentSeasonId)?.status === 'PLANNING' || !editing
+  // 02/12/2026: chỉ ban hành giáo (form này) nhập ước lượng, và chỉ khi mùa còn PLANNING — BE chặn ở trạng thái khác.
+  const estimateEditable = seasons.find((s) => s.id === currentSeasonId)?.status === 'PLANNING'
 
   // Chỉ hiện trưởng khu/MO thuộc đúng giáo xứ của mùa đang chọn (BE trả
   // `PARISH_ACCESS_DENIED` nếu lệch). Giữ lại người đang gán khi SỬA để không
