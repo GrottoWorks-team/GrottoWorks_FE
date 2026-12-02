@@ -15,10 +15,14 @@ export interface SelfPurchaseLineDto {
   totalPrice: number
 }
 
+export type SelfPurchaseStatus = 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED'
+
 export interface SelfPurchaseReceiptDto {
   id: string
   workAreaId: string
   seasonId: string
+  taskId?: string | null
+  source?: string
   buyerName: string
   supplierName?: string | null
   purchaseDate: string
@@ -28,6 +32,12 @@ export interface SelfPurchaseReceiptDto {
   recordedBy: string
   createdAt: string
   items: SelfPurchaseLineDto[]
+  /** 02/12/2026: MO nhập → PARISH duyệt chi thì sổ quỹ mới ghi bút toán Chi. */
+  status?: SelfPurchaseStatus
+  payeeUserId?: string | null
+  approvedBy?: string | null
+  decidedAt?: string | null
+  decisionNote?: string | null
 }
 
 export interface SelfPurchaseFilter {
@@ -88,6 +98,22 @@ export function useRecordSelfPurchase() {
       void qc.invalidateQueries({ queryKey: ['selfPurchases'] })
       void qc.invalidateQueries({ queryKey: ['inventory'] })
       void qc.invalidateQueries({ queryKey: ['workAreaShortages'] })
+    },
+  })
+}
+
+/** 02/12/2026: PARISH duyệt chi phiếu hoàn tiền (duyệt → Reporting ghi bút toán Chi). */
+export function useDecideSelfPurchase() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, approve, note }: { id: string; approve: boolean; note?: string | null }) =>
+      api<SelfPurchaseReceiptDto>(`/api/v1/self-purchases/${id}/${approve ? 'approve' : 'reject'}`, {
+        method: 'POST',
+        body: JSON.stringify({ note: note || null }),
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['selfPurchases'] })
+      void qc.invalidateQueries({ queryKey: ['fund-ledger'] })
     },
   })
 }

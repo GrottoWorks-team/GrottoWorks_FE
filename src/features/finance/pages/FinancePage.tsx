@@ -15,6 +15,7 @@ import { useSeasons } from '@/features/season/api'
 import { useSeasonContext } from '@/features/season/season-context'
 import { useOperationalReport } from '@/features/reports/api'
 import { useSelfPurchases } from '@/features/materials/selfPurchaseApi'
+import { SelfPurchaseApprovalPanel } from '@/features/materials/components/SelfPurchaseApprovalPanel'
 import { FinanceStatementCard } from '../components/FinanceStatementCard'
 
 const SELECT_CLS =
@@ -162,6 +163,8 @@ export default function FinancePage() {
             <FinanceStatementCard seasonId={seasonId} canManage />
           </div>
 
+          <SelfPurchaseApprovalPanel seasonId={seasonId} />
+
           <div className="rounded-card border border-border bg-card p-4">
             <p className="mb-3 text-sm font-semibold text-foreground">{t('features.finance.selfPurchaseList')}</p>
             {(selfPurchases.data ?? []).length === 0 ? (
@@ -176,6 +179,7 @@ export default function FinancePage() {
                       <th className="px-2 py-2">{t('features.selfPurchase.supplier')}</th>
                       <th className="px-2 py-2 text-right">{t('features.finance.lines')}</th>
                       <th className="px-2 py-2 text-right">{t('features.selfPurchase.total')}</th>
+                      <th className="px-2 py-2">{t('features.selfPurchase.statusLabel')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -186,6 +190,9 @@ export default function FinancePage() {
                         <td className="px-2 py-2 text-muted-foreground">{receipt.supplierName ?? '—'}</td>
                         <td className="tabular px-2 py-2 text-right">{receipt.items.length}</td>
                         <td className="tabular px-2 py-2 text-right font-semibold">{formatVnd(receipt.totalCost)}</td>
+                        <td className="px-2 py-2 text-xs">
+                          {t(`features.selfPurchase.status.${receipt.status ?? 'PENDING_APPROVAL'}`)}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
