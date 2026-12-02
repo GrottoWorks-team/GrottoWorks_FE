@@ -97,6 +97,8 @@ export default function BuilderPage() {
     setPendingAssetId,
     explode,
     setExplode,
+    snap,
+    setSnap,
     placeAsset,
     transformItem,
     duplicate,
@@ -294,6 +296,47 @@ export default function BuilderPage() {
 
         <span className="mx-1 h-6 w-px bg-border" aria-hidden />
 
+        <label
+          className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"
+          title={t('builder.snapGridHint')}
+        >
+          <input
+            type="checkbox"
+            checked={snap.grid}
+            onChange={(event) => setSnap({ grid: event.target.checked })}
+            className="size-3.5 accent-brand-pine"
+          />
+          {t('builder.snapGrid')}
+        </label>
+        <select
+          value={snap.gridStep}
+          onChange={(event) => setSnap({ gridStep: Number(event.target.value) })}
+          disabled={!snap.grid}
+          aria-label={t('builder.gridStep')}
+          title={t('builder.gridStep')}
+          className="h-8 rounded-md border border-border bg-background px-2 text-xs font-semibold text-foreground focus-visible:border-primary focus-visible:outline-none disabled:opacity-50"
+        >
+          {[0.25, 0.5, 1].map((step) => (
+            <option key={step} value={step}>
+              {step} m
+            </option>
+          ))}
+        </select>
+        <label
+          className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"
+          title={t('builder.snapEdgeHint')}
+        >
+          <input
+            type="checkbox"
+            checked={snap.edge}
+            onChange={(event) => setSnap({ edge: event.target.checked })}
+            className="size-3.5 accent-brand-pine"
+          />
+          {t('builder.snapEdge')}
+        </label>
+
+        <span className="mx-1 h-6 w-px bg-border" aria-hidden />
+
         <label className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
           {t('builder.explode')}
           <input
@@ -338,6 +381,7 @@ export default function BuilderPage() {
             transformMode={transformMode}
             placeMode={placeMode}
             alignToSurface={alignToSurface}
+            snap={snap}
             pendingAssetId={pendingAssetId}
             draggingAssetId={draggingAssetId}
             explode={explode}

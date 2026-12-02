@@ -23,8 +23,23 @@ import {
   updateItemTransform,
 } from './scene'
 import type { ConstructionScene, PlaceMode, TransformMode, Vec3 } from './types'
+import { DEFAULT_SNAP_SETTINGS, sanitizeSnapSettings } from './snap'
+import type { SnapSettings } from './snap'
 
 export type SaveState = 'idle' | 'saving' | 'saved' | 'error'
+
+/** Tuỳ chọn bám lưới/bám cạnh — KHÔNG phải dữ liệu thiết kế nên chỉ lưu cục bộ. */
+const SNAP_STORAGE_KEY = 'grotto-builder-snap-v1'
+
+function loadSnapSettings(): SnapSettings {
+  try {
+    const raw = window.localStorage.getItem(SNAP_STORAGE_KEY)
+    if (raw) return sanitizeSnapSettings(JSON.parse(raw) as unknown)
+  } catch {
+    // localStorage bị chặn/hỏng → dùng mặc định, không làm hỏng editor.
+  }
+  return { ...DEFAULT_SNAP_SETTINGS }
+}
 
 export interface UseBuilderSceneArgs {
   workAreaId: string
@@ -51,6 +66,19 @@ export function useBuilderScene({
   const [alignToSurface, setAlignToSurface] = useState(true)
   const [pendingAssetId, setPendingAssetId] = useState<string | null>(null)
   const [explode, setExplode] = useState(0)
+
+  // Bám lưới/bám cạnh: bật sẵn để model không bị lệch lẻ khi đặt/kéo.
+  const [snap, setSnapState] = useState<SnapSettings>(loadSnapSettings)
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SNAP_STORAGE_KEY, JSON.stringify(snap))
+    } catch {
+      // Chỉ là tuỳ chọn hiển thị — không lưu được cũng không ảnh hưởng thiết kế.
+    }
+  }, [snap])
+  const setSnap = useCallback((patch: Partial<SnapSettings>) => {
+    setSnapState((current) => sanitizeSnapSettings({ ...current, ...patch }))
+  }, [])
 
   // ── Nạp scene đã lưu (hoặc tạo mới với các lớp mặc định) ────────────────
   useEffect(() => {
@@ -208,6 +236,8 @@ export function useBuilderScene({
     setPendingAssetId,
     explode,
     setExplode,
+    snap,
+    setSnap,
     // thao tác
     placeAsset,
     transformItem,

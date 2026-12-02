@@ -15,6 +15,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js'
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { cn } from '@/lib/utils'
+import { snapPosition } from '../snap'
+import type { Aabb, SnapSettings } from '../snap'
 import type {
   AssetDefinition,
   ConstructionScene,
@@ -37,6 +39,11 @@ export interface BuilderCanvasProps {
   placeMode: PlaceMode
   /** Căn item theo pháp tuyến bề mặt khi đặt lên mesh khác. */
   alignToSurface: boolean
+  /**
+   * Bám lưới + bám cạnh/mặt khi đặt hoặc kéo gizmo. Không truyền = tắt snap
+   * (dùng cho chế độ chỉ xem ở trang Bản thiết kế).
+   */
+  snap?: SnapSettings
   /** Asset đang chờ đặt bằng click (đã chọn trong thư viện). */
   pendingAssetId: string | null
   /** Asset đang bị kéo từ thư viện — dùng để vẽ ghost đúng kích thước. */
@@ -128,6 +135,7 @@ export function BuilderCanvas(props: BuilderCanvasProps) {
     transformMode,
     placeMode,
     alignToSurface,
+    snap,
     pendingAssetId,
     draggingAssetId,
     explode,
@@ -144,8 +152,26 @@ export function BuilderCanvas(props: BuilderCanvasProps) {
   const [status, setStatus] = useState<'init' | 'ready' | 'error'>('init')
 
   // Callback/prop mới nhất cho handler gắn một lần lúc mount.
-  const liveRef = useRef({ placeMode, alignToSurface, pendingAssetId, onSelect, onPlace, onError, readOnly })
-  liveRef.current = { placeMode, alignToSurface, pendingAssetId, onSelect, onPlace, onError, readOnly }
+  const liveRef = useRef({
+    placeMode,
+    alignToSurface,
+    snap,
+    pendingAssetId,
+    onSelect,
+    onPlace,
+    onError,
+    readOnly,
+  })
+  liveRef.current = {
+    placeMode,
+    alignToSurface,
+    snap,
+    pendingAssetId,
+    onSelect,
+    onPlace,
+    onError,
+    readOnly,
+  }
 
   // Tham chiếu mới nhất của dữ liệu mà handler cần (không gây dựng lại scene).
   const assetByIdRef = useRef(assetById)
@@ -297,10 +323,91 @@ export function BuilderCanvas(props: BuilderCanvasProps) {
       return null
     }
 
+    // ── Snap helpers ───────────────────────────────────────────────────────
+    // Hộp bao trong toạ độ "lớp": bỏ offset tách lớp (exploded view chỉ dịch
+    // group của layer khi hiển thị) để toạ độ bám khớp dữ liệu đã lưu.
+    const localBox = (object: THREE.Object3D): THREE.Box3 => {
+      const box = new THREE.Box3().setFromObject(object)
+      const parent = object.parent
+      if (parent && !box.isEmpty()) box.translate(parent.position.clone().negate())
+      return box
+    }
+
+    const neighborBoxes = (excludeItemId?: string): Aabb[] => {
+      const out: Aabb[] = []
+      for (const [id, object] of rt.itemObjects) {
+        if (id === excludeItemId) continue
+        // Item ở lớp đang ẩn không được dùng làm mốc bám.
+        if (!object.parent?.visible) continue
+        const box = localBox(object)
+        if (box.isEmpty()) continue
+        out.push({
+          min: [box.min.x, box.min.y, box.min.z],
+          max: [box.max.x, box.max.y, box.max.z],
+        })
+      }
+      return out
+    }
+
+    /** Kích thước gốc của asset [rộng, cao, sâu] — dùng cho ghost + snap. */
+    const assetBaseSize = (assetId: string): Vec3 => {
+      const def = assetByIdRef.current.get(assetId)
+      if (def?.primitive) return def.primitive.size
+      const template = rt.templates.get(assetId)
+      if (template) {
+        const box = new THREE.Box3().setFromObject(template)
+        if (!box.isEmpty()) {
+          const size = box.getSize(new THREE.Vector3())
+          return [size.x, size.y, size.z]
+        }
+      }
+      return [1, 1, 1]
+    }
+
+    const applySnap = (position: Vec3, assetId: string | null, onSurface: boolean): Vec3 => {
+      const settings = liveRef.current.snap
+      if (!assetId || !settings || (!settings.grid && !settings.edge)) return position
+      return snapPosition({
+        proposed: position,
+        size: assetBaseSize(assetId),
+        neighbors: neighborBoxes(),
+        // Ghim lên bề mặt: giữ đúng điểm chạm theo Y (chỉ bám lưới/cạnh trên X/Z).
+        settings: onSurface ? { ...settings, edge: false } : settings,
+        axes: onSurface ? 'xz' : 'xyz',
+      })
+    }
+
+    /**
+     * Kéo gizmo ở chế độ di chuyển: bám lưới/cạnh ngay khi kéo (giống UE/Unity).
+     * TransformControls ghi `object.position` mỗi frame; ta chỉnh lại theo snap
+     * trước khi `mouseUp` đọc giá trị để lưu.
+     */
+    const onGizmoChange = () => {
+      if (!gizmo.dragging || gizmo.mode !== 'translate') return
+      const object = gizmo.object
+      const itemId = object?.userData.itemId as string | undefined
+      if (!object || !itemId) return
+      const settings = liveRef.current.snap
+      if (!settings || (!settings.grid && !settings.edge)) return
+      const box = new THREE.Box3().setFromObject(object)
+      if (box.isEmpty()) return
+      const size = box.getSize(new THREE.Vector3())
+      const next = snapPosition({
+        proposed: [object.position.x, object.position.y, object.position.z],
+        size: [size.x, size.y, size.z],
+        neighbors: neighborBoxes(itemId),
+        settings,
+        axes: 'xyz',
+      })
+      object.position.set(next[0], next[1], next[2])
+    }
+    gizmo.addEventListener('objectChange', onGizmoChange)
+
     /** Điểm đặt + hướng xoay mong muốn theo chế độ đặt hiện tại. */
     const placementAt = (
       clientX: number,
       clientY: number,
+      assetId: string | null,
     ): { position: Vec3; rotation: Vec3 } | null => {
       const mode = liveRef.current.placeMode
       const ndc = toNdc(clientX, clientY)
@@ -324,7 +431,7 @@ export function BuilderCanvas(props: BuilderCanvasProps) {
               })()
             : [0, 0, 0]
           return {
-            position: [hit.point.x, hit.point.y, hit.point.z],
+            position: applySnap([hit.point.x, hit.point.y, hit.point.z], assetId, true),
             rotation,
           }
         }
@@ -334,13 +441,16 @@ export function BuilderCanvas(props: BuilderCanvasProps) {
       const groundHits = rt.raycaster.intersectObject(rt.ground, false)
       if (groundHits.length) {
         const p = groundHits[0].point
-        return { position: [p.x, 0, p.z], rotation: [0, 0, 0] }
+        return { position: applySnap([p.x, 0, p.z], assetId, false), rotation: [0, 0, 0] }
       }
       // Ngoài mặt phẳng nền → giao với mặt phẳng Y=0 để vẫn có điểm hợp lý.
       const plane = new THREE.Plane(UP.clone(), 0)
       const point = new THREE.Vector3()
       if (rt.raycaster.ray.intersectPlane(plane, point)) {
-        return { position: [point.x, 0, point.z], rotation: [0, 0, 0] }
+        return {
+          position: applySnap([point.x, 0, point.z], assetId, false),
+          rotation: [0, 0, 0],
+        }
       }
       return null
     }
@@ -351,13 +461,12 @@ export function BuilderCanvas(props: BuilderCanvasProps) {
         ghost.visible = false
         return
       }
-      const placement = placementAt(clientX, clientY)
+      const placement = placementAt(clientX, clientY, assetId)
       if (!placement) {
         ghost.visible = false
         return
       }
-      const def = assetByIdRef.current.get(assetId)
-      const size = def?.primitive?.size ?? [1, 1, 1]
+      const size = assetBaseSize(assetId)
       ghost.scale.set(size[0], size[1], size[2])
       ghost.position.set(
         placement.position[0],
@@ -383,7 +492,7 @@ export function BuilderCanvas(props: BuilderCanvasProps) {
 
       const pending = liveRef.current.pendingAssetId
       if (pending) {
-        const placement = placementAt(event.clientX, event.clientY)
+        const placement = placementAt(event.clientX, event.clientY, pending)
         if (placement) liveRef.current.onPlace(pending, placement.position, placement.rotation)
         return
       }
@@ -404,13 +513,12 @@ export function BuilderCanvas(props: BuilderCanvasProps) {
       if (liveRef.current.readOnly) return
       const assetId = draggingRef.current
       if (!assetId) return
-      const placement = placementAt(event.clientX, event.clientY)
+      const placement = placementAt(event.clientX, event.clientY, assetId)
       if (!placement) {
         ghost.visible = false
         return
       }
-      const def = assetByIdRef.current.get(assetId)
-      const size = def?.primitive?.size ?? [1, 1, 1]
+      const size = assetBaseSize(assetId)
       ghost.scale.set(size[0], size[1], size[2])
       ghost.position.set(
         placement.position[0],
@@ -429,7 +537,7 @@ export function BuilderCanvas(props: BuilderCanvasProps) {
       const assetId =
         event.dataTransfer?.getData('text/plain') || draggingRef.current || ''
       if (!assetId) return
-      const placement = placementAt(event.clientX, event.clientY)
+      const placement = placementAt(event.clientX, event.clientY, assetId)
       if (placement) liveRef.current.onPlace(assetId, placement.position, placement.rotation)
     }
 
@@ -452,6 +560,7 @@ export function BuilderCanvas(props: BuilderCanvasProps) {
       host.removeEventListener('drop', onDrop)
       gizmo.removeEventListener('mouseDown', onGizmoDown)
       gizmo.removeEventListener('mouseUp', onGizmoUp)
+      gizmo.removeEventListener('objectChange', onGizmoChange)
       gizmo.detach()
       // three r169: TransformControls kế thừa `Controls` nên `dispose()` của nó
       // gọi `this.traverse` (chỉ có trên helper) → TypeError. Tự giải phóng

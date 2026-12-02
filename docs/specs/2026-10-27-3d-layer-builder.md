@@ -11,6 +11,9 @@
   (`GET/PUT /api/v1/work-areas/{id}/design-scene`, `If-Match`/409), `sceneRepository` của FE đã chuyển sang API
   (`HttpSceneRepository`), app TNV đọc đúng bản đã lưu. Thêm **"Tạo nhiệm vụ cho lớp này"**: mở `TaskFormDialog`
   với tên lớp + **hướng dẫn làm** (trường mới `TaskDto.workInstructions`) điền sẵn từ các hạng mục của lớp.
+- **Cập nhật 02/12/2026** (snap): thêm **bám lưới + bám cạnh/mặt** — `src/features/builder/snap.ts`
+  (logic thuần, testable), nối vào `BuilderCanvas` (đặt model + kéo gizmo) và toolbar `BuilderPage`
+  (bật/tắt, bước 0,25/0,5/1 m), lưu tuỳ chọn bằng `localStorage` (`grotto-builder-snap-v1`).
 - **Nguồn**: `grottoworks-3d-layer-builder-task-management.md` (yêu cầu gốc ở thư mục dự án) + code `src/features/builder`
 
 ---
@@ -407,6 +410,7 @@ Tuân thủ `DESIGN_SYSTEM.md` (Golden Winter), không tạo design system riên
 | `src/features/builder/draftStore.test.ts` | Nháp theo user, khôi phục, xoá sau lưu, dữ liệu hỏng |
 | `src/features/builder/sceneApi.test.ts` | `If-Match`, 409, hash dedupe, map response |
 | `src/features/builder/designLink.test.ts` | Upsert `Design`/`DesignVersion`, `fileKey = scene-version:<id>`, không tạo trùng |
+| `src/features/builder/snap.test.ts` | Bám lưới, bám mặt bên/trên, ngưỡng, `axes: 'xz'`, sanitize cài đặt |
 
 Chạy: `npx vitest run src/features/builder` · build: `npm run build`.
 
@@ -423,6 +427,7 @@ Chạy: `npx vitest run src/features/builder` · build: `npm run build`.
 | B5 | Builder chỉ mở cho LEADER | PARISH/COMMUNITY không xem được builder (chỉ xem bản thiết kế) | Cân nhắc route xem chỉ đọc |
 | B6 | Chưa có render thumbnail khi Lưu | Trang duyệt phải tải `.glb` để xem | Giai đoạn B: `renderFileId` tuỳ chọn |
 | B7 | Chưa có preview template | Leader phải tải model mới biết hình dạng | Giai đoạn C: thumbnail bắt buộc |
+| B8 | Snap cạnh/mặt dùng AABB thế giới | Model bị xoay nghiêng thì mặt bám là hộp bao, không phải mặt thật | Chấp nhận cho MVP; nâng cấp theo OBB nếu cần |
 
 ---
 
