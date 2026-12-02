@@ -802,6 +802,7 @@
   "nav.material-officer.returns": "Trả vật tư về kho",
   "nav.material-officer.finance": "Công bố chi thu",
   "nav.material-officer.support-materials": "Nhận vật tư hỗ trợ",
+  "nav.material-officer.support": "Yêu cầu hỗ trợ vật tư",
   "features.supportReceipts.title": "Nhận vật tư hỗ trợ",
   "features.supportReceipts.sub": "Xác nhận số lượng thực nhận của vật tư được cộng đoàn khác hỗ trợ.",
   "features.supportReceipts.empty": "Không có vật tư hỗ trợ nào chờ nhận.",

@@ -295,7 +295,7 @@ export interface Timesheet {
   hours: number; correctionRequest?: string; status: 'OPEN' | 'CLOSED' | 'PENDING_FIX';
 }
 
-export type SupportType = 'STAFFING' | 'MATERIAL' | 'MIXED'
+export type SupportType = 'STAFFING' | 'MATERIAL' | 'MATERIAL_DONATION' | 'MIXED'
 export type SupportStatus =
   | 'PLANNING' | 'PUBLISHED' | 'PARTIALLY_FULFILLED' | 'FULFILLED' | 'CLOSED' | 'CANCELLED'
 

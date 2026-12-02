@@ -81,6 +81,7 @@ const PAGES: Record<string, ComponentType> = {
   '/leader/regs': RegsApprovalPage,
   '/leader/support': SupportListPage,
   '/community/support': SupportListPage,
+  '/material-officer/support': SupportListPage,
   '/material-officer/categories': MaterialCategoriesPage,
   '/material-officer/materials': MaterialListPage,
   '/material-officer/inventory': MaterialInventoryPage,

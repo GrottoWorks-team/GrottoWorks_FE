@@ -802,6 +802,7 @@
   "nav.material-officer.returns": "Return material",
   "nav.material-officer.finance": "Money statement",
   "nav.material-officer.support-materials": "Support materials",
+  "nav.material-officer.support": "Material support requests",
   "features.supportReceipts.title": "Support material receipts",
   "features.supportReceipts.sub": "Confirm the quantities actually received from supporting communities.",
   "features.supportReceipts.empty": "No support material waiting to be received.",

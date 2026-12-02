@@ -101,6 +101,7 @@ export const NAV: Record<Role, NavGroup[]> = {
         { label: 'nav.material-officer.stocktake', to: '/material-officer/stocktake', icon: 'checklist' },
         { label: 'nav.material-officer.material-reports', to: '/material-officer/material-reports', icon: 'checklist' },
         { label: 'nav.material-officer.support-materials', to: '/material-officer/support-materials', icon: 'lifebuoy' },
+        { label: 'nav.material-officer.support', to: '/material-officer/support', icon: 'lifebuoy' },
         { label: 'nav.material-officer.categories', to: '/material-officer/categories', icon: 'tags' },
         { label: 'nav.material-officer.materials', to: '/material-officer/materials', icon: 'materials' },
         {

@@ -4,7 +4,6 @@
 //   MO/Volunteer: gửi phản hồi (app mobile / API)
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useLocation } from 'react-router-dom'
 import { Eye, Plus } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { DataTable } from '@/components/shared/DataTable'
@@ -40,15 +39,18 @@ const TEXTAREA_CLS =
 
 export default function SupportListPage() {
   const { t } = useTranslation()
-  const { pathname } = useLocation()
   const toast = useToast()
-  const canManage = pathname.startsWith('/leader/')
   const { seasonId } = useSeasonContext()
 
   const { user } = useAuth()
+  // 02/12/2026: LEADER quản lý YC nhân lực; MO quản lý YC vật tư của khu mình.
+  const canManage = user?.role === 'LEADER' || user?.role === 'MATERIAL_OFFICER'
   const { data: allAreas = [] } = useScopedAreas()
-  // BE chỉ cho LEADER tạo yêu cầu trên khu mình phụ trách (403 WORK_AREA_ACCESS_DENIED).
-  const areas = canManage && user ? allAreas.filter((a) => a.leaderId === user.id) : allAreas
+  const areas = useMemo(() => {
+    if (!canManage || !user) return allAreas
+    if (user.role === 'LEADER') return allAreas.filter((a) => a.leaderId === user.id)
+    return allAreas.filter((a) => a.officerId === user.id)
+  }, [allAreas, canManage, user])
   const { data: materials = [] } = useMaterials()
   const { data: requests = [], isPending } = useSupportRequests()
   // support-summary chỉ BE-PARISH/ADMIN đọc được → leader không gọi (tránh 403).
