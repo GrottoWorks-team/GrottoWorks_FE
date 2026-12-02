@@ -31,6 +31,7 @@ import {
   useSupportSummary,
 } from '../api'
 import { SupportFormDialog } from './SupportFormDialog'
+import { MaterialSupportPanel } from '../components/MaterialSupportPanel'
 import type { SupportRequest } from '@/types'
 import { viDate } from '@/lib/format'
 
@@ -199,6 +200,10 @@ export default function SupportListPage() {
           )
         }
       />
+
+      {/* 02/12/2026: luồng vật tư giữa các khu — MO gửi đề nghị, leader khu nguồn duyệt. */}
+      {user?.role === 'MATERIAL_OFFICER' && <MaterialSupportPanel mode="offer" />}
+      {user?.role === 'LEADER' && <MaterialSupportPanel mode="approve" />}
 
       {!canManage && summary && (
         <div className="mb-6 grid gap-4 sm:grid-cols-3">

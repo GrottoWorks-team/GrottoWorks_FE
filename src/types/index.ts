@@ -362,6 +362,9 @@ export interface SupportResponseMaterial {
   version: number
   note?: string | null
   reviewReason?: string | null
+  /** 02/12/2026: leader khu nguồn duyệt cho chuyển tồn kho. */
+  sourceApprovedBy?: string | null
+  sourceApprovedAt?: string | null
 }
 
 export interface SupportResponse {
