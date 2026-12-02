@@ -8,6 +8,7 @@
   "features.tasks.create": "Tạo việc",
   "features.tasks.edit": "Sửa việc",
   "features.tasks.name": "Tên việc",
+  "features.tasks.noDescription": "Chưa có mô tả cho việc này.",
   "features.tasks.nameRequired": "Vui lòng nhập tên việc",
   "features.tasks.description": "Mô tả",
   "features.tasks.completionCriteria": "Tiêu chí hoàn thành",

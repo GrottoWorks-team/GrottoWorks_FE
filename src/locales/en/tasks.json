@@ -6,6 +6,7 @@
   "features.tasks.create": "Create task",
   "features.tasks.edit": "Edit task",
   "features.tasks.name": "Task name",
+  "features.tasks.noDescription": "This task has no description yet.",
   "features.tasks.typePurchase": "Purchase task",
   "features.tasks.typeCorrective": "Corrective task",
   "features.tasks.nameRequired": "Please enter the task name",
