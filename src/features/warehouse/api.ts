@@ -24,6 +24,8 @@ export type ParishTransactionType =
 
 export type ParishDistributionStatus = 'IN_TRANSIT' | 'RECEIVED' | 'CANCELLED'
 export type ParishDistributionOrigin = 'MANUAL' | 'PURCHASE'
+/** INITIAL = phân ban đầu theo ước lượng vật tư của khu; SUPPLEMENT = bổ sung theo yêu cầu đã duyệt. */
+export type ParishDistributionKind = 'INITIAL' | 'SUPPLEMENT'
 
 export interface ParishInventoryBalanceDto {
   materialId: string
@@ -64,6 +66,8 @@ export interface ParishDistributionDto {
   targetWorkAreaName: string
   status: ParishDistributionStatus
   origin: ParishDistributionOrigin
+  kind: ParishDistributionKind
+  purchaseRequestId: string | null
   issuedBy: string
   issuedAt: string
   receivedConfirmedBy: string | null
@@ -117,7 +121,19 @@ export interface CreateParishDistributionPayload {
   seasonId: string
   targetWorkAreaId: string
   items: ParishDistributionLinePayload[]
+  /** Mặc định INITIAL; SUPPLEMENT bắt buộc kèm purchaseRequestId. */
+  kind?: ParishDistributionKind
+  purchaseRequestId?: string | null
   note?: string | null
+}
+
+/** Đơn mua đã duyệt của một khu — nguồn hợp lệ cho phiếu phân bổ sung. */
+export interface SupplementRequestCandidate {
+  id: string
+  status: string
+  reason?: string | null
+  createdAt: string
+  items: { materialId: string; materialName: string; unit: string; requestedQuantity: number }[]
 }
 
 /** 26/11/2026: biên lai "vật tư Ban phụ trách đã mua" nhập thẳng vào kho tổng. */
@@ -325,6 +341,26 @@ export function useParishDistributions(params: ParishDistributionQuery, options:
       }
     },
     enabled: options.enabled ?? true,
+  })
+}
+
+/**
+ * Đơn mua đã duyệt (chưa hoàn tất) của một khu — chỉ những đơn này mới được phân bổ sung.
+ * 26/11/2026: phiếu phân bổ sung bắt buộc trỏ tới yêu cầu, không nhập tay tự do.
+ */
+export function useSupplementCandidates(workAreaId?: string) {
+  return useQuery({
+    queryKey: ['parish-warehouse', 'supplement-candidates', workAreaId ?? ''],
+    enabled: Boolean(workAreaId),
+    queryFn: async () => {
+      if (!workAreaId) return []
+      const res = await api<{ data?: SupplementRequestCandidate[] } | SupplementRequestCandidate[]>(
+        `/api/v1/purchase-requests?workAreaId=${workAreaId}&size=100`,
+      )
+      const rows = Array.isArray(res) ? res : res.data ?? []
+      const open = new Set(['APPROVED', 'BUYER_ASSIGNED', 'PURCHASED', 'PARTIALLY_RECEIVED'])
+      return rows.filter((row) => open.has(row.status))
+    },
   })
 }
 
