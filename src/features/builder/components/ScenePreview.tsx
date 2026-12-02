@@ -92,6 +92,7 @@ export function ScenePreview({
           onTransform={() => undefined}
         />
       </div>
+      <p className="mt-1 text-[11px] text-muted-foreground">{t('builder.cameraHint')}</p>
 
       {/* Xem cấu trúc bên trong: tách lớp (chỉ hiển thị, không ghi vào bản thiết kế) */}
       {scene.layers.length > 1 && (

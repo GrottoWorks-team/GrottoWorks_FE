@@ -19,6 +19,12 @@
   đổi tên model (`SceneItem.name`), chuyển model đang chọn sang lớp khác, **xuất GLB**
   (`GLTFExporter`, ẩn lớp/không kèm lưới–gizmo–nền) và **xuất JSON** của scene. BE lưu 2 trường
   mới kiểu additive, `schemaVersion` vẫn 1.
+- **Cập nhật 02/12/2026** (camera dời được): trước đây `OrbitControls` chỉ xoay quanh tâm nên không nhìn
+  được góc khuất. Nay: chuột trái = **Xoay** hoặc **Di chuyển** (cặp nút mới trên toolbar, state `panMode`),
+  **Shift + kéo** và **chuột phải** luôn pan, 1 ngón/2 ngón trên mobile, **nhấp đúp** đưa tâm xoay tới điểm
+  bấm, nút **“Về giữa”** (`BuilderExportApi.resetView`) trả camera về mặc định. Mobile `TaskModelScreen`
+  (canvas 2D) thêm pinch-zoom + pan 2 ngón, nhấp đúp reset. Gợi ý phím hiển thị dưới khung xem 3D
+  (`builder.cameraHint`).
 - **Nguồn**: `grottoworks-3d-layer-builder-task-management.md` (yêu cầu gốc ở thư mục dự án) + code `src/features/builder`
 
 ---

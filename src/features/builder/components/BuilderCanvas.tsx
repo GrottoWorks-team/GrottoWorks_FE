@@ -32,10 +32,12 @@ export interface CanvasTransform {
   scale: Vec3
 }
 
-/** Hàm canvas cung cấp cho trang dựng (xuất file) — không có state React. */
+/** Hàm canvas cung cấp cho trang dựng (xuất file / điều khiển camera) — không có state React. */
 export interface BuilderExportApi {
   /** Xuất các model đang hiển thị (trừ lưới/nền/gizmo) thành GLB nhị phân. */
   exportGlb: () => Promise<Blob>
+  /** Đưa camera + tâm xoay về vị trí mặc định (giữa khu vực). */
+  resetView: () => void
 }
 
 export interface BuilderCanvasProps {
@@ -66,6 +68,11 @@ export interface BuilderCanvasProps {
   onError?: (kind: 'context' | 'model') => void
   /** Chỉ xem: không gắn gizmo, không đặt/không sửa item (dùng ở trang Bản thiết kế). */
   readOnly?: boolean
+  /**
+   * Chế độ chuột trái: `false` = xoay quanh tâm (mặc định), `true` = DI CHUYỂN khung nhìn.
+   * Chuột phải và Shift+kéo luôn di chuyển được dù đang ở chế độ nào.
+   */
+  panMode?: boolean
   /** Nhận hàm xuất file sau khi canvas sẵn sàng. */
   exportRef?: RefObject<BuilderExportApi | null>
   className?: string
@@ -93,6 +100,21 @@ interface Runtime {
 
 const UP = new THREE.Vector3(0, 1, 0)
 const EXPLODE_STEP = 2
+const DEFAULT_CAMERA = new THREE.Vector3(7, 6, 9)
+const DEFAULT_TARGET = new THREE.Vector3(0, 0.6, 0)
+
+/**
+ * Chuột trái = xoay (orbit) hoặc di chuyển (pan) tuỳ chế độ; chuột phải luôn pan.
+ * Tablet/mobile: 1 ngón = chế độ đang chọn, 2 ngón = pan + zoom.
+ */
+function applyPointerMode(controls: OrbitControls, pan: boolean): void {
+  controls.mouseButtons = {
+    LEFT: pan ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE,
+    MIDDLE: THREE.MOUSE.DOLLY,
+    RIGHT: THREE.MOUSE.PAN,
+  }
+  controls.touches = { ONE: pan ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }
+}
 
 /** Dịch model để TÂM ĐÁY trùng gốc toạ độ (pivot model rất khác nhau). */
 function anchorBottom(group: THREE.Object3D): void {
@@ -157,6 +179,7 @@ export function BuilderCanvas(props: BuilderCanvasProps) {
     onError,
     readOnly = false,
     exportRef,
+    panMode = false,
     className,
   } = props
 
@@ -174,6 +197,7 @@ export function BuilderCanvas(props: BuilderCanvasProps) {
     onPlace,
     onError,
     readOnly,
+    panMode,
   })
   liveRef.current = {
     placeMode,
@@ -184,6 +208,7 @@ export function BuilderCanvas(props: BuilderCanvasProps) {
     onPlace,
     onError,
     readOnly,
+    panMode,
   }
 
   // Tham chiếu mới nhất của dữ liệu mà handler cần (không gây dựng lại scene).
@@ -225,6 +250,18 @@ export function BuilderCanvas(props: BuilderCanvasProps) {
     controls.dampingFactor = 0.08
     controls.target.set(0, 0.6, 0)
     controls.maxPolarAngle = Math.PI / 2 - 0.02
+    // Camera quay quanh TÂM (orbit) nhưng phải DI CHUYỂN được sang chỗ khác để nhìn chỗ khuất:
+    // chuột phải (hoặc Shift + kéo, hoặc nút "Di chuyển") = pan; 2 ngón trên mobile = pan + zoom.
+    controls.enablePan = true
+    controls.screenSpacePanning = true
+    controls.mouseButtons = {
+      LEFT: THREE.MOUSE.ROTATE,
+      MIDDLE: THREE.MOUSE.DOLLY,
+      RIGHT: THREE.MOUSE.PAN,
+    }
+    controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }
+    controls.minDistance = 1.5
+    controls.maxDistance = 160
     controls.update()
 
     scene3.add(new THREE.HemisphereLight(0xffffff, 0x9aa5b1, 1.1))
@@ -294,6 +331,9 @@ export function BuilderCanvas(props: BuilderCanvasProps) {
       for (const helper of rt.selections) helper.update()
       renderer.render(scene3, camera)
     })
+
+    // Chế độ chuột trái hiện tại (nút "Xoay"/"Di chuyển" ở toolbar).
+    applyPointerMode(controls, liveRef.current.panMode)
 
     // Gizmo kéo ↔ camera: tắt orbit khi đang kéo để không xoay camera oan.
     const onGizmoDown = () => {
@@ -491,8 +531,11 @@ export function BuilderCanvas(props: BuilderCanvasProps) {
     const onPointerDown = (event: PointerEvent) => {
       downX = event.clientX
       downY = event.clientY
+      // Shift + kéo = di chuyển khung nhìn, không cần đổi chế độ ở toolbar.
+      applyPointerMode(controls, event.shiftKey || liveRef.current.panMode)
     }
     const onPointerUp = (event: PointerEvent) => {
+      applyPointerMode(controls, liveRef.current.panMode)
       if (event.button !== 0) return
       if (Math.abs(event.clientX - downX) > 4 || Math.abs(event.clientY - downY) > 4) return
       if (gizmo.dragging) return
@@ -552,9 +595,23 @@ export function BuilderCanvas(props: BuilderCanvasProps) {
     }
 
     const canvas = renderer.domElement
+    // Nhấp đúp: đưa tâm xoay tới điểm vừa bấm (nhìn gần chỗ khuất mà vẫn xoay quanh đó).
+    const onDoubleClick = (event: MouseEvent) => {
+      if (event.button !== 0) return
+      const ndc = toNdc(event.clientX, event.clientY)
+      rt.raycaster.setFromCamera(ndc, camera)
+      const hits = rt.raycaster.intersectObjects([...rt.root.children, ground], true)
+      const hit = hits[0]
+      if (!hit) return
+      const offset = camera.position.clone().sub(controls.target)
+      controls.target.copy(hit.point)
+      camera.position.copy(hit.point).add(offset)
+      controls.update()
+    }
     canvas.addEventListener('pointerdown', onPointerDown)
     canvas.addEventListener('pointerup', onPointerUp)
     canvas.addEventListener('pointermove', onPointerMove)
+    canvas.addEventListener('dblclick', onDoubleClick)
     host.addEventListener('dragover', onDragOver)
     host.addEventListener('dragleave', onDragLeave)
     host.addEventListener('drop', onDrop)
@@ -565,6 +622,7 @@ export function BuilderCanvas(props: BuilderCanvasProps) {
       canvas.removeEventListener('pointerdown', onPointerDown)
       canvas.removeEventListener('pointerup', onPointerUp)
       canvas.removeEventListener('pointermove', onPointerMove)
+      canvas.removeEventListener('dblclick', onDoubleClick)
       host.removeEventListener('dragover', onDragOver)
       host.removeEventListener('dragleave', onDragLeave)
       host.removeEventListener('drop', onDrop)
@@ -770,10 +828,17 @@ export function BuilderCanvas(props: BuilderCanvasProps) {
     rt.ghost.visible = false
   }, [pendingAssetId, draggingAssetId, placeMode])
 
-  // ── 6. API xuất file (GLB) ──────────────────────────────────────────────
+  // ── 6. API xuất file (GLB) + điều khiển camera ──────────────────────────
   useEffect(() => {
     if (!exportRef) return
     exportRef.current = {
+      resetView: () => {
+        const rt = rtRef.current
+        if (!rt) return
+        rt.camera.position.copy(DEFAULT_CAMERA)
+        rt.controls.target.copy(DEFAULT_TARGET)
+        rt.controls.update()
+      },
       exportGlb: async () => {
         const rt = rtRef.current
         if (!rt) throw new Error('BUILDER_NOT_READY')
@@ -804,6 +869,13 @@ export function BuilderCanvas(props: BuilderCanvasProps) {
       exportRef.current = null
     }
   }, [exportRef])
+
+  // Đổi chế độ camera từ toolbar: chuột trái xoay ↔ di chuyển.
+  useEffect(() => {
+    const rt = rtRef.current
+    if (!rt) return
+    applyPointerMode(rt.controls, panMode)
+  }, [panMode, status])
 
   return (
     <div

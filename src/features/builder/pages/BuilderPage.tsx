@@ -12,7 +12,7 @@ import { useLocation, useParams } from 'react-router-dom'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
-  ArrowLeft, Copy, Download, Expand, FileJson, Lock, Move, RotateCw, Save, Trash2, Unlock, X,
+  ArrowLeft, Copy, Download, Expand, FileJson, Hand, Lock, Move, RotateCcw, RotateCw, Save, Trash2, Unlock, X,
 } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import {
@@ -113,6 +113,8 @@ export default function BuilderPage() {
   // Canvas sẵn sàng → nhận hàm xuất GLB (three.js sống trong canvas, không phải React state).
   const exportRef = useRef<BuilderExportApi | null>(null)
   const [exportingGlb, setExportingGlb] = useState(false)
+  // Camera: chuột trái xoay quanh tâm (mặc định) hay di chuyển khung nhìn.
+  const [panMode, setPanMode] = useState(false)
 
   const [draggingAssetId, setDraggingAssetId] = useState<string | null>(null)
 
@@ -363,6 +365,47 @@ export default function BuilderPage() {
 
         <span className="mx-1 h-6 w-px bg-border" aria-hidden />
 
+        {/* Camera: xoay quanh tâm ↔ di chuyển sang chỗ khác (chuột phải / Shift+kéo vẫn pan được). */}
+        <div className="flex gap-1 rounded-md border border-border p-0.5">
+          <button
+            type="button"
+            onClick={() => setPanMode(false)}
+            aria-pressed={!panMode}
+            title={t('builder.cameraOrbitHint')}
+            className={cn(
+              'flex items-center gap-1.5 rounded px-2 py-1 text-xs font-semibold transition-colors',
+              !panMode ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            <RotateCw className="size-3.5" aria-hidden />
+            {t('builder.cameraOrbit')}
+          </button>
+          <button
+            type="button"
+            onClick={() => setPanMode(true)}
+            aria-pressed={panMode}
+            title={t('builder.cameraPanHint')}
+            className={cn(
+              'flex items-center gap-1.5 rounded px-2 py-1 text-xs font-semibold transition-colors',
+              panMode ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            <Hand className="size-3.5" aria-hidden />
+            {t('builder.cameraPan')}
+          </button>
+        </div>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => exportRef.current?.resetView()}
+          title={t('builder.cameraResetHint')}
+        >
+          <RotateCcw aria-hidden />
+          {t('builder.cameraReset')}
+        </Button>
+
+        <span className="mx-1 h-6 w-px bg-border" aria-hidden />
+
         <label className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
           {t('builder.placeMode')}
           <select
@@ -476,6 +519,7 @@ export default function BuilderPage() {
             draggingAssetId={draggingAssetId}
             explode={explode}
             exportRef={exportRef}
+            panMode={panMode}
             onSelect={(itemId, additive) => {
               selectItem(itemId, additive)
               if (itemId) {
