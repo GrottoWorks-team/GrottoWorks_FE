@@ -11,11 +11,9 @@ import { StatusTag } from '@/components/shared/StatusTag'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Dialog } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
 import { useAuth } from '@/lib/auth'
-import { ApiError } from '@/lib/api'
 import { viDateTime, viDate } from '@/lib/format'
 import {
   usePurchaseRequest,
@@ -24,7 +22,6 @@ import {
   useApproveRequest,
   useRejectRequest,
   useApproveCostOverrun,
-  useCreatePurchaseTask,
   type StateChangeDto,
 } from '../api'
 
@@ -45,7 +42,6 @@ export default function PurchaseDetailPage() {
   const approve = useApproveRequest()
   const reject = useRejectRequest()
   const approveOverrun = useApproveCostOverrun()
-  const createPurchaseTask = useCreatePurchaseTask()
 
   const onApproveOverrun = async (purchaseId: string, version: number) => {
     try {
@@ -62,12 +58,6 @@ export default function PurchaseDetailPage() {
   const [rejectReason, setRejectReason] = useState('')
   const [editOpen, setEditOpen] = useState(false)
   const [recordOpen, setRecordOpen] = useState(false)
-  const [purchaseTaskOpen, setPurchaseTaskOpen] = useState(false)
-  const [ptName, setPtName] = useState('')
-  const [ptDescription, setPtDescription] = useState('')
-  const [ptPriority, setPtPriority] = useState('MEDIUM')
-  const [ptEstimate, setPtEstimate] = useState('1')
-  const [ptDeadline, setPtDeadline] = useState('')
 
   if (isLoading) {
     return <p className="lbl-mono p-6">{t('common.loading')}</p>
@@ -85,9 +75,8 @@ export default function PurchaseDetailPage() {
     )
   }
 
-  // BE: PARISH duyệt mua (web COMMUNITY), LEADER tạo task PURCHASE, MO ghi nhận mua.
+  // 02/12/2026: leader khu không còn tạo nhiệm vụ đi mua; PARISH duyệt đơn, MO ghi nhận lần mua của giáo xứ.
   const isParish = user?.role === 'COMMUNITY'
-  const isLeader = user?.role === 'LEADER'
   const isOfficer = user?.role === 'MATERIAL_OFFICER'
 
   const handleSend = async () => {
@@ -186,53 +175,6 @@ export default function PurchaseDetailPage() {
               <Button onClick={() => setRecordOpen(true)} className="flex items-center gap-2">
                 <Package className="size-4" />
                 <span>{t('features.purchases.recordAction')}</span>
-              </Button>
-            )}
-
-            {isLeader && request.status !== 'PLANNING' && request.status !== 'REJECTED' && request.status !== 'CANCELLED' && (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  if (!ptDeadline) {
-                    const d = new Date()
-                    d.setDate(d.getDate() + 7)
-                    setPtDeadline(d.toISOString().slice(0, 10))
-                  }
-                  // Prefill từ đơn mua để trưởng khu không phải gõ lại — TNV nhìn tên/mô tả
-                  // là biết cần mua gì (12/11/2026).
-                  if (!ptName.trim()) {
-                    setPtName(
-                      request.items.length === 1
-                        ? t('features.purchases.purchaseTaskNameSingle', {
-                            qty: request.items[0].requestedQuantity,
-                            unit: request.items[0].unit,
-                            material: request.items[0].materialName,
-                          })
-                        : t('features.purchases.purchaseTaskNameMany', {
-                            count: request.items.length,
-                            area: request.workAreaName,
-                          }),
-                    )
-                  }
-                  if (!ptDescription.trim()) {
-                    setPtDescription(
-                      [
-                        t('features.purchases.purchaseTaskDescIntro', {
-                          code: request.id.slice(0, 8),
-                          area: request.workAreaName,
-                        }),
-                        ...request.items.map((item) =>
-                          `- ${item.materialName}: ${item.requestedQuantity} ${item.unit}`,
-                        ),
-                        t('features.purchases.purchaseTaskDescFooter'),
-                      ].join('\n'),
-                    )
-                  }
-                  setPurchaseTaskOpen(true)
-                }}
-              >
-                <Package className="size-4" />
-                <span>{t('features.purchases.actions.purchaseTask')}</span>
               </Button>
             )}
           </div>
@@ -530,103 +472,6 @@ export default function PurchaseDetailPage() {
         </Dialog>
       )}
 
-      {purchaseTaskOpen && (
-        <Dialog
-          open
-          onClose={() => setPurchaseTaskOpen(false)}
-          title={t('features.purchases.purchaseTaskTitle')}
-          footer={
-            <>
-              <Button variant="outline" onClick={() => setPurchaseTaskOpen(false)}>
-                {t('common.cancel')}
-              </Button>
-              <Button
-                disabled={!ptName.trim() || !ptDeadline || createPurchaseTask.isPending}
-                onClick={async () => {
-                  try {
-                    await createPurchaseTask.mutateAsync({
-                      requestId: request.id,
-                      name: ptName.trim(),
-                      description: ptDescription.trim() || null,
-                      priority: ptPriority as 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL',
-                      estimatedMinutes: Math.max(1, Math.round((Number(ptEstimate) || 1) * 60)),
-                      deadline: new Date(`${ptDeadline}T23:59:00`).toISOString(),
-                    })
-                    toast(t('features.purchases.purchaseTaskCreated'))
-                    setPurchaseTaskOpen(false)
-                    setPtName('')
-                    setPtDescription('')
-                  } catch (error) {
-                    toast(error instanceof ApiError ? error.message : t('common.error'), 'alert')
-                  }
-                }}
-              >
-                {t('common.save')}
-              </Button>
-            </>
-          }
-        >
-          <div className="space-y-3">
-            <div className="space-y-1">
-              <Label htmlFor="purchase-task-name">{t('features.tasks.title')}</Label>
-              <Input
-                id="purchase-task-name"
-                value={ptName}
-                maxLength={160}
-                onChange={(e) => setPtName(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="purchase-task-note">{t('features.purchases.note')}</Label>
-              <textarea
-                id="purchase-task-note"
-                rows={2}
-                maxLength={2000}
-                className={TEXTAREA_CLS}
-                value={ptDescription}
-                onChange={(e) => setPtDescription(e.target.value)}
-              />
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              <div className="space-y-1">
-                <Label htmlFor="purchase-task-priority">{t('features.design.priorityLabel')}</Label>
-                <select
-                  id="purchase-task-priority"
-                  className="h-10 w-full rounded-md border border-border bg-card px-2 text-sm"
-                  value={ptPriority}
-                  onChange={(e) => setPtPriority(e.target.value)}
-                >
-                  {['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].map((value) => (
-                    <option key={value} value={value}>
-                      {t(`priority.${value}`)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="purchase-task-minutes">{t('features.tasks.estimateHours')}</Label>
-                <Input
-                  id="purchase-task-minutes"
-                  type="number"
-                  min={0.5}
-                  step={0.5}
-                  value={ptEstimate}
-                  onChange={(e) => setPtEstimate(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="purchase-task-deadline">{t('features.tasks.dueDate')}</Label>
-                <Input
-                  id="purchase-task-deadline"
-                  type="date"
-                  value={ptDeadline}
-                  onChange={(e) => setPtDeadline(e.target.value)}
-                />
-              </div>
-            </div>
-          </div>
-        </Dialog>
-      )}
     </div>
   )
 }
