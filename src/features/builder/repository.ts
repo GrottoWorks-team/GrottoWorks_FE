@@ -76,6 +76,10 @@ interface SceneDocumentDto {
     position: number[]
     rotation: number[]
     scale: number[]
+    /** Tuỳ chọn: tên hiển thị do người dùng đặt. */
+    name?: string | null
+    /** Tuỳ chọn: khoá riêng item. */
+    locked?: boolean | null
   }[]
 }
 
@@ -119,6 +123,8 @@ export function sceneFromDto(
     position: toVec3(item.position),
     rotation: toVec3(item.rotation),
     scale: toVec3(item.scale),
+    ...(item.name ? { name: item.name } : {}),
+    ...(item.locked ? { locked: true } : {}),
   }))
   return {
     schemaVersion: dto.schemaVersion,
@@ -150,6 +156,8 @@ export function sceneToDto(scene: ConstructionScene): SceneDocumentDto {
       position: item.position,
       rotation: item.rotation,
       scale: item.scale,
+      name: item.name ?? null,
+      locked: item.locked ?? null,
     })),
   }
 }

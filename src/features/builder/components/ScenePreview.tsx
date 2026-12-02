@@ -78,7 +78,7 @@ export function ScenePreview({
           readOnly
           scene={scene}
           assetById={byId}
-          selectedItemId={null}
+          selectedItemIds={[]}
           transformMode="translate"
           placeMode="ground"
           alignToSurface={false}

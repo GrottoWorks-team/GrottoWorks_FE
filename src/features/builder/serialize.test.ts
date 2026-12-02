@@ -73,4 +73,34 @@ describe('serialize/deserialize', () => {
     const broken = { ...scene, layers: [], items: [] }
     expect(() => deserializeScene(JSON.stringify(broken))).toThrow(SceneFormatError)
   })
+
+  test('giữ tên và cờ khoá của item', () => {
+    const scene = demoScene()
+    const restored = deserializeScene(
+      JSON.stringify({
+        ...scene,
+        items: [{ ...scene.items[0], name: ' Cột trụ chính ', locked: true }],
+      }),
+    )
+    expect(restored.items[0].name).toBe('Cột trụ chính')
+    expect(restored.items[0].locked).toBe(true)
+  })
+
+  test('khoá false hoặc tên rỗng được coi như không đặt', () => {
+    const scene = demoScene()
+    const restored = deserializeScene(
+      JSON.stringify({ ...scene, items: [{ ...scene.items[0], name: '   ', locked: false }] }),
+    )
+    expect(restored.items[0].name).toBeUndefined()
+    expect(restored.items[0].locked).toBeUndefined()
+  })
+
+  test('từ chối tên model dài quá 120 ký tự', () => {
+    const scene = demoScene()
+    const broken = {
+      ...scene,
+      items: [{ ...scene.items[0], name: 'x'.repeat(121) }],
+    }
+    expect(() => deserializeScene(JSON.stringify(broken))).toThrow(/120/)
+  })
 })

@@ -54,6 +54,10 @@ export interface SceneItem {
   /** Góc xoay Euler (radian), thứ tự XYZ. */
   rotation: Vec3
   scale: Vec3
+  /** Tên người dùng đặt cho model (tuỳ chọn) — chỉ để hiển thị, không đổi `assetId`. */
+  name?: string
+  /** Khoá riêng item: không kéo/xoá/nhân bản dù lớp đang mở khoá. */
+  locked?: boolean
 }
 
 export interface ConstructionLayer {

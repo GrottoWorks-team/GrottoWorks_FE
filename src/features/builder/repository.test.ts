@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, test } from 'vitest'
-import { LocalSceneRepository, SCENE_STORAGE_PREFIX } from './repository'
+import {
+  LocalSceneRepository,
+  SCENE_STORAGE_PREFIX,
+  sceneFromDto,
+  sceneToDto,
+} from './repository'
 import { addItem, createScene, linkTask } from './scene'
 
 function demoScene() {
@@ -49,5 +54,28 @@ describe('LocalSceneRepository', () => {
     await repo.save(demoScene())
     await repo.clear('area-1')
     expect(await repo.load('area-1')).toBeNull()
+  })
+
+  test('DTO giữ tên/khoá model và đọc lại được từ phản hồi server', () => {
+    const scene = demoScene()
+    const withMeta = {
+      ...scene,
+      items: [{ ...scene.items[0], name: 'Cổng chính', locked: true }],
+    }
+
+    const dto = sceneToDto(withMeta)
+    expect(dto.items[0]).toMatchObject({ name: 'Cổng chính', locked: true })
+
+    const back = sceneFromDto('area-1', {
+      workAreaId: 'area-1',
+      revision: 1,
+      schemaVersion: 1,
+      contentHash: 'hash',
+      scene: dto,
+      updatedByUserId: 'user-1',
+      updatedAt: '2026-12-02T00:00:00.000Z',
+    })
+    expect(back.items[0].name).toBe('Cổng chính')
+    expect(back.items[0].locked).toBe(true)
   })
 })

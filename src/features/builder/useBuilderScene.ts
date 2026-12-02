@@ -9,14 +9,16 @@ import {
   addItem,
   addLayer,
   createScene,
-  duplicateItem,
+  duplicateItems,
   isItemLocked,
   linkTask,
   moveItemToLayer,
   moveLayer,
-  removeItem,
+  removeItems,
   removeLayer,
+  renameItem as renameItemInScene,
   renameLayer,
+  setItemLocked as setItemLockedInScene,
   setLayerLocked,
   setLayerVisible,
   unlinkTask,
@@ -59,7 +61,7 @@ export function useBuilderScene({
   const [saveState, setSaveState] = useState<SaveState>('idle')
   /** 02/12/2026: tải bản đã lưu thất bại → chặn editor để không ghi đè bản thật bằng scene trống. */
   const [loadFailed, setLoadFailed] = useState(false)
-  const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
+  const [selectedItemIds, setSelectedItemIds] = useState<string[]>([])
   const [activeLayerId, setActiveLayerId] = useState<string | null>(null)
   const [transformMode, setTransformMode] = useState<TransformMode>('translate')
   const [placeMode, setPlaceMode] = useState<PlaceMode>('ground')
@@ -100,7 +102,7 @@ export function useBuilderScene({
         setScene(next)
         setSavedJson(loaded ? serializeScene(loaded) : null)
         setActiveLayerId(next.layers[0]?.id ?? null)
-        setSelectedItemId(null)
+        setSelectedItemIds([])
       })
       .catch(() => {
         // Không đọc được bản đã lưu (mất mạng/mất quyền) → KHÔNG tạo scene rỗng để tránh
@@ -158,28 +160,72 @@ export function useBuilderScene({
     [update],
   )
 
+  /** Chọn 1 model; `additive` = giữ nguyên lựa chọn cũ (Ctrl/Shift + click). */
+  const selectItem = useCallback((itemId: string | null, additive = false) => {
+    setSelectedItemIds((current) => {
+      if (!itemId) return additive ? current : []
+      if (!additive) return current.length === 1 && current[0] === itemId ? current : [itemId]
+      return current.includes(itemId)
+        ? current.filter((id) => id !== itemId)
+        : [...current, itemId]
+    })
+  }, [])
+
   const duplicate = useCallback(() => {
-    if (!scene || !selectedItemId) return
-    const { scene: next, itemId } = duplicateItem(scene, selectedItemId)
+    if (!scene || selectedItemIds.length === 0) return
+    const { scene: next, itemIds } = duplicateItems(scene, selectedItemIds)
     if (next === scene) return
     setScene(next)
-    if (itemId) setSelectedItemId(itemId)
+    if (itemIds.length > 0) setSelectedItemIds(itemIds)
     setSaveState('idle')
-  }, [scene, selectedItemId])
+  }, [scene, selectedItemIds])
 
   const remove = useCallback(() => {
-    if (!selectedItemId) return
-    setScene((current) => (current ? removeItem(current, selectedItemId) : current))
-    setSelectedItemId(null)
+    if (!scene || selectedItemIds.length === 0) return
+    const next = removeItems(scene, selectedItemIds)
+    if (next === scene) return
+    setScene(next)
+    setSelectedItemIds([])
     setSaveState('idle')
-  }, [selectedItemId])
+  }, [scene, selectedItemIds])
 
   const moveToLayer = useCallback(
     (layerId: string) => {
-      if (!selectedItemId) return
-      update((current) => moveItemToLayer(current, selectedItemId, layerId))
+      if (!scene || selectedItemIds.length === 0) return
+      let next = scene
+      for (const id of selectedItemIds) next = moveItemToLayer(next, id, layerId)
+      if (next === scene) return
+      setScene(next)
+      setSaveState('idle')
     },
-    [selectedItemId, update],
+    [scene, selectedItemIds],
+  )
+
+  /** Khoá/mở khoá toàn bộ model đang chọn (bỏ qua item bị chặn bởi lớp khoá). */
+  const setSelectionLocked = useCallback(
+    (locked: boolean) => {
+      update((current) => {
+        let next = current
+        for (const id of selectedItemIds) next = setItemLockedInScene(next, id, locked)
+        return next
+      })
+    },
+    [selectedItemIds, update],
+  )
+
+  const renameItem = useCallback(
+    (itemId: string, name: string) =>
+      update((current) => renameItemInScene(current, itemId, name)),
+    [update],
+  )
+
+  /** Khoá/mở khoá một model (bị chặn khi lớp đang khoá). */
+  const toggleItemLocked = useCallback(
+    (itemId: string) =>
+      update((current) =>
+        setItemLockedInScene(current, itemId, !isItemLocked(current, itemId)),
+      ),
+    [update],
   )
 
   const save = useCallback(async () => {
@@ -199,15 +245,19 @@ export function useBuilderScene({
 
   const dirty = Boolean(scene && savedJson !== null && serializeScene(scene) !== savedJson)
 
-  const selectedItem = useMemo(
-    () => scene?.items.find((i) => i.id === selectedItemId) ?? null,
-    [scene, selectedItemId],
+  const selectedItems = useMemo(
+    () => (scene ? scene.items.filter((item) => selectedItemIds.includes(item.id)) : []),
+    [scene, selectedItemIds],
   )
 
-  const selectedItemLocked = useMemo(
-    () => (scene && selectedItemId ? isItemLocked(scene, selectedItemId) : false),
-    [scene, selectedItemId],
-  )
+  /** Model duy nhất đang chọn (chỉ khi chọn đúng 1) — dùng cho gizmo. */
+  const selectedItem = selectedItems.length === 1 ? selectedItems[0] : null
+  const selectedItemId = selectedItem?.id ?? null
+
+  const selectedItemLocked = useMemo(() => {
+    if (!scene || selectedItems.length === 0) return false
+    return selectedItems.every((item) => isItemLocked(scene, item.id))
+  }, [scene, selectedItems])
 
   return {
     scene,
@@ -220,9 +270,11 @@ export function useBuilderScene({
     saveState,
     save,
     // selection + chế độ
-    selectedItemId,
-    setSelectedItemId,
+    selectedItemIds,
+    selectItem,
     selectedItem,
+    selectedItemId,
+    selectedItems,
     selectedItemLocked,
     activeLayerId,
     setActiveLayerId,
@@ -244,6 +296,9 @@ export function useBuilderScene({
     duplicate,
     remove,
     moveToLayer,
+    setSelectionLocked,
+    renameItem,
+    toggleItemLocked,
     addLayer: (name: string) => update((s) => addLayer(s, name)),
     renameLayer: (layerId: string, name: string) => update((s) => renameLayer(s, layerId, name)),
     moveLayer: (layerId: string, delta: -1 | 1) => update((s) => moveLayer(s, layerId, delta)),

@@ -7,12 +7,12 @@
 //   TaskExecution (`useAreaTasks`). Assignee/tiến độ/nghiệm thu CHƯA có API.
 // - Asset: repository chưa có file `.glb` → dùng primitive demo; cơ chế
 //   manifest đã sẵn sàng (xem `assets.ts`).
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
-  ArrowLeft, Copy, Expand, Move, RotateCw, Save, Trash2, X,
+  ArrowLeft, Copy, Download, Expand, FileJson, Lock, Move, RotateCw, Save, Trash2, Unlock, X,
 } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import {
@@ -33,9 +33,10 @@ import { useAssetCatalog } from '../assets'
 import { syncSceneDesign } from '../designLink'
 import { AssetLibrary } from '../components/AssetLibrary'
 import { BuilderCanvas } from '../components/BuilderCanvas'
-import type { CanvasTransform } from '../components/BuilderCanvas'
+import type { BuilderExportApi, CanvasTransform } from '../components/BuilderCanvas'
 import { LayerPanel } from '../components/LayerPanel'
 import { itemsOfLayer, sortedLayers } from '../scene'
+import { serializeScene } from '../serialize'
 import { buildLayerTaskDraft } from '../layerTaskDraft'
 import { useBuilderScene } from '../useBuilderScene'
 import type { PlaceMode, TransformMode } from '../types'
@@ -81,8 +82,8 @@ export default function BuilderPage() {
     hasSaved,
     saveState,
     save,
-    selectedItemId,
-    setSelectedItemId,
+    selectedItemIds,
+    selectItem,
     selectedItem,
     selectedItemLocked,
     activeLayerId,
@@ -103,9 +104,75 @@ export default function BuilderPage() {
     transformItem,
     duplicate,
     remove,
+    moveToLayer,
+    setSelectionLocked,
+    renameItem,
+    toggleItemLocked,
   } = builder
 
+  // Canvas sẵn sàng → nhận hàm xuất GLB (three.js sống trong canvas, không phải React state).
+  const exportRef = useRef<BuilderExportApi | null>(null)
+  const [exportingGlb, setExportingGlb] = useState(false)
+
   const [draggingAssetId, setDraggingAssetId] = useState<string | null>(null)
+
+  /** Tải file về máy — dùng cho xuất GLB/JSON. */
+  const downloadBlob = useCallback((blob: Blob, filename: string) => {
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = filename
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+  }, [])
+
+  const sceneFileBase = useCallback(() => {
+    const base = (area?.name ?? scene?.name ?? 'scene').trim() || 'scene'
+    return base.replace(/[\\/:*?"<>|]+/g, '-')
+  }, [area?.name, scene?.name])
+
+  const exportGlb = useCallback(async () => {
+    const api = exportRef.current
+    if (!api) {
+      toast(t('builder.exportGlbError'), 'alert')
+      return
+    }
+    setExportingGlb(true)
+    try {
+      downloadBlob(await api.exportGlb(), `${sceneFileBase()}.glb`)
+      toast(t('builder.exportGlbDone'))
+    } catch {
+      toast(t('builder.exportGlbError'), 'alert')
+    } finally {
+      setExportingGlb(false)
+    }
+  }, [downloadBlob, sceneFileBase, t, toast])
+
+  const exportJson = useCallback(() => {
+    if (!scene) return
+    downloadBlob(
+      new Blob([serializeScene(scene)], { type: 'application/json' }),
+      `${sceneFileBase()}.json`,
+    )
+    toast(t('builder.exportJsonDone'))
+  }, [downloadBlob, scene, sceneFileBase, t, toast])
+
+  // Delete/Backspace xoá model đang chọn (bỏ qua khi đang gõ trong ô nhập).
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Delete' && event.key !== 'Backspace') return
+      const target = event.target as HTMLElement | null
+      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
+      if (target?.isContentEditable) return
+      if (selectedItemIds.length === 0) return
+      event.preventDefault()
+      remove()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [remove, selectedItemIds.length])
   // 02/12/2026: lớp đang mở form "Tạo nhiệm vụ cho lớp này" (null = đóng).
   const [taskLayerId, setTaskLayerId] = useState<string | null>(null)
   const taskDraft = useMemo(() => {
@@ -221,6 +288,19 @@ export default function BuilderPage() {
               <ArrowLeft aria-hidden />
               {t('builder.backToDesign')}
             </Link>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => void exportGlb()}
+              disabled={exportingGlb}
+            >
+              <Download aria-hidden />
+              {exportingGlb ? t('builder.exportingGlb') : t('builder.exportGlb')}
+            </Button>
+            <Button size="sm" variant="secondary" onClick={exportJson}>
+              <FileJson aria-hidden />
+              {t('builder.exportJson')}
+            </Button>
             <Button size="sm" onClick={() => void saveAll()} disabled={saveState === 'saving'}>
               <Save aria-hidden />
               {saveLabel}
@@ -256,7 +336,7 @@ export default function BuilderPage() {
           variant="secondary"
           size="sm"
           onClick={duplicate}
-          disabled={!selectedItemId || selectedItemLocked}
+          disabled={selectedItemIds.length === 0 || selectedItemLocked}
         >
           <Copy aria-hidden />
           {t('builder.duplicate')}
@@ -265,10 +345,20 @@ export default function BuilderPage() {
           variant="secondary"
           size="sm"
           onClick={remove}
-          disabled={!selectedItemId || selectedItemLocked}
+          disabled={selectedItemIds.length === 0 || selectedItemLocked}
         >
           <Trash2 aria-hidden />
           {t('common.delete')}
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => setSelectionLocked(!selectedItemLocked)}
+          disabled={selectedItemIds.length === 0}
+          title={selectedItemLocked ? t('builder.unlockItems') : t('builder.lockItems')}
+        >
+          {selectedItemLocked ? <Unlock aria-hidden /> : <Lock aria-hidden />}
+          {selectedItemLocked ? t('builder.unlockItems') : t('builder.lockItems')}
         </Button>
 
         <span className="mx-1 h-6 w-px bg-border" aria-hidden />
@@ -377,7 +467,7 @@ export default function BuilderPage() {
           <BuilderCanvas
             scene={scene}
             assetById={byId}
-            selectedItemId={selectedItemId}
+            selectedItemIds={selectedItemIds}
             transformMode={transformMode}
             placeMode={placeMode}
             alignToSurface={alignToSurface}
@@ -385,8 +475,9 @@ export default function BuilderPage() {
             pendingAssetId={pendingAssetId}
             draggingAssetId={draggingAssetId}
             explode={explode}
-            onSelect={(itemId) => {
-              setSelectedItemId(itemId)
+            exportRef={exportRef}
+            onSelect={(itemId, additive) => {
+              selectItem(itemId, additive)
               if (itemId) {
                 const item = scene.items.find((i) => i.id === itemId)
                 if (item) setActiveLayerId(item.layerId)
@@ -413,9 +504,15 @@ export default function BuilderPage() {
 
           {selectedItem && (
             <div className="absolute bottom-3 left-3 rounded-md border border-border bg-card/95 px-2.5 py-1.5 font-mono text-[11px] text-muted-foreground">
+              {selectedItem.name ? `${selectedItem.name} · ` : ''}
               {selectedItem.id} · {selectedItem.assetId} · x{' '}
               {selectedItem.position.map((n) => n.toFixed(2)).join(' / ')}
               {selectedItemLocked && ` · ${t('builder.lockedBadge')}`}
+            </div>
+          )}
+          {selectedItemIds.length > 1 && (
+            <div className="absolute bottom-3 left-3 rounded-md border border-primary/30 bg-brand-pineLight px-2.5 py-1.5 text-[11px] font-semibold text-brand-pine">
+              {t('builder.selectedCount', { n: selectedItemIds.length })}
             </div>
           )}
         </div>
@@ -424,9 +521,12 @@ export default function BuilderPage() {
           <LayerPanel
             scene={scene}
             activeLayerId={activeLayerId}
-            selectedItemId={selectedItemId}
+            selectedItemIds={selectedItemIds}
             onSelectLayer={setActiveLayerId}
-            onSelectItem={setSelectedItemId}
+            onSelectItem={selectItem}
+            onRenameItem={renameItem}
+            onToggleItemLocked={toggleItemLocked}
+            onMoveSelectionToLayer={moveToLayer}
             onAddLayer={builder.addLayer}
             onRenameLayer={builder.renameLayer}
             onMoveLayer={builder.moveLayer}
@@ -455,6 +555,7 @@ export default function BuilderPage() {
       ) : null}
 
       <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{t('builder.scopeNote')}</p>
+      <p className="mt-1 text-[11px] text-muted-foreground">{t('builder.multiSelectHint')}</p>
       {activeLayer && (
         <p className="mt-1 text-[11px] text-muted-foreground">
           {t('builder.activeLayerHint', { layer: activeLayer.name, n: activeItemCount })}

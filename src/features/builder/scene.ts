@@ -82,7 +82,39 @@ export function itemById(scene: ConstructionScene, itemId: string): SceneItem | 
 export function isItemLocked(scene: ConstructionScene, itemId: string): boolean {
   const item = itemById(scene, itemId)
   if (!item) return true
+  if (item.locked === true) return true
   return layerById(scene, item.layerId)?.locked ?? true
+}
+
+/** Khoá/mở khoá riêng một model — không ảnh hưởng item khác trong cùng lớp. */
+export function setItemLocked(
+  scene: ConstructionScene,
+  itemId: string,
+  locked: boolean,
+): ConstructionScene {
+  const item = itemById(scene, itemId)
+  if (!item) return scene
+  // Không cho đổi khoá của item thuộc lớp đang khoá (tránh mở khoá ngầm).
+  if (layerById(scene, item.layerId)?.locked ?? true) return scene
+  return touch(scene, {
+    items: scene.items.map((i) => (i.id === itemId ? { ...i, locked } : i)),
+  })
+}
+
+/** Đổi tên hiển thị của model; tên rỗng → xoá tên (quay về mã asset). */
+export function renameItem(
+  scene: ConstructionScene,
+  itemId: string,
+  name: string,
+): ConstructionScene {
+  if (isItemLocked(scene, itemId)) return scene
+  const trimmed = name.trim()
+  if (trimmed.length > 120) return scene
+  return touch(scene, {
+    items: scene.items.map((i) =>
+      i.id === itemId ? { ...i, name: trimmed || undefined } : i,
+    ),
+  })
 }
 
 // ── Layer ───────────────────────────────────────────────────────────────────
@@ -225,6 +257,46 @@ export function duplicateItem(
 export function removeItem(scene: ConstructionScene, itemId: string): ConstructionScene {
   if (isItemLocked(scene, itemId)) return scene
   return touch(scene, { items: scene.items.filter((i) => i.id !== itemId) })
+}
+
+/** Xoá nhiều model — bỏ qua model đang khoá (lớp khoá hoặc khoá riêng). */
+export function removeItems(
+  scene: ConstructionScene,
+  itemIds: string[],
+): ConstructionScene {
+  const removable = new Set(itemIds.filter((id) => !isItemLocked(scene, id)))
+  if (removable.size === 0) return scene
+  return touch(scene, { items: scene.items.filter((i) => !removable.has(i.id)) })
+}
+
+/** Nhân bản nhiều model, mỗi bản lệch 0,5 m theo X/Z như nhân bản đơn. */
+export function duplicateItems(
+  scene: ConstructionScene,
+  itemIds: string[],
+): { scene: ConstructionScene; itemIds: string[] } {
+  const sources = itemIds
+    .filter((id) => !isItemLocked(scene, id))
+    .map((id) => itemById(scene, id))
+    .filter((item): item is SceneItem => Boolean(item))
+  if (sources.length === 0) return { scene, itemIds: [] }
+
+  const items = [...scene.items]
+  const created: string[] = []
+  for (const source of sources) {
+    const newId = ids(items, 'it')
+    items.push({
+      ...source,
+      id: newId,
+      locked: false,
+      position: [
+        Number((source.position[0] + 0.5).toFixed(3)),
+        source.position[1],
+        Number((source.position[2] + 0.5).toFixed(3)),
+      ],
+    })
+    created.push(newId)
+  }
+  return { scene: touch(scene, { items }), itemIds: created }
 }
 
 /** Chuyển item sang layer khác — cả layer nguồn và đích đều không được khóa. */

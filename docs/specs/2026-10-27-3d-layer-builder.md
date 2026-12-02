@@ -14,6 +14,11 @@
 - **Cập nhật 02/12/2026** (snap): thêm **bám lưới + bám cạnh/mặt** — `src/features/builder/snap.ts`
   (logic thuần, testable), nối vào `BuilderCanvas` (đặt model + kéo gizmo) và toolbar `BuilderPage`
   (bật/tắt, bước 0,25/0,5/1 m), lưu tuỳ chọn bằng `localStorage` (`grotto-builder-snap-v1`).
+- **Cập nhật 02/12/2026** (chọn nhiều + xuất file): **Ctrl/Shift + click** chọn nhiều model
+  (`selectedItemIds`), xoá/nhân bản/khoá hàng loạt, khoá **riêng từng model** (`SceneItem.locked`),
+  đổi tên model (`SceneItem.name`), chuyển model đang chọn sang lớp khác, **xuất GLB**
+  (`GLTFExporter`, ẩn lớp/không kèm lưới–gizmo–nền) và **xuất JSON** của scene. BE lưu 2 trường
+  mới kiểu additive, `schemaVersion` vẫn 1.
 - **Nguồn**: `grottoworks-3d-layer-builder-task-management.md` (yêu cầu gốc ở thư mục dự án) + code `src/features/builder`
 
 ---
@@ -128,6 +133,8 @@ interface SceneItem {
   position: Vec3              // tâm đáy của model
   rotation: Vec3              // Euler radian, thứ tự XYZ
   scale: Vec3
+  name?: string               // tên hiển thị người dùng đặt (02/12/2026, tuỳ chọn)
+  locked?: boolean            // khoá riêng model — không kéo/xoá/nhân bản (02/12/2026)
 }
 ```
 
@@ -473,4 +480,22 @@ Chạy: `npx vitest run src/features/builder` · build: `npm run build`.
 2. ~~Khi scene đổi cấu trúc lớp, có cần versioning scene không?~~ **Đã chốt**: có — `scene_version` bất biến mỗi lần Lưu (D8).
 3. Có mở route chỉ đọc cho PARISH/COMMUNITY (chỉ xem, không sửa) không?
 4. Có cần "lưu tạm trên cloud" tách khỏi "chốt bản" không? Hiện chốt: chỉ một nút Lưu = snapshot; bổ sung sau nếu người dùng cần.
+
+---
+
+## 17. Chọn nhiều, khoá riêng, đổi tên, xuất file (02/12/2026)
+
+| Chức năng | Cách dùng | Ghi chú kỹ thuật |
+|---|---|---|
+| Chọn nhiều model | Ctrl/Cmd/Shift + click trên canvas hoặc trong danh sách item | Hook giữ `selectedItemIds: string[]`; gizmo chỉ gắn khi chọn đúng 1; mỗi model có `BoxHelper` riêng (màu hổ phách khi khoá) |
+| Xoá / nhân bản hàng loạt | Nút toolbar hoặc phím Delete/Backspace | `removeItems` / `duplicateItems` bỏ qua model đang khoá; nhân bản lệch 0,5 m và trả về id bản sao để giữ lựa chọn |
+| Khoá riêng model | Nút ổ khoá trong danh sách item, hoặc nút "Khoá model" ở toolbar cho cả lựa chọn | `SceneItem.locked`; `isItemLocked` = khoá riêng **hoặc** khoá lớp ⇒ chặn transform/xoá/nhân bản/chuyển lớp/đổi tên ở tầng dữ liệu (`scene.ts`) |
+| Đổi tên model | Bút chì cạnh item → Enter để lưu, Esc để huỷ | `SceneItem.name` (≤120 ký tự, trim; rỗng → xoá tên) |
+| Chuyển model sang lớp khác | Nút ⤦ trên hàng lớp đích | `moveItemToLayer` cho từng model đang chọn; lớp đích khoá thì bỏ qua |
+| Xuất GLB | Nút "Xuất GLB" ở header | `GLTFExporter.parseAsync(root, { binary: true, onlyVisible: true })`; tạm hạ offset tách lớp về 0 khi xuất; không kèm lưới/nền/gizmo |
+| Xuất JSON | Nút "Xuất JSON" ở header | `serializeScene(scene)` → file `.json` để lưu trữ/bàn giao; mở lại project vẫn qua server |
+
+**Giới hạn:** GLB xuất theo hộp bao thế giới của model (model xoay nghiêng vẫn đúng hình, nhưng không
+"làm phẳng" về mặt phẳng cơ sở); nội dung `.glb` phụ thuộc đường dẫn tải mẫu — asset lỗi tải sẽ không
+có trong file xuất.
 5. Scene template có được phép kèm task link không? Chốt: không — chỉ asset + transform, tránh copy ID task giữa các khu vực.

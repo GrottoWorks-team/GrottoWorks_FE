@@ -9,6 +9,7 @@
 // Quy ước toạ độ: Y là trục đứng, mặt đất Y = 0, gốc của mỗi item là TÂM ĐÁY
 // (đã chuẩn hoá bằng bounding box sau khi nạp — không giả định pivot của model).
 import { useEffect, useRef, useState } from 'react'
+import type { RefObject } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -31,10 +32,17 @@ export interface CanvasTransform {
   scale: Vec3
 }
 
+/** Hàm canvas cung cấp cho trang dựng (xuất file) — không có state React. */
+export interface BuilderExportApi {
+  /** Xuất các model đang hiển thị (trừ lưới/nền/gizmo) thành GLB nhị phân. */
+  exportGlb: () => Promise<Blob>
+}
+
 export interface BuilderCanvasProps {
   scene: ConstructionScene
   assetById: Map<string, AssetDefinition>
-  selectedItemId: string | null
+  /** Các model đang chọn (Ctrl/Shift + click để chọn thêm). */
+  selectedItemIds: string[]
   transformMode: TransformMode
   placeMode: PlaceMode
   /** Căn item theo pháp tuyến bề mặt khi đặt lên mesh khác. */
@@ -50,13 +58,16 @@ export interface BuilderCanvasProps {
   draggingAssetId: string | null
   /** 0..1 — hệ số tách lớp (exploded view). */
   explode: number
-  onSelect: (itemId: string | null) => void
+  /** Chọn model; `additive` = giữ lựa chọn cũ (Ctrl/Cmd/Shift + click). */
+  onSelect: (itemId: string | null, additive: boolean) => void
   onPlace: (assetId: string, position: Vec3, rotation: Vec3) => void
   onTransform: (itemId: string, transform: CanvasTransform) => void
   /** Lỗi WebGL (không tạo được context) hoặc lỗi tải model. */
   onError?: (kind: 'context' | 'model') => void
   /** Chỉ xem: không gắn gizmo, không đặt/không sửa item (dùng ở trang Bản thiết kế). */
   readOnly?: boolean
+  /** Nhận hàm xuất file sau khi canvas sẵn sàng. */
+  exportRef?: RefObject<BuilderExportApi | null>
   className?: string
 }
 
@@ -73,7 +84,8 @@ interface Runtime {
   materials: Map<string, THREE.Material>
   templates: Map<string, THREE.Object3D>
   ghost: THREE.LineSegments
-  selection: THREE.BoxHelper
+  /** Khung bao từng model đang chọn. */
+  selections: THREE.BoxHelper[]
   ground: THREE.Mesh
   raycaster: THREE.Raycaster
   dispose: () => void
@@ -131,7 +143,7 @@ export function BuilderCanvas(props: BuilderCanvasProps) {
   const {
     scene,
     assetById,
-    selectedItemId,
+    selectedItemIds,
     transformMode,
     placeMode,
     alignToSurface,
@@ -144,6 +156,7 @@ export function BuilderCanvas(props: BuilderCanvasProps) {
     onTransform,
     onError,
     readOnly = false,
+    exportRef,
     className,
   } = props
 
@@ -245,10 +258,6 @@ export function BuilderCanvas(props: BuilderCanvasProps) {
     ghost.visible = false
     scene3.add(ghost)
 
-    const selection = new THREE.BoxHelper(new THREE.Object3D(), 0x0a5c36)
-    selection.visible = false
-    scene3.add(selection)
-
     const rt: Runtime = {
       host,
       renderer,
@@ -262,7 +271,7 @@ export function BuilderCanvas(props: BuilderCanvasProps) {
       materials: new Map(),
       templates: new Map(),
       ghost,
-      selection,
+      selections: [],
       ground,
       raycaster: new THREE.Raycaster(),
       dispose: () => undefined,
@@ -282,7 +291,7 @@ export function BuilderCanvas(props: BuilderCanvasProps) {
 
     renderer.setAnimationLoop(() => {
       controls.update()
-      selection.update()
+      for (const helper of rt.selections) helper.update()
       renderer.render(scene3, camera)
     })
 
@@ -501,7 +510,8 @@ export function BuilderCanvas(props: BuilderCanvasProps) {
       rt.raycaster.setFromCamera(ndc, camera)
       const hits = rt.raycaster.intersectObjects(rt.root.children, true)
       const hit = hits.find((h) => itemIdAt(h.object) !== null)
-      liveRef.current.onSelect(hit ? itemIdAt(hit.object) : null)
+      const additive = event.ctrlKey || event.metaKey || event.shiftKey
+      liveRef.current.onSelect(hit ? itemIdAt(hit.object) : null, additive)
     }
     const onPointerMove = (event: PointerEvent) => {
       if (liveRef.current.pendingAssetId) showGhost(event.clientX, event.clientY)
@@ -601,8 +611,12 @@ export function BuilderCanvas(props: BuilderCanvasProps) {
       ;(grid.material as THREE.Material).dispose()
       ghost.geometry.dispose()
       ;(ghost.material as THREE.Material).dispose()
-      selection.geometry.dispose()
-      ;(selection.material as THREE.Material).dispose()
+      for (const helper of rt.selections) {
+        rt.scene3.remove(helper)
+        helper.geometry.dispose()
+        ;(helper.material as THREE.Material).dispose()
+      }
+      rt.selections = []
       renderer.dispose()
       if (canvas.parentElement === host) host.removeChild(canvas)
     }
@@ -703,20 +717,44 @@ export function BuilderCanvas(props: BuilderCanvasProps) {
   useEffect(() => {
     const rt = rtRef.current
     if (!rt) return
-    const object = selectedItemId ? rt.itemObjects.get(selectedItemId) : undefined
-    const layer = scene.layers.find((l) => l.id === object?.parent?.userData.layerId)
-    const editable =
-      !readOnly && Boolean(object) && layer?.locked !== true && layer?.visible !== false
 
-    if (object && editable) {
-      rt.gizmo.attach(object)
-      rt.selection.setFromObject(object)
-      rt.selection.visible = true
-    } else {
-      rt.gizmo.detach()
-      rt.selection.visible = false
+    // Dựng lại khung bao cho từng model đang chọn (số lượng nhỏ, không cần pool).
+    for (const helper of rt.selections) {
+      rt.scene3.remove(helper)
+      helper.geometry.dispose()
+      ;(helper.material as THREE.Material).dispose()
     }
-  }, [selectedItemId, scene, readOnly])
+    rt.selections = []
+
+    for (const itemId of selectedItemIds) {
+      const object = rt.itemObjects.get(itemId)
+      if (!object) continue
+      const item = scene.items.find((i) => i.id === itemId)
+      const layer = scene.layers.find((l) => l.id === item?.layerId)
+      const locked = item?.locked === true || layer?.locked === true
+      const helper = new THREE.BoxHelper(object, locked ? 0xb45309 : 0x0a5c36)
+      helper.visible = true
+      rt.scene3.add(helper)
+      rt.selections.push(helper)
+    }
+
+    // Gizmo chỉ gắn khi chọn đúng 1 model đang sửa được (lớp + model không khoá).
+    const singleId = selectedItemIds.length === 1 ? selectedItemIds[0] : null
+    const single = singleId ? rt.itemObjects.get(singleId) : undefined
+    const singleItem = singleId ? scene.items.find((i) => i.id === singleId) : undefined
+    const singleLayer = singleItem
+      ? scene.layers.find((l) => l.id === singleItem.layerId)
+      : undefined
+    const editable =
+      !readOnly &&
+      Boolean(single) &&
+      singleItem?.locked !== true &&
+      singleLayer?.locked !== true &&
+      singleLayer?.visible !== false
+
+    if (single && editable) rt.gizmo.attach(single)
+    else rt.gizmo.detach()
+  }, [selectedItemIds, scene, readOnly])
 
   // ── 4. Chế độ gizmo ──────────────────────────────────────────────────────
   useEffect(() => {
@@ -731,6 +769,41 @@ export function BuilderCanvas(props: BuilderCanvasProps) {
     if (!rt) return
     rt.ghost.visible = false
   }, [pendingAssetId, draggingAssetId, placeMode])
+
+  // ── 6. API xuất file (GLB) ──────────────────────────────────────────────
+  useEffect(() => {
+    if (!exportRef) return
+    exportRef.current = {
+      exportGlb: async () => {
+        const rt = rtRef.current
+        if (!rt) throw new Error('BUILDER_NOT_READY')
+        const { GLTFExporter } = await import(
+          'three/examples/jsm/exporters/GLTFExporter.js'
+        )
+        // Tách lớp là hiệu ứng hiển thị: xuất ở vị trí gốc của từng lớp rồi trả offset lại.
+        const groups = [...rt.layerGroups.values()]
+        const offsets = groups.map((group) => group.position.y)
+        for (const group of groups) group.position.y = 0
+        rt.root.updateMatrixWorld(true)
+        try {
+          const exported = await new GLTFExporter().parseAsync(rt.root, {
+            binary: true,
+            onlyVisible: true,
+          })
+          if (!(exported instanceof ArrayBuffer)) throw new Error('GLB_EXPORT_FAILED')
+          return new Blob([exported], { type: 'model/gltf-binary' })
+        } finally {
+          groups.forEach((group, index) => {
+            group.position.y = offsets[index] ?? 0
+          })
+          rt.root.updateMatrixWorld(true)
+        }
+      },
+    }
+    return () => {
+      exportRef.current = null
+    }
+  }, [exportRef])
 
   return (
     <div
