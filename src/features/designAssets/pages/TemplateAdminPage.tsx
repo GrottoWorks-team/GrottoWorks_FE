@@ -23,6 +23,11 @@ import {
   type ModelWarning,
 } from '../modelImport'
 import {
+  hasAssetFormErrors,
+  normalizeAssetCode,
+  validateAssetForm,
+} from '../assetForm'
+import {
   useCreateDesignAsset,
   useDeprecateDesignAsset,
   useDesignAssets,
@@ -86,10 +91,20 @@ export default function TemplateAdminPage() {
   const adminOnly = error instanceof ApiError && error.status === 403
   const set = (key: keyof FormState) => (event: { target: { value: string } }) =>
     setForm((current) => ({ ...current, [key]: event.target.value }))
+  // Mã mẫu luôn được chuẩn hoá ngay khi gõ (bỏ dấu, khoảng trắng → `-`) để không bị BE trả 422
+  // `DESIGN_ASSET_CODE_INVALID`.
+  const setCode = (event: { target: { value: string } }) =>
+    setForm((current) => ({ ...current, code: normalizeAssetCode(event.target.value) }))
+  const formErrors = validateAssetForm(form)
 
   const onSubmit = async () => {
     if (modelFiles.length === 0) {
       toast(t('designAssets.needFile'), 'alert')
+      return
+    }
+    if (hasAssetFormErrors(formErrors)) {
+      // Chặn sớm: BE trả 422 cho các trường này.
+      toast(t(Object.values(formErrors)[0] ?? 'common.error'), 'alert')
       return
     }
 
@@ -117,7 +132,7 @@ export default function TemplateAdminPage() {
       const glb = await uploadFile(prepared.file, 'DESIGN_ASSET')
       const thumbnail = thumbnailFile ? await uploadFile(thumbnailFile, 'DESIGN_ASSET') : null
       await create.mutateAsync({
-        code: form.code.trim().toLowerCase(),
+        code: form.code.trim(),
         name: form.name.trim(),
         category: form.category.trim(),
         glbFileId: glb.fileId,
@@ -160,18 +175,28 @@ export default function TemplateAdminPage() {
                 <Input
                   id="asset-code"
                   value={form.code}
-                  onChange={set('code')}
+                  onChange={setCode}
                   placeholder="da-tang-01"
                 />
-                <p className="mt-1 text-xs text-muted-foreground">{t('designAssets.codeHint')}</p>
+                {formErrors.code ? (
+                  <p className="mt-1 text-xs text-destructive">{t(formErrors.code)}</p>
+                ) : (
+                  <p className="mt-1 text-xs text-muted-foreground">{t('designAssets.codeHint')}</p>
+                )}
               </div>
               <div>
                 <Label htmlFor="asset-name">{t('designAssets.name')}</Label>
                 <Input id="asset-name" value={form.name} onChange={set('name')} />
+                {formErrors.name && (
+                  <p className="mt-1 text-xs text-destructive">{t(formErrors.name)}</p>
+                )}
               </div>
               <div>
                 <Label htmlFor="asset-category">{t('designAssets.category')}</Label>
                 <Input id="asset-category" value={form.category} onChange={set('category')} />
+                {formErrors.category && (
+                  <p className="mt-1 text-xs text-destructive">{t(formErrors.category)}</p>
+                )}
               </div>
             </div>
 
@@ -179,14 +204,23 @@ export default function TemplateAdminPage() {
               <div>
                 <Label htmlFor="asset-width">{t('designAssets.width')}</Label>
                 <Input id="asset-width" value={form.realWidthM} onChange={set('realWidthM')} />
+                {formErrors.width && (
+                  <p className="mt-1 text-xs text-destructive">{t(formErrors.width)}</p>
+                )}
               </div>
               <div>
                 <Label htmlFor="asset-height">{t('designAssets.height')}</Label>
                 <Input id="asset-height" value={form.realHeightM} onChange={set('realHeightM')} />
+                {formErrors.height && (
+                  <p className="mt-1 text-xs text-destructive">{t(formErrors.height)}</p>
+                )}
               </div>
               <div>
                 <Label htmlFor="asset-depth">{t('designAssets.depth')}</Label>
                 <Input id="asset-depth" value={form.realDepthM} onChange={set('realDepthM')} />
+                {formErrors.depth && (
+                  <p className="mt-1 text-xs text-destructive">{t(formErrors.depth)}</p>
+                )}
               </div>
               <div>
                 <Label htmlFor="asset-license">{t('designAssets.license')}</Label>
