@@ -137,6 +137,8 @@ export default function AreaListPage() {
     const hit = rawAreas.find((a) => a.id === editAreaId)
     if (!hit) return
     setEditing(hit)
+    // 03/12/2026: phải mở dialog, nếu chỉ `setEditing` thì link "sửa khu này" mở ra không thấy gì.
+    setFormOpen(true)
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev)
@@ -213,11 +215,13 @@ export default function AreaListPage() {
                 variant="ghost"
                 size="icon"
                 aria-label={t('features.design.openDesign')}
-                onClick={() =>
+                onClick={(e) => {
+                  // Nút nằm trong <tr onClick> của DataTable — chặn bubble để không nhảy sang trang nhiệm vụ.
+                  e.stopPropagation()
                   navigate(
                     `${pathname.startsWith('/parish') ? '/parish' : '/community'}/areas/${a.id}/designer`,
                   )
-                }
+                }}
               >
                 <FileImage className="size-4" />
               </Button>
@@ -240,7 +244,10 @@ export default function AreaListPage() {
                   variant="ghost"
                   size="icon"
                   aria-label={t('common.edit')}
-                  onClick={() => {
+                  onClick={(e) => {
+                    // 03/12/2026: thiếu stopPropagation → click "xuyên" xuống dòng bảng (mở trang nhiệm vụ)
+                    // nên dialog sửa khu vực (kèm ước lượng vật tư) không bao giờ hiện ra.
+                    e.stopPropagation()
                     setEditing(a)
                     setFormOpen(true)
                   }}
