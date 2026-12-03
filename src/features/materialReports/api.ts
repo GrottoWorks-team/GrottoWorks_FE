@@ -66,6 +66,8 @@ function useMaterialReportMutation<TVars, TResult>(fn: (vars: TVars) => Promise<
       }
       void qc.invalidateQueries({ queryKey: ['material-reports'] })
       void qc.invalidateQueries({ queryKey: ['inventory'] })
+      // 03/12/2026: báo cáo vật tư mở khoá nút nghiệm thu việc thu dọn → làm mới chi tiết việc.
+      void qc.invalidateQueries({ queryKey: ['tasks'] })
     },
   })
 }

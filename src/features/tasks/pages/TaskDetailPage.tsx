@@ -253,10 +253,15 @@ export default function TaskDetailPage() {
 
   // F-22: nghiệm thu chỉ khi đã có báo cáo tiến độ + minh chứng.
   const reviewProgress = reviewPackage?.progress ?? progress
+  const hasMaterialReport = materialReports.some((report) => report.status !== 'REVISION_REQUIRED')
+  // 03/12/2026 (P2-10): việc THU DỌN chỉ được nghiệm thu khi đã có báo cáo vật tư (kể cả báo cáo trống).
+  const isDismantleTask = task?.taskType === 'DISMANTLE'
   const unmetApproval: string[] = []
   if (reviewProgress.length === 0) unmetApproval.push(t('features.tasks.acceptMissingProgress'))
   if (!reviewProgress.some((entry) => (entry.evidence?.length ?? 0) > 0))
     unmetApproval.push(t('features.tasks.acceptMissingEvidence'))
+  if (isDismantleTask && !hasMaterialReport)
+    unmetApproval.push(t('features.tasks.acceptMissingMaterialReport'))
   // Tổng đã cấp theo vật tư (nhiều phiếu cấp cho cùng một task → cộng dồn).
   const allocatedMaterials = (() => {
     const byMaterial = new Map<
@@ -798,11 +803,13 @@ export default function TaskDetailPage() {
             )}
           </Card>
 
-          {/* 02/12/2026: việc đã xong → leader CỦA VIỆC báo cáo vật tư dư; MO nghiệm thu thì hàng dư về lại kho của khu. */}
-          {task.backendStatus === 'COMPLETED' &&
-            !readOnly &&
-            taskAllocations.length > 0 &&
-            !materialReports.some((report) => report.status !== 'REVISION_REQUIRED') && (
+          {/* 02/12/2026: việc đã xong → leader CỦA VIỆC báo cáo vật tư dư; MO nghiệm thu thì hàng dư về lại kho của khu.
+              03/12/2026: việc THU DỌN phải báo cáo trước khi nghiệm thu (kể cả báo cáo trống). */}
+          {!readOnly &&
+            !hasMaterialReport &&
+            (isDismantleTask
+              ? task.backendStatus === 'SUBMITTED' || task.backendStatus === 'COMPLETED'
+              : task.backendStatus === 'COMPLETED' && taskAllocations.length > 0) && (
               <Card className="p-6">
                 <p className="lbl-mono">{t('features.tasks.materialReport.cardTitle')}</p>
                 <p className="mt-2 text-sm text-muted-foreground">{t('features.tasks.materialReport.cardHint')}</p>

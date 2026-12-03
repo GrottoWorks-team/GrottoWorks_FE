@@ -59,7 +59,9 @@ export function TaskMaterialReportDialog({ taskId, onClose }: { taskId: string; 
       },
     }))
 
-  const valid = lines.length > 0 && lines.every((line) => line.remaining !== '' && Number(line.remaining) >= 0)
+  // 03/12/2026: việc thu dọn không được cấp vật tư vẫn phải nộp báo cáo trống ("không có vật tư thu hồi")
+  // thì TaskExecution mới cho nghiệm thu hoàn thành.
+  const valid = lines.length === 0 || lines.every((line) => line.remaining !== '' && Number(line.remaining) >= 0)
 
   const send = async () => {
     try {
@@ -103,7 +105,20 @@ export function TaskMaterialReportDialog({ taskId, onClose }: { taskId: string; 
         {isPending ? (
           <p className="text-xs text-muted-foreground">{t('common.loading')}</p>
         ) : lines.length === 0 ? (
-          <p className="text-xs text-muted-foreground">{t('features.tasks.materialReport.empty')}</p>
+          <div className="space-y-3">
+            <p className="rounded-md border border-border bg-muted/30 p-3 text-xs text-muted-foreground">
+              {t('features.tasks.materialReport.empty')} {t('features.tasks.materialReport.emptySubmitHint')}
+            </p>
+            <div>
+              <Label htmlFor="material-report-note">{t('features.tasks.materialReport.note')}</Label>
+              <Textarea
+                id="material-report-note"
+                rows={2}
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+              />
+            </div>
+          </div>
         ) : (
           <div className="space-y-2">
             {lines.map((line) => (
