@@ -1085,6 +1085,7 @@
   "nav.material-officer.notifications": "Thông báo",
   "status.NOT_STARTED": "Chưa bắt đầu",
   "status.SUBMITTED": "Chờ nghiệm thu",
+  "status.VERIFIED": "Đã nghiệm thu",
   "status.REVISION_REQUIRED": "Cần làm lại",
   "features.dashboards.leaderSubMulti": "Bạn đang phụ trách {{count}} khu vực trong mùa này",
   "features.dashboards.pendingApi": "Chưa có API thống kê cho trang này (đang chờ Backend)",

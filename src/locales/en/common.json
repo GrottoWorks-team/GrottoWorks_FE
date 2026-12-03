@@ -1085,6 +1085,7 @@
   "nav.material-officer.notifications": "Notifications",
   "status.NOT_STARTED": "Not started",
   "status.SUBMITTED": "Awaiting acceptance",
+  "status.VERIFIED": "Accepted",
   "status.REVISION_REQUIRED": "Revision required",
   "features.dashboards.leaderSubMulti": "You lead {{count}} work areas this season",
   "features.dashboards.pendingApi": "The statistics API for this page is not available yet (pending Backend)",

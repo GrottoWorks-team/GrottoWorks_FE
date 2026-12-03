@@ -28,6 +28,7 @@ const TEXTAREA_CLS =
 const TH = 'whitespace-nowrap font-mono text-[9px] font-semibold uppercase tracking-[1px] text-[#8C9F94]'
 
 const PILL: Record<string, string> = {
+  SUBMITTED: 'border-[#EDD9A6] bg-[#FCF3DE] text-[#9A6A0C]',
   PENDING: 'border-[#EDD9A6] bg-[#FCF3DE] text-[#9A6A0C]',
   VERIFIED: 'border-[#CBE3D2] bg-[#E9F4EC] text-[#1B6B45]',
   REVISION_REQUIRED: 'border-[#EFCFC7] bg-[#FBEDEA] text-[#A33F37]',
@@ -247,7 +248,8 @@ export default function MaterialReportsPage() {
                   </span>
                 </span>
                 <span className="flex w-[150px] shrink-0 items-center justify-end gap-[5px]">
-                  {row.status === 'PENDING' ? (
+                  {/* 03/12/2026: BE trả `SUBMITTED` (không phải `PENDING`) — trước đây MO không thấy nút nghiệm thu. */}
+                  {row.status === 'SUBMITTED' || row.status === 'PENDING' ? (
                     <>
                       <button
                         type="button"

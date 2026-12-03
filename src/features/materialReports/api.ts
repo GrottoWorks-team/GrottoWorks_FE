@@ -31,7 +31,8 @@ export interface TaskMaterialReportDto {
   workAreaId: string
   reportedBy: string
   verifiedBy?: string | null
-  status: 'PENDING' | 'VERIFIED' | 'REVISION_REQUIRED' | string
+  /** BE trả enum `SUBMITTED`/`VERIFIED`/`REVISION_REQUIRED`; giữ `PENDING` cho dữ liệu cũ. */
+  status: 'SUBMITTED' | 'VERIFIED' | 'REVISION_REQUIRED' | 'PENDING' | string
   note?: string | null
   revisionReason?: string | null
   reportedAt: string
