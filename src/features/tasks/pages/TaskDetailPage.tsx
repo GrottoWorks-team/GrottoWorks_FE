@@ -256,8 +256,14 @@ export default function TaskDetailPage() {
   const hasMaterialReport = materialReports.some((report) => report.status !== 'REVISION_REQUIRED')
   // 03/12/2026 (P2-10): việc THU DỌN chỉ được nghiệm thu khi đã có báo cáo vật tư (kể cả báo cáo trống).
   const isDismantleTask = task?.taskType === 'DISMANTLE'
-  // 03/12/2026: chỉ leader TẠO việc mới nộp/ nộp lại báo cáo vật tư (BE so task.CreatedByUserId).
-  const isTaskLeader = Boolean(task?.createdByUserId && user?.id === task.createdByUserId)
+  // 03/12/2026: báo cáo vật tư thuộc về TRƯỞNG NHÓM NHIỆM VỤ (do trưởng khu chỉ định);
+  // chưa chỉ định ai thì trưởng khu tạo việc tự nộp. Trưởng khu khác chỉ xem nội dung.
+  const designatedLeaderId = task?.teamLeaderAssignmentId
+    ? assignments.find((row) => row.id === task.teamLeaderAssignmentId)?.volunteerId
+    : undefined
+  const isTaskLeader = Boolean(
+    user?.id && (designatedLeaderId ? designatedLeaderId === user.id : task?.createdByUserId === user.id),
+  )
   const unmetApproval: string[] = []
   if (reviewProgress.length === 0) unmetApproval.push(t('features.tasks.acceptMissingProgress'))
   if (!reviewProgress.some((entry) => (entry.evidence?.length ?? 0) > 0))
@@ -855,6 +861,14 @@ export default function TaskDetailPage() {
                   <p className="lbl-mono">{t('features.tasks.materialReport.cardTitle')}</p>
                   <StatusTag status={report.status} />
                 </div>
+                {!isTaskLeader && (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {t('features.tasks.materialReport.leaderOnly', {
+                      defaultValue:
+                        'Báo cáo vật tư do trưởng nhóm nhiệm vụ (người được trưởng khu chỉ định) nộp — bạn chỉ xem nội dung.',
+                    })}
+                  </p>
+                )}
                 <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">
                   <div>
                     <dt className="text-muted-foreground">{t('features.tasks.materialReport.reportedAt')}</dt>
