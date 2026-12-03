@@ -846,6 +846,7 @@
   "builder.taskModelTitle": "Mô hình 3D công trình",
   "builder.backToDesign": "Về danh sách việc",
   "builder.assets": "Thư viện model",
+  "builder.assetsEmpty": "Chưa có mẫu 3D nào được phát hành. Quản trị viên thêm mẫu ở mục “Catalog mẫu 3D”.",
   "builder.assetDemo": "Hình khối demo",
   "builder.assetGlb": "Model .glb",
   "builder.assetHint": "Kéo model vào khung 3D, hoặc bấm để chọn rồi click vào vị trí cần đặt.",

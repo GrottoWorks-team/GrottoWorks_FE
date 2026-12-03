@@ -846,6 +846,7 @@
   "builder.taskModelTitle": "3D construction model",
   "builder.backToDesign": "Back to tasks",
   "builder.assets": "Model library",
+  "builder.assetsEmpty": "No published 3D template yet. An administrator can add one in the 3D asset catalog.",
   "builder.assetDemo": "Demo primitive",
   "builder.assetGlb": "GLB model",
   "builder.assetHint": "Drag a model into the 3D view, or click to select then click the target position.",

@@ -328,6 +328,12 @@ Toàn bộ hàm trong `scene.ts` là **hàm thuần, bất biến**: trả scene
   rỗng → catalog chỉ có demo.
 - `fetchGlbAssets` lỗi mạng/không có file → trả `[]`, **không bịa asset**.
 
+> **03/12/2026 — đã bỏ toàn bộ model local.** `DEMO_ASSETS` (6 khối primitive) và
+> `public/models/manifest.json`/`fetchGlbAssets` đã xoá; `useAssetCatalog` chỉ đọc
+> `GET /api/v1/design-assets?status=PUBLISHED` và tải `.glb` qua
+> `GET /api/v1/files/{id}/content`. Catalog rỗng → thư viện hiện gợi ý thêm mẫu ở
+> “Catalog mẫu 3D” (`builder.assetsEmpty`), không còn asset bịa.
+
 ### 8.2. Giai đoạn C — catalog trên cloud
 
 - System ADMIN upload `.glb` + thumbnail + metadata → `asset_template` (global).

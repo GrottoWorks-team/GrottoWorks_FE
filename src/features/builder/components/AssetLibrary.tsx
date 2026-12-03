@@ -18,8 +18,7 @@ export function AssetLibrary({
   onPick: (assetId: string) => void
   onDragStart: (assetId: string) => void
   onDragEnd: () => void
-}) {
-  const { t } = useTranslation()
+}) {  const { t } = useTranslation()
 
   const groups = new Map<string, AssetDefinition[]>()
   for (const asset of assets) {
@@ -35,6 +34,12 @@ export function AssetLibrary({
         <p className="lbl-mono">{t('builder.assets')}</p>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-2">
+        {assets.length === 0 && (
+          // 03/12/2026: bỏ model demo local → thư viện chỉ có mẫu 3D đã phát hành trong catalog.
+          <p className="px-1 py-2 text-[11px] leading-snug text-muted-foreground">
+            {t('builder.assetsEmpty')}
+          </p>
+        )}
         {[...groups.entries()].map(([category, list]) => (
           <div key={category} className="mb-3">
             <p className="lbl-mono mb-1.5 px-1">{t(category, { defaultValue: category })}</p>
