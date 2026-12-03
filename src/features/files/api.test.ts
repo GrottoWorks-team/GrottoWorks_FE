@@ -194,5 +194,7 @@ describe('files API client', () => {
     const calls = vi.mocked(apiModule.api).mock.calls.map((call) => call[0])
     expect(calls).toContain('/api/v1/files/file-cors/proxy-upload')
     expect(calls).not.toContain('/api/v1/files/file-cors/complete')
+    // 03/12/2026: proxy-upload đã trả FileReferenceDto → không được gọi GET /files/{id} (405).
+    expect(calls).not.toContain('/api/v1/files/file-cors')
   })
 })

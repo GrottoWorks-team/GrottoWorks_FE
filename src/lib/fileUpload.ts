@@ -8,6 +8,7 @@
 // Vì vậy khi PUT trực tiếp thất bại vì CORS/mất mạng, ta chuyển sang `PUT /files/{id}/proxy-upload`
 // để máy chủ stream hộ — endpoint này hoàn tất upload luôn nên KHÔNG gọi `/complete` nữa.
 import { ApiError, api } from './api'
+import type { FileReferenceDto } from '@/types'
 
 export interface PresignedUpload {
   fileId: string
@@ -28,18 +29,28 @@ const PROXY_CONTENT_TYPES = new Set([
 
 export type UploadTransport = 'direct' | 'proxy'
 
+export interface UploadOutcome {
+  transport: UploadTransport
+  /**
+   * 03/12/2026: chỉ có khi `transport === 'proxy'` — `PUT /files/{id}/proxy-upload` đã hoàn tất upload và
+   * trả luôn `FileReferenceDto`. Trước đây chỗ gọi lại `GET /files/{id}` (không tồn tại → **405**), nên
+   * mọi upload đi qua proxy (bucket R2 chưa có CORS) đều hỏng.
+   */
+  completed?: FileReferenceDto
+}
+
 /**
- * Đẩy bytes lên storage. Trả `'direct'` khi presigned PUT thành công (cần gọi `/complete`),
- * `'proxy'` khi phải đi qua gateway (BE đã hoàn tất upload).
+ * Đẩy bytes lên storage. `transport: 'direct'` khi presigned PUT thành công (cần gọi `/complete`),
+ * `'proxy'` khi phải đi qua gateway (BE đã hoàn tất upload, kèm `completed`).
  */
-export async function putFileObject(file: File, upload: PresignedUpload): Promise<UploadTransport> {
+export async function putFileObject(file: File, upload: PresignedUpload): Promise<UploadOutcome> {
   try {
     const response = await fetch(upload.uploadUrl, {
       method: upload.method || 'PUT',
       headers: upload.headers ?? {},
       body: file,
     })
-    if (response.ok) return 'direct'
+    if (response.ok) return { transport: 'direct' }
   } catch {
     // TypeError khi CORS chặn preflight hoặc mất mạng → thử đường proxy bên dưới.
   }
@@ -53,10 +64,10 @@ export async function putFileObject(file: File, upload: PresignedUpload): Promis
     )
   }
 
-  await api(`/api/v1/files/${upload.fileId}/proxy-upload`, {
+  const completed = await api<FileReferenceDto>(`/api/v1/files/${upload.fileId}/proxy-upload`, {
     method: 'PUT',
     headers: { 'Content-Type': contentType },
     body: file,
   })
-  return 'proxy'
+  return { transport: 'proxy', completed }
 }

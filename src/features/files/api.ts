@@ -162,12 +162,13 @@ export async function uploadFile(
   })
 
   // 26/11/2026: nếu presigned PUT bị CORS chặn (bucket R2 chưa có CORS cho origin này) thì
-  // chuyển sang proxy-upload qua gateway; BE trả luôn FileReferenceDto đã hoàn tất.
-  const transport = await putFileObject(file, uploadReq)
+  // chuyển sang proxy-upload qua gateway; BE trả luôn FileReferenceDto đã hoàn tất — KHÔNG gọi
+  // thêm `GET /files/{id}` (endpoint này không tồn tại → 405).
+  const { transport, completed: proxied } = await putFileObject(file, uploadReq)
   const completed =
     transport === 'direct'
       ? await completeUpload(uploadReq.fileId, { checksum: checksum ?? null })
-      : await getFile(uploadReq.fileId)
+      : (proxied ?? (await getFile(uploadReq.fileId)))
 
   let downloadUrl: string | undefined
   try {
