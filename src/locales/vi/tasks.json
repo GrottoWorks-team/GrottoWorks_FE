@@ -239,7 +239,7 @@
   "features.checklist.failed": "Không đạt",
   "features.checklist.pending": "Chờ kiểm tra",
   "features.tasks.completionCriteriaTitle": "Tiêu chí hoàn thành",
-  "features.tasks.completionCriteriaSub": "Yêu cầu kỹ thuật và tiêu chí nghiệm thu công việc",
+  "features.tasks.completionCriteriaSub": "Mỗi dòng là một tiêu chí — khi duyệt hoàn thành tất cả được tick, khi yêu cầu sửa sẽ chọn tiêu chí chưa đạt",
   "features.tasks.completionCriteriaPlaceholder": "Nhập tiêu chí nghiệm thu chi tiết cho nhiệm vụ...",
   "features.tasks.completionCriteriaUpdated": "Đã cập nhật tiêu chí hoàn thành",
   "features.tasks.completionCriteriaEmpty": "Chưa thiết lập tiêu chí hoàn thành cụ thể.",

@@ -178,6 +178,8 @@ export default function TaskDetailPage() {
     assignOpen && !readOnly && isAreaLeader && !isPurchaseTask,
   )
   const [revisionReason, setRevisionReason] = useState('')
+  // 03/12/2026: chỉ số các tiêu chí chưa đạt khi yêu cầu sửa.
+  const [unmetCriteria, setUnmetCriteria] = useState<number[]>([])
   const [rejectTarget, setRejectTarget] = useState<TaskApplicationDto | null>(null)
   const [rejectReason, setRejectReason] = useState('')
   const [criteriaValue, setCriteriaValue] = useState('')
@@ -219,6 +221,12 @@ export default function TaskDetailPage() {
     .filter((m) => task.materialIds.includes(m.id))
     .map((m) => ({ ...m, requiredQuantity: materialQtyById.get(m.id) }))
   const displayMaterials = taskMaterials
+  // 03/12/2026: tiêu chí hoàn thành = danh sách checklist (mỗi dòng là một tiêu chí).
+  const criteriaList = (task.submittedNotes ?? '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+  const criteriaMet = task.backendStatus === 'COMPLETED'
 
   // F-18: điều kiện bắt đầu — đủ / thiếu / đang tải / lỗi. Lỗi KHÔNG được coi là đủ.
   const startBlockers = startEligibility?.blockers ?? []
@@ -537,10 +545,33 @@ export default function TaskDetailPage() {
                 </Button>
               )}
             </div>
-            {task.submittedNotes ? (
-              <p className="rounded-md border border-border/60 bg-muted/20 p-3 text-sm text-foreground whitespace-pre-wrap leading-relaxed">
-                {task.submittedNotes}
-              </p>
+            {criteriaList.length > 0 ? (
+              <ul className="space-y-1.5">
+                {criteriaList.map((criterion, index) => (
+                  <li
+                    key={`${index}-${criterion}`}
+                    className="flex items-start gap-2 rounded-md border border-border/60 bg-muted/10 px-3 py-2 text-sm text-foreground"
+                  >
+                    <span
+                      className={cn(
+                        'mt-[2px] grid size-4 shrink-0 place-items-center rounded-[5px] border',
+                        criteriaMet
+                          ? 'border-[#12805A] bg-[#12805A] text-white'
+                          : 'border-border bg-white text-transparent',
+                      )}
+                      aria-hidden
+                    >
+                      <Check className="size-3" />
+                    </span>
+                    <span className="min-w-0 flex-1">{criterion}</span>
+                    {criteriaMet && (
+                      <span className="shrink-0 font-mono text-[9.5px] font-semibold uppercase tracking-[0.6px] text-[#12805A]">
+                        {t('features.tasks.criteriaSatisfied', { defaultValue: 'Đạt' })}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
             ) : (
               <p className="text-sm text-muted-foreground italic">
                 {t('features.tasks.completionCriteriaEmpty')}
@@ -1123,6 +1154,7 @@ export default function TaskDetailPage() {
                     className="w-full"
                     onClick={() => {
                       setRevisionReason('')
+            setUnmetCriteria([])
                       setRevisionOpen(true)
                     }}
                   >
@@ -1543,10 +1575,14 @@ export default function TaskDetailPage() {
                 disabled={!revisionReason.trim() || requestRevision.isPending}
                 onClick={async () => {
                   try {
+                    const unmet = unmetCriteria.length
+                      ? `\n\n${t('features.tasks.criteriaUnmetLabel', { defaultValue: 'Tiêu chí chưa đạt' })}:\n` +
+                        unmetCriteria.map((index) => `- ${criteriaList[index] ?? ''}`).join('\n')
+                      : ''
                     await requestRevision.mutateAsync({
                       taskId: task.id,
                       version: task.version,
-                      reason: revisionReason.trim(),
+                      reason: `${revisionReason.trim()}${unmet}`.slice(0, 2000),
                     })
                     toast(t('features.tasks.revisionRequested', { name: task.title }))
                     setRevisionOpen(false)
@@ -1561,6 +1597,32 @@ export default function TaskDetailPage() {
           }
         >
           <div className="space-y-2">
+            {criteriaList.length > 0 && (
+              <div className="space-y-1.5 rounded-md border border-border/60 bg-muted/10 p-3">
+                <p className="text-xs font-semibold text-foreground">
+                  {t('features.tasks.criteriaUnmetPick', {
+                    defaultValue: 'Tiêu chí nào chưa đạt? (TNV sẽ thấy các mục này để sửa)',
+                  })}
+                </p>
+                {criteriaList.map((criterion, index) => (
+                  <label key={`${index}-${criterion}`} className="flex items-start gap-2 text-sm text-foreground">
+                    <input
+                      type="checkbox"
+                      className="mt-[3px] size-4 accent-[#A33F37]"
+                      checked={unmetCriteria.includes(index)}
+                      onChange={(event) =>
+                        setUnmetCriteria((prev) =>
+                          event.target.checked
+                            ? [...prev, index]
+                            : prev.filter((value) => value !== index),
+                        )
+                      }
+                    />
+                    <span className="min-w-0 flex-1">{criterion}</span>
+                  </label>
+                ))}
+              </div>
+            )}
             <Label htmlFor="task-revision-reason">{t('features.tasks.revisionNote')}</Label>
             <textarea
               id="task-revision-reason"

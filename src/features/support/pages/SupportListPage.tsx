@@ -23,6 +23,7 @@ import {
   useApproveSupportMaterial,
   useApproveSupportMember,
   useCloseSupportRequest,
+  useFulfillSupportRequest,
   usePublishSupportRequest,
   useRejectSupportMaterial,
   useRejectSupportMember,
@@ -88,6 +89,8 @@ export default function SupportListPage() {
   const { data: responses = [] } = useSupportResponses(detail?.id)
   const publish = usePublishSupportRequest()
   const close = useCloseSupportRequest()
+  // 03/12/2026: yêu cầu quyên góp không tự tính "đủ" — xác nhận tay khi đã nhận đủ quà.
+  const fulfill = useFulfillSupportRequest()
   const approveMember = useApproveSupportMember()
   const rejectMember = useRejectSupportMember()
   const approveMaterial = useApproveSupportMaterial()
@@ -183,6 +186,17 @@ export default function SupportListPage() {
       const updated = await publish.mutateAsync({ id: detail.id, version: detail.version })
       setDetail(updated)
       toast(t('features.support.published'))
+    } catch (error) {
+      fail(error)
+    }
+  }
+
+  const onFulfill = async () => {
+    if (!detail) return
+    try {
+      const updated = await fulfill.mutateAsync({ id: detail.id, version: detail.version })
+      setDetail(updated)
+      toast(t('features.support.markedFulfilled', { defaultValue: 'Đã xác nhận nhận đủ quà' }))
     } catch (error) {
       fail(error)
     }
@@ -461,6 +475,17 @@ export default function SupportListPage() {
                   {t('features.support.publish')}
                 </Button>
               )}
+              {canManage &&
+                detail.supportType === 'MATERIAL_DONATION' &&
+                (detail.status === 'PUBLISHED' || detail.status === 'PARTIALLY_FULFILLED') && (
+                  <Button
+                    variant="outline"
+                    disabled={fulfill.isPending}
+                    onClick={() => void onFulfill()}
+                  >
+                    {t('features.support.markFulfilled', { defaultValue: 'Đã nhận đủ quà' })}
+                  </Button>
+                )}
               {canManage && detail.status !== 'CLOSED' && detail.status !== 'CANCELLED' && (
                 <Button
                   variant="outline"

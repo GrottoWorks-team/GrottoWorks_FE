@@ -239,7 +239,7 @@
   "features.checklist.failed": "Failed",
   "features.checklist.pending": "Pending",
   "features.tasks.completionCriteriaTitle": "Completion Criteria",
-  "features.tasks.completionCriteriaSub": "Technical requirements and acceptance criteria",
+  "features.tasks.completionCriteriaSub": "One criterion per line — approving ticks every item, requesting changes lets you pick the unmet ones",
   "features.tasks.completionCriteriaPlaceholder": "Enter detailed acceptance criteria for the task...",
   "features.tasks.completionCriteriaUpdated": "Completion criteria updated",
   "features.tasks.completionCriteriaEmpty": "No specific completion criteria defined.",
