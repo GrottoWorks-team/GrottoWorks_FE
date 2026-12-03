@@ -14,9 +14,6 @@ import { useTranslation } from 'react-i18next'
 import {
   ArrowLeft, Box, Copy, Download, Expand, FileJson, Hand, Lock, Move, RotateCcw, RotateCw, Save, Share2, Trash2, Unlock, X,
 } from 'lucide-react'
-import {
-  Button,
-} from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
@@ -413,8 +410,8 @@ export default function BuilderPage() {
       </div>
 
       {/* Thanh công cụ */}
-      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-card border border-border bg-card px-2.5 py-2">
-        <div className="flex gap-1 rounded-md border border-border p-0.5">
+      <div className="mb-[12px] flex flex-wrap items-center gap-2 rounded-[14px] border border-[#E3EAE0] bg-white px-[10px] py-2 shadow-[0px_1px_2px_#06281B0A]">
+        <div className="flex gap-1 rounded-[9px] bg-[#EAF0E6] p-[3px]">
           {MODE_BUTTONS.map(({ mode, icon: Icon, key }) => (
             <button
               key={mode}
@@ -423,10 +420,10 @@ export default function BuilderPage() {
               aria-pressed={transformMode === mode}
               title={t(key)}
               className={cn(
-                'flex items-center gap-1.5 rounded px-2 py-1 text-xs font-semibold transition-colors',
+                'flex h-[26px] items-center gap-1.5 rounded-[7px] px-2 text-[11px] transition-colors',
                 transformMode === mode
-                  ? 'bg-primary text-primary-foreground'
-                  : 'text-muted-foreground hover:text-foreground',
+                  ? 'bg-white font-bold text-[#0A5C36] shadow-[0px_1px_3px_#06281B1A]'
+                  : 'font-medium text-[#7C9287] hover:text-[#0B2E1F]',
               )}
             >
               <Icon className="size-3.5" aria-hidden />
@@ -435,47 +432,49 @@ export default function BuilderPage() {
           ))}
         </div>
 
-        <Button
-          variant="secondary"
-          size="sm"
+        <button
+          type="button"
           onClick={duplicate}
           disabled={selectedItemIds.length === 0 || selectedItemLocked}
+          className="flex h-[26px] items-center gap-[5px] rounded-[7px] border border-[#E7EEE3] bg-white px-2 text-[11px] font-semibold text-[#2C463A] transition-colors hover:bg-[#F4F8F1] disabled:opacity-50"
         >
-          <Copy aria-hidden />
+          <Copy className="size-[11px]" aria-hidden />
           {t('builder.duplicate')}
-        </Button>
-        <Button
-          variant="secondary"
-          size="sm"
+        </button>
+        <button
+          type="button"
           onClick={remove}
           disabled={selectedItemIds.length === 0 || selectedItemLocked}
+          className="flex h-[26px] items-center gap-[5px] rounded-[7px] border border-[#EFCFC7] bg-[#FBEDEA] px-2 text-[11px] font-semibold text-[#A33F37] transition-colors hover:bg-[#F7DDD8] disabled:opacity-50"
         >
-          <Trash2 aria-hidden />
+          <Trash2 className="size-[11px]" aria-hidden />
           {t('common.delete')}
-        </Button>
-        <Button
-          variant="secondary"
-          size="sm"
+        </button>
+        <button
+          type="button"
           onClick={() => setSelectionLocked(!selectedItemLocked)}
           disabled={selectedItemIds.length === 0}
           title={selectedItemLocked ? t('builder.unlockItems') : t('builder.lockItems')}
+          className="flex h-[26px] items-center gap-[5px] rounded-[7px] border border-[#E7EEE3] bg-white px-2 text-[11px] font-semibold text-[#2C463A] transition-colors hover:bg-[#F4F8F1] disabled:opacity-50"
         >
-          {selectedItemLocked ? <Unlock aria-hidden /> : <Lock aria-hidden />}
+          {selectedItemLocked ? <Unlock className="size-[11px]" aria-hidden /> : <Lock className="size-[11px]" aria-hidden />}
           {selectedItemLocked ? t('builder.unlockItems') : t('builder.lockItems')}
-        </Button>
+        </button>
 
-        <span className="mx-1 h-6 w-px bg-border" aria-hidden />
+        <span className="mx-1 h-5 w-px bg-[#ECF1E9]" aria-hidden />
 
         {/* Camera: xoay quanh tâm ↔ di chuyển sang chỗ khác (chuột phải / Shift+kéo vẫn pan được). */}
-        <div className="flex gap-1 rounded-md border border-border p-0.5">
+        <div className="flex gap-1 rounded-[9px] bg-[#EAF0E6] p-[3px]">
           <button
             type="button"
             onClick={() => setPanMode(false)}
             aria-pressed={!panMode}
             title={t('builder.cameraOrbitHint')}
             className={cn(
-              'flex items-center gap-1.5 rounded px-2 py-1 text-xs font-semibold transition-colors',
-              !panMode ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+              'flex h-[26px] items-center gap-1.5 rounded-[7px] px-2 text-[11px] transition-colors',
+              !panMode
+                ? 'bg-white font-bold text-[#0A5C36] shadow-[0px_1px_3px_#06281B1A]'
+                : 'font-medium text-[#7C9287] hover:text-[#0B2E1F]',
             )}
           >
             <RotateCw className="size-3.5" aria-hidden />
@@ -487,58 +486,60 @@ export default function BuilderPage() {
             aria-pressed={panMode}
             title={t('builder.cameraPanHint')}
             className={cn(
-              'flex items-center gap-1.5 rounded px-2 py-1 text-xs font-semibold transition-colors',
-              panMode ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+              'flex h-[26px] items-center gap-1.5 rounded-[7px] px-2 text-[11px] transition-colors',
+              panMode
+                ? 'bg-white font-bold text-[#0A5C36] shadow-[0px_1px_3px_#06281B1A]'
+                : 'font-medium text-[#7C9287] hover:text-[#0B2E1F]',
             )}
           >
             <Hand className="size-3.5" aria-hidden />
             {t('builder.cameraPan')}
           </button>
         </div>
-        <Button
-          variant="secondary"
-          size="sm"
+        <button
+          type="button"
           onClick={() => exportRef.current?.resetView()}
           title={t('builder.cameraResetHint')}
+          className="flex h-[26px] items-center gap-[5px] rounded-[7px] border border-[#E7EEE3] bg-white px-2 text-[11px] font-semibold text-[#2C463A] transition-colors hover:bg-[#F4F8F1]"
         >
-          <RotateCcw aria-hidden />
+          <RotateCcw className="size-[11px]" aria-hidden />
           {t('builder.cameraReset')}
-        </Button>
+        </button>
 
-        <span className="mx-1 h-6 w-px bg-border" aria-hidden />
+        <span className="mx-1 h-5 w-px bg-[#ECF1E9]" aria-hidden />
 
-        <label className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+        <label className="flex items-center gap-1.5 text-[11px] font-semibold text-[#7C9287]">
           {t('builder.placeMode')}
           <select
             value={placeMode}
             onChange={(event) => setPlaceMode(event.target.value as PlaceMode)}
-            className="h-8 rounded-md border border-border bg-background px-2 text-xs font-semibold text-foreground focus-visible:border-primary focus-visible:outline-none"
+            className="h-[26px] rounded-[7px] border border-[#E7EEE3] bg-white px-2 text-[11px] text-[#2C463A] focus-visible:border-[#0A5C36] focus-visible:outline-none"
           >
             <option value="ground">{t('builder.placeGround')}</option>
             <option value="surface">{t('builder.placeSurface')}</option>
           </select>
         </label>
-        <label className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+        <label className="flex items-center gap-1.5 text-[11px] font-semibold text-[#7C9287]">
           <input
             type="checkbox"
             checked={alignToSurface}
             onChange={(event) => setAlignToSurface(event.target.checked)}
-            className="size-3.5 accent-brand-pine"
+            className="size-3.5 accent-[#0A5C36]"
           />
           {t('builder.alignSurface')}
         </label>
 
-        <span className="mx-1 h-6 w-px bg-border" aria-hidden />
+        <span className="mx-1 h-5 w-px bg-[#ECF1E9]" aria-hidden />
 
         <label
-          className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"
+          className="flex items-center gap-1.5 text-[11px] font-semibold text-[#7C9287]"
           title={t('builder.snapGridHint')}
         >
           <input
             type="checkbox"
             checked={snap.grid}
             onChange={(event) => setSnap({ grid: event.target.checked })}
-            className="size-3.5 accent-brand-pine"
+            className="size-3.5 accent-[#0A5C36]"
           />
           {t('builder.snapGrid')}
         </label>
@@ -548,7 +549,7 @@ export default function BuilderPage() {
           disabled={!snap.grid}
           aria-label={t('builder.gridStep')}
           title={t('builder.gridStep')}
-          className="h-8 rounded-md border border-border bg-background px-2 text-xs font-semibold text-foreground focus-visible:border-primary focus-visible:outline-none disabled:opacity-50"
+          className="h-[26px] rounded-[7px] border border-[#E7EEE3] bg-white px-2 text-[11px] text-[#2C463A] focus-visible:border-[#0A5C36] focus-visible:outline-none disabled:opacity-50"
         >
           {[0.25, 0.5, 1].map((step) => (
             <option key={step} value={step}>
@@ -557,21 +558,21 @@ export default function BuilderPage() {
           ))}
         </select>
         <label
-          className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"
+          className="flex items-center gap-1.5 text-[11px] font-semibold text-[#7C9287]"
           title={t('builder.snapEdgeHint')}
         >
           <input
             type="checkbox"
             checked={snap.edge}
             onChange={(event) => setSnap({ edge: event.target.checked })}
-            className="size-3.5 accent-brand-pine"
+            className="size-3.5 accent-[#0A5C36]"
           />
           {t('builder.snapEdge')}
         </label>
 
-        <span className="mx-1 h-6 w-px bg-border" aria-hidden />
+        <span className="mx-1 h-5 w-px bg-[#ECF1E9]" aria-hidden />
 
-        <label className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+        <label className="flex items-center gap-2 text-[11px] font-semibold text-[#7C9287]">
           {t('builder.explode')}
           <input
             type="range"
@@ -580,12 +581,12 @@ export default function BuilderPage() {
             step={0.1}
             value={explode}
             onChange={(event) => setExplode(Number(event.target.value))}
-            className="w-28 accent-brand-pine"
+            className="w-28 accent-[#0A5C36]"
           />
-          <span className="w-8 font-mono text-[11px]">{Math.round(explode * 100)}%</span>
+          <span className="w-8 font-mono text-[10.5px] text-[#0B2E1F]">{Math.round(explode * 100)}%</span>
         </label>
 
-        <span className="ml-auto text-[11px] text-muted-foreground">
+        <span className="ml-auto font-mono text-[10px] text-[#8AA298]">
           {dirty
             ? t('builder.unsaved')
             : hasSaved
@@ -613,7 +614,7 @@ export default function BuilderPage() {
           />
         </div>
 
-        <div className="relative min-h-[420px] overflow-hidden rounded-card border border-border">
+        <div className="relative min-h-[420px] overflow-hidden rounded-[18px] border border-[#DCE6D7] bg-[#0A1A13] shadow-[0px_2px_5px_#06281B12]">
           <BuilderCanvas
             scene={scene}
             assetById={byId}
@@ -640,7 +641,7 @@ export default function BuilderPage() {
           />
 
           {pendingAssetId && (
-            <div className="pointer-events-auto absolute left-1/2 top-3 flex -translate-x-1/2 items-center gap-2 rounded-full border border-primary/30 bg-brand-pineLight px-3 py-1.5 text-xs font-semibold text-brand-pine">
+            <div className="pointer-events-auto absolute left-1/2 top-3 flex -translate-x-1/2 items-center gap-2 rounded-[8px] border border-[#FFFFFF1F] bg-[#FFFFFF14] px-[10px] py-[5px] text-[10px] font-semibold text-[#9DBBA9] backdrop-blur">
               {t('builder.placeHint')}
               <button
                 type="button"
@@ -654,7 +655,7 @@ export default function BuilderPage() {
           )}
 
           {selectedItem && (
-            <div className="absolute bottom-3 left-3 rounded-md border border-border bg-card/95 px-2.5 py-1.5 font-mono text-[11px] text-muted-foreground">
+            <div className="absolute bottom-3 left-3 rounded-[8px] border border-[#FFFFFF1F] bg-[#06281BCC] px-[10px] py-[5px] font-mono text-[9.5px] text-[#7FBFA0] backdrop-blur">
               {selectedItem.name ? `${selectedItem.name} · ` : ''}
               {selectedItem.id} · {selectedItem.assetId} · x{' '}
               {selectedItem.position.map((n) => n.toFixed(2)).join(' / ')}
@@ -662,7 +663,7 @@ export default function BuilderPage() {
             </div>
           )}
           {selectedItemIds.length > 1 && (
-            <div className="absolute bottom-3 left-3 rounded-md border border-primary/30 bg-brand-pineLight px-2.5 py-1.5 text-[11px] font-semibold text-brand-pine">
+            <div className="absolute bottom-3 left-3 rounded-[8px] border border-[#E9B94959] bg-[#06281BCC] px-[10px] py-[5px] text-[9.5px] font-semibold text-[#F2D07A] backdrop-blur">
               {t('builder.selectedCount', { n: selectedItemIds.length })}
             </div>
           )}
@@ -749,10 +750,10 @@ export default function BuilderPage() {
         />
       )}
 
-      <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{t('builder.scopeNote')}</p>
-      <p className="mt-1 text-[11px] text-muted-foreground">{t('builder.multiSelectHint')}</p>
+      <p className="mt-3 rounded-[10px] border border-[#E9EFE6] bg-[#F7F9F5] p-[9px_12px] text-[10px] leading-[15px] text-[#7C9287]">{t('builder.scopeNote')}</p>
+      <p className="mt-1 font-mono text-[10px] text-[#8AA298]">{t('builder.multiSelectHint')}</p>
       {activeLayer && (
-        <p className="mt-1 text-[11px] text-muted-foreground">
+        <p className="mt-1 font-mono text-[10px] text-[#8AA298]">
           {t('builder.activeLayerHint', { layer: activeLayer.name, n: activeItemCount })}
         </p>
       )}
