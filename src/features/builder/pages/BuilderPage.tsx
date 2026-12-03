@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { cn } from '@/lib/utils'
 import { ApiError } from '@/lib/api'
 import { useArea } from '@/features/areas/api'
@@ -177,6 +178,8 @@ export default function BuilderPage() {
   }, [remove, selectedItemIds.length])
   // 02/12/2026: lớp đang mở form "Tạo nhiệm vụ cho lớp này" (null = đóng).
   const [taskLayerId, setTaskLayerId] = useState<string | null>(null)
+  // 03/12/2026: tạo nhiệm vụ từ lớp cần bản thiết kế ĐÃ LƯU trên server — cảnh báo lưu trước.
+  const [pendingTaskLayerId, setPendingTaskLayerId] = useState<string | null>(null)
   const taskDraft = useMemo(() => {
     if (!scene || !taskLayerId) return null
     const layer = scene.layers.find((row) => row.id === taskLayerId)
@@ -187,23 +190,57 @@ export default function BuilderPage() {
 
   // Lưu scene = lưu BẢN THIẾT KẾ của khu vực: đồng bộ thêm hồ sơ Design
   // (designType THREE_D) để trang Bản thiết kế hiển thị/duyệt được.
-  const saveAll = useCallback(async () => {
+  const saveAll = useCallback(async (): Promise<boolean> => {
     try {
       await save()
     } catch (error) {
       // 409 = người khác vừa lưu (If-Match lệch): báo rõ để tải lại thay vì ghi đè.
       const conflict = error instanceof ApiError && error.status === 409
       toast(t(conflict ? 'builder.sceneConflict' : 'builder.saveError'), 'alert')
-      return
+      return false
     }
-    if (!scene || !user) return
+    if (!scene || !user) return false
     try {
       // Tên hồ sơ thiết kế ưu tiên tên khu vực (scene có thể tạo trước khi tải xong area).
       syncSceneDesign({ areaId, scene, userId: user.id, title: area?.name ?? scene.name })
     } catch {
       toast(t('builder.designSyncError'), 'alert')
     }
+    return true
   }, [area?.name, areaId, save, scene, t, toast, user])
+
+  // 03/12/2026: gắn/bỏ gắn nhiệm vụ lưu NGAY lên server (trước đây chỉ lưu khi bấm Lưu).
+  const onLinkTask = useCallback(
+    (layerId: string, taskId: string) => {
+      void builder.linkTask(layerId, taskId).catch((error) => {
+        const conflict = error instanceof ApiError && error.status === 409
+        toast(t(conflict ? 'builder.sceneConflict' : 'builder.saveError'), 'alert')
+      })
+    },
+    [builder, t, toast],
+  )
+
+  const onUnlinkTask = useCallback(
+    (layerId: string, taskId: string) => {
+      void builder.unlinkTask(layerId, taskId).catch((error) => {
+        const conflict = error instanceof ApiError && error.status === 409
+        toast(t(conflict ? 'builder.sceneConflict' : 'builder.saveError'), 'alert')
+      })
+    },
+    [builder, t, toast],
+  )
+
+  // Tạo nhiệm vụ từ lớp cần scene đã lên server: nếu còn thay đổi chưa lưu → hỏi lưu trước.
+  const requestCreateTask = useCallback(
+    (layerId: string) => {
+      if (builder.dirty || !builder.hasSaved) {
+        setPendingTaskLayerId(layerId)
+        return
+      }
+      setTaskLayerId(layerId)
+    },
+    [builder.dirty, builder.hasSaved],
+  )
 
   // Cảnh báo rời trang khi còn thay đổi chưa lưu.
   useEffect(() => {
@@ -581,9 +618,9 @@ export default function BuilderPage() {
             tasksPending={tasksPending}
             tasksError={Boolean(tasksError)}
             tasksNotFound={tasksNotFound}
-            onLinkTask={builder.linkTask}
-            onUnlinkTask={builder.unlinkTask}
-            onCreateTask={setTaskLayerId}
+            onLinkTask={onLinkTask}
+            onUnlinkTask={onUnlinkTask}
+            onCreateTask={requestCreateTask}
           />
         </div>
       </div>
@@ -594,9 +631,30 @@ export default function BuilderPage() {
           initialLayerId={taskLayerId}
           initialTitle={taskDraft.title}
           initialWorkInstructions={taskDraft.instructions}
-          onClose={() => setTaskLayerId(null)}
+          onClose={() => {
+            setTaskLayerId(null)
+            // TaskFormDialog vừa gắn nhiệm vụ vào lớp (PUT scene) → đọc lại bản mới nhất.
+            builder.reload()
+          }}
         />
       ) : null}
+
+      <ConfirmDialog
+        open={pendingTaskLayerId !== null}
+        title={t('builder.saveBeforeTaskTitle')}
+        description={t('builder.saveBeforeTaskBody')}
+        confirmLabel={t('builder.saveBeforeTaskConfirm')}
+        onConfirm={() => {
+          const layerId = pendingTaskLayerId
+          setPendingTaskLayerId(null)
+          if (!layerId) return
+          void (async () => {
+            const saved = await saveAll()
+            if (saved) setTaskLayerId(layerId)
+          })()
+        }}
+        onClose={() => setPendingTaskLayerId(null)}
+      />
 
       <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{t('builder.scopeNote')}</p>
       <p className="mt-1 text-[11px] text-muted-foreground">{t('builder.multiSelectHint')}</p>

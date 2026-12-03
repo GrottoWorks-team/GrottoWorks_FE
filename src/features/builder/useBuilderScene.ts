@@ -59,6 +59,8 @@ export function useBuilderScene({
   const [isLoading, setIsLoading] = useState(true)
   const [savedJson, setSavedJson] = useState<string | null>(null)
   const [saveState, setSaveState] = useState<SaveState>('idle')
+  /** 03/12/2026: đọc lại scene từ server (vd. TaskFormDialog vừa gắn nhiệm vụ vào lớp). */
+  const [loadToken, setLoadToken] = useState(0)
   /** 02/12/2026: tải bản đã lưu thất bại → chặn editor để không ghi đè bản thật bằng scene trống. */
   const [loadFailed, setLoadFailed] = useState(false)
   const [selectedItemIds, setSelectedItemIds] = useState<string[]>([])
@@ -119,7 +121,10 @@ export function useBuilderScene({
     }
     // defaultLayerNames/sceneName chỉ dùng cho lần tạo mới đầu tiên.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workAreaId])
+  }, [workAreaId, loadToken])
+
+  /** Tải lại scene đã lưu — dùng sau khi luồng khác (tạo nhiệm vụ) đã PUT lên server. */
+  const reload = useCallback(() => setLoadToken((token) => token + 1), [])
 
   /** Áp một hàm thuần lên scene; giữ nguyên tham chiếu khi thao tác bị chặn. */
   const update = useCallback(
@@ -228,20 +233,50 @@ export function useBuilderScene({
     [update],
   )
 
-  const save = useCallback(async () => {
-    if (!scene) return
+  /** Lưu một scene bất kỳ lên server (dùng chung cho nút Lưu và thao tác gắn nhiệm vụ). */
+  const persist = useCallback(async (next: ConstructionScene) => {
     setSaveState('saving')
     try {
-      const saved = await sceneRepository.save(scene)
+      const saved = await sceneRepository.save(next)
       setScene(saved)
       setSavedJson(serializeScene(saved))
       setSaveState('saved')
+      return saved
     } catch (error) {
       // Giữ nguyên scene trên màn hình để người dùng không mất phần vừa dựng.
       setSaveState('error')
       throw error
     }
-  }, [scene])
+  }, [])
+
+  const save = useCallback(async () => {
+    if (!scene) return
+    await persist(scene)
+  }, [scene, persist])
+
+  /**
+   * 03/12/2026: gắn/bỏ gắn nhiệm vụ phải lưu NGAY. Trước đây `linkTask` chỉ đổi state local nên nếu trưởng khu
+   * không bấm Lưu, app TNV không thấy lớp mô hình của nhiệm vụ (taskIds rỗng dưới server).
+   */
+  const linkTaskNow = useCallback(
+    async (layerId: string, taskId: string) => {
+      if (!scene) return
+      const next = linkTask(scene, layerId, taskId)
+      setScene(next)
+      await persist(next)
+    },
+    [scene, persist],
+  )
+
+  const unlinkTaskNow = useCallback(
+    async (layerId: string, taskId: string) => {
+      if (!scene) return
+      const next = unlinkTask(scene, layerId, taskId)
+      setScene(next)
+      await persist(next)
+    },
+    [scene, persist],
+  )
 
   const dirty = Boolean(scene && savedJson !== null && serializeScene(scene) !== savedJson)
 
@@ -269,6 +304,7 @@ export function useBuilderScene({
     hasSaved: savedJson !== null,
     saveState,
     save,
+    reload,
     // selection + chế độ
     selectedItemIds,
     selectItem,
@@ -307,7 +343,7 @@ export function useBuilderScene({
     toggleLayerLocked: (layerId: string, locked: boolean) =>
       update((s) => setLayerLocked(s, layerId, locked)),
     deleteLayer: (layerId: string) => update((s) => removeLayer(s, layerId)),
-    linkTask: (layerId: string, taskId: string) => update((s) => linkTask(s, layerId, taskId)),
-    unlinkTask: (layerId: string, taskId: string) => update((s) => unlinkTask(s, layerId, taskId)),
+    linkTask: linkTaskNow,
+    unlinkTask: unlinkTaskNow,
   }
 }
