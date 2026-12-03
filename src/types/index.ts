@@ -130,7 +130,9 @@ export interface Task {
   priority?: TaskPriority;
   version?: number;
   /** Assignment được chỉ định làm trưởng nhóm của task (`TaskDto.teamLeaderAssignmentId`). */
-  teamLeaderAssignmentId?: string | null;
+  teamLeaderAssignmentId?: string | null
+  /** 03/12/2026: leader tạo việc — chỉ người này được nộp báo cáo vật tư. */
+  createdByUserId?: string;
 }
 
 export interface VolunteerReg { id: string; taskId: string; volunteerId: string; status: 'PENDING' | 'APPROVED' | 'REJECTED' }

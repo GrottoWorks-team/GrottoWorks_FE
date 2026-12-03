@@ -64,12 +64,17 @@ export default function RegsApprovalPage() {
 
   const tasks = taskQueries.flatMap((query) => query.data ?? [])
 
-  // BE chỉ nhận/duyệt đơn khi task còn ở trạng thái OPEN (EnsurePlanningCanBeUpdated)
-  // → chỉ gọi /tasks/{id}/applications cho các task đó, tránh N request vô ích.
-  const openTasks = tasks.filter((task) => task.backendStatus === 'OPEN')
+  // 03/12/2026: BE cho duyệt đơn khi task OPEN hoặc WORK/CORRECTIVE đang NOT_STARTED/IN_PROGRESS
+  // (WorkTask.EnsureRecruitmentAllowed) → lấy đơn cho mọi task chưa kết thúc, không chỉ OPEN.
+  const recruitingTasks = tasks.filter(
+    (task) =>
+      task.backendStatus === 'OPEN' ||
+      task.backendStatus === 'NOT_STARTED' ||
+      task.backendStatus === 'IN_PROGRESS',
+  )
 
   const applicationQueries = useQueries({
-    queries: openTasks.map((task) => ({
+    queries: recruitingTasks.map((task) => ({
       queryKey: ['tasks', 'applications', task.id],
       queryFn: async () => {
         const res = await apiPaged<TaskApplicationDto>(`/api/v1/tasks/${task.id}/applications?size=100`)

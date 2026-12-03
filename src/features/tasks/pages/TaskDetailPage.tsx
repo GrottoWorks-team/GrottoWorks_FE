@@ -248,6 +248,8 @@ export default function TaskDetailPage() {
   const hasMaterialReport = materialReports.some((report) => report.status !== 'REVISION_REQUIRED')
   // 03/12/2026 (P2-10): việc THU DỌN chỉ được nghiệm thu khi đã có báo cáo vật tư (kể cả báo cáo trống).
   const isDismantleTask = task?.taskType === 'DISMANTLE'
+  // 03/12/2026: chỉ leader TẠO việc mới nộp/ nộp lại báo cáo vật tư (BE so task.CreatedByUserId).
+  const isTaskLeader = Boolean(task?.createdByUserId && user?.id === task.createdByUserId)
   const unmetApproval: string[] = []
   if (reviewProgress.length === 0) unmetApproval.push(t('features.tasks.acceptMissingProgress'))
   if (!reviewProgress.some((entry) => (entry.evidence?.length ?? 0) > 0))
@@ -796,8 +798,10 @@ export default function TaskDetailPage() {
           </Card>
 
           {/* 02/12/2026: việc đã xong → leader CỦA VIỆC báo cáo vật tư dư; MO nghiệm thu thì hàng dư về lại kho của khu.
-              03/12/2026: việc THU DỌN phải báo cáo trước khi nghiệm thu (kể cả báo cáo trống). */}
+              03/12/2026: việc THU DỌN phải báo cáo trước khi nghiệm thu (kể cả báo cáo trống).
+              03/12/2026: chỉ leader tạo việc mới nộp báo cáo (BE kiểm tra task.CreatedByUserId). */}
           {!readOnly &&
+            isTaskLeader &&
             !hasMaterialReport &&
             (isDismantleTask
               ? task.backendStatus === 'SUBMITTED' || task.backendStatus === 'COMPLETED'
@@ -833,7 +837,42 @@ export default function TaskDetailPage() {
                 {report.note && (
                   <p className="mt-2 rounded-md bg-muted/40 p-2 text-xs text-foreground">{report.note}</p>
                 )}
-                {report.status === 'REVISION_REQUIRED' && (
+                {report.items.length > 0 && (
+                  <div className="mt-3 overflow-x-auto">
+                    <table className="w-full text-left text-[11px]">
+                      <thead className="text-muted-foreground">
+                        <tr>
+                          <th className="py-1 pr-2 font-semibold">{t('features.tasks.materialReport.colMaterial')}</th>
+                          <th className="py-1 pr-2 text-right font-semibold">{t('features.tasks.materialReport.colAllocated')}</th>
+                          <th className="py-1 pr-2 text-right font-semibold">{t('features.tasks.materialReport.colRemaining')}</th>
+                          <th className="py-1 pr-2 text-right font-semibold">{t('features.tasks.materialReport.colDamaged')}</th>
+                          <th className="py-1 text-right font-semibold">{t('features.tasks.materialReport.colLost')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {report.items.map((line) => {
+                          const verified = report.status === 'VERIFIED'
+                          return (
+                            <tr key={line.id} className="border-t border-border/40">
+                              <td className="py-1 pr-2">{line.materialName}</td>
+                              <td className="py-1 pr-2 text-right font-mono">{line.allocatedQuantity}</td>
+                              <td className="py-1 pr-2 text-right font-mono">
+                                {verified ? (line.verifiedRemainingQuantity ?? line.reportedRemainingQuantity) : line.reportedRemainingQuantity}
+                              </td>
+                              <td className="py-1 pr-2 text-right font-mono">
+                                {verified ? (line.verifiedDamagedQuantity ?? line.reportedDamagedQuantity) : line.reportedDamagedQuantity}
+                              </td>
+                              <td className="py-1 text-right font-mono">
+                                {verified ? (line.verifiedLostQuantity ?? line.reportedLostQuantity) : line.reportedLostQuantity}
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+                {report.status === 'REVISION_REQUIRED' && isTaskLeader && (
                   <>
                     <p className="mt-2 text-xs font-semibold text-destructive">
                       {t('features.tasks.materialReport.revisionReasonLabel', { reason: report.revisionReason ?? '—' })}

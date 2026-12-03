@@ -63,16 +63,18 @@ export default function MaterialReportsPage() {
 
   const tasks = taskQueries.flatMap((query) => query.data ?? [])
 
-  // BE chỉ cho ghi báo cáo vật tư khi task đã COMPLETED (BR-44) → chỉ gọi
-  // /tasks/{id}/material-reports cho các task đó thay vì toàn bộ task của khu.
-  // 03/12/2026: việc THU DỌN nộp báo cáo khi còn SUBMITTED (trước nghiệm thu) nên phải hiện cho MO luôn;
-  // lấy mọi task COMPLETED hoặc SUBMITTED để báo cáo không biến mất sau khi nghiệm thu.
-  const completedTasks = tasks.filter(
-    (task) => task.backendStatus === 'COMPLETED' || task.backendStatus === 'SUBMITTED',
+  // 03/12/2026: lấy báo cáo cho mọi task có thể đã nộp (COMPLETED/SUBMITTED/REVISION_REQUIRED/CANCELLED)
+  // để báo cáo đã duyệt / bị trả lại không biến mất khỏi màn MO.
+  const reportableTasks = tasks.filter(
+    (task) =>
+      task.backendStatus === 'COMPLETED' ||
+      task.backendStatus === 'SUBMITTED' ||
+      task.backendStatus === 'REVISION_REQUIRED' ||
+      task.backendStatus === 'CANCELLED',
   )
 
   const reportQueries = useQueries({
-    queries: completedTasks.map((task) => ({
+    queries: reportableTasks.map((task) => ({
       queryKey: ['material-reports', task.id],
       queryFn: async () => {
         const res = await api<TaskMaterialReportDto[] | { data?: TaskMaterialReportDto[] }>(
@@ -88,6 +90,14 @@ export default function MaterialReportsPage() {
     .flatMap((query) => query.data ?? [])
     .sort((a, b) => b.reportedAt.localeCompare(a.reportedAt))
   const loading = taskQueries.some((q) => q.isPending) || reportQueries.some((q) => q.isPending)
+
+  // 03/12/2026: lọc theo trạng thái để MO xem được cả báo cáo đã duyệt và bị trả lại.
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'SUBMITTED' | 'VERIFIED' | 'REVISION_REQUIRED'>('ALL')
+  const visibleRows = rows.filter((row) => {
+    if (statusFilter === 'ALL') return true
+    if (statusFilter === 'SUBMITTED') return row.status === 'SUBMITTED' || row.status === 'PENDING'
+    return row.status === statusFilter
+  })
 
   const verify = useVerifyMaterialReport()
   const requestRevision = useRequestMaterialReportRevision()
@@ -187,6 +197,28 @@ export default function MaterialReportsPage() {
           </span>
         </div>
         <div className="h-px w-full bg-[#ECF1E9]" />
+        <div className="flex w-full flex-wrap items-center gap-[6px] px-4 py-[10px]">
+          {([
+            ['ALL', t('features.materialReports.filterAll', { defaultValue: 'Tất cả' })],
+            ['SUBMITTED', t('status.SUBMITTED')],
+            ['VERIFIED', t('status.VERIFIED')],
+            ['REVISION_REQUIRED', t('status.REVISION_REQUIRED')],
+          ] as const).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setStatusFilter(value)}
+              className={cn(
+                'rounded-full border px-[10px] py-[4px] text-[10px] font-semibold transition-colors',
+                statusFilter === value
+                  ? 'border-[#0A5C36] bg-[#0A5C36] text-white'
+                  : 'border-[#E3EAE0] bg-white text-[#5C7468] hover:bg-[#F4F8F1]',
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <div className="flex w-full items-center gap-3 bg-[#F7F9F5] px-4 py-[10px]">
           <span className={cn(TH, 'min-w-0 flex-1')}>{t('features.materialReports.colTask', { defaultValue: 'Nhiệm vụ' })}</span>
           <span className={cn(TH, 'w-[120px] shrink-0')}>{t('features.materialReports.reportedAt')}</span>
@@ -197,7 +229,7 @@ export default function MaterialReportsPage() {
 
         {loading ? (
           <p className="py-10 text-center font-mono text-xs text-[#8AA298]">{t('common.loading')}</p>
-        ) : rows.length === 0 ? (
+        ) : visibleRows.length === 0 ? (
           <div className="flex flex-col items-center gap-[9px] px-4 py-12 text-center">
             <ClipboardCheck className="size-6 text-[#C2D0C4]" aria-hidden />
             <span className="text-[12px] font-semibold text-[#7C9287]">{t('features.materialReports.empty')}</span>
@@ -207,7 +239,7 @@ export default function MaterialReportsPage() {
           </div>
         ) : (
           <ul className="flex w-full flex-col">
-            {rows.map((row) => (
+            {visibleRows.map((row) => (
               <li
                 key={row.id}
                 className="flex w-full items-center gap-3 border-b border-[#F0F4EC] px-4 py-[11px] last:border-0"
