@@ -85,6 +85,13 @@ function StatementBody({ statement, canManage }: { statement: FinanceStatementDt
       </div>
 
       <div className="rounded-md border border-border bg-muted/20 px-3 py-1">
+        {(() => {
+          // 03/12/2026: ngân sách dự kiến của mùa — BE trả thành dòng `estimatedBudget` trong quyết toán.
+          const budget = statement.lines.find((line) => line.key === 'estimatedBudget')
+          return budget ? (
+            <MoneyRow label={t('features.finance.statement.estimatedBudget')} value={budget.amount} tone="net" />
+          ) : null
+        })()}
         <MoneyRow label={t('features.finance.statement.moneyIn')} value={statement.moneyIn} tone="in" />
         <MoneyRow label={t('features.finance.statement.purchaseCost')} value={statement.purchaseCost} tone="out" />
         <MoneyRow label={t('features.finance.statement.selfPurchaseCost')} value={statement.selfPurchaseCost} tone="out" />

@@ -167,6 +167,7 @@
   "features.finance.statement.notPublished": "This season has no published statement yet.",
   "features.finance.statement.loadError": "Could not load the season statement.",
   "features.finance.statement.moneyIn": "Money donations received",
+  "features.finance.statement.estimatedBudget": "Season budget",
   "features.finance.statement.purchaseCost": "Approved purchase cost",
   "features.finance.statement.selfPurchaseCost": "Self-purchases",
   "features.finance.statement.parishPurchaseCost": "Committee purchases for the warehouse",

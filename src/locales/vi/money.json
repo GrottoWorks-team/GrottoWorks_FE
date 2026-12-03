@@ -167,6 +167,7 @@
   "features.finance.statement.notPublished": "Mùa này chưa công bố quyết toán.",
   "features.finance.statement.loadError": "Không thể tải quyết toán mùa.",
   "features.finance.statement.moneyIn": "Tiền quyên góp đã nhận",
+  "features.finance.statement.estimatedBudget": "Ngân sách dự kiến của mùa",
   "features.finance.statement.purchaseCost": "Chi theo đơn mua",
   "features.finance.statement.selfPurchaseCost": "Vật tư tự mua",
   "features.finance.statement.parishPurchaseCost": "Ban phụ trách mua cho kho tổng",
