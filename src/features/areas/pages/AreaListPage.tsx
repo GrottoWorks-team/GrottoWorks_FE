@@ -55,11 +55,22 @@ export default function AreaListPage() {
 
   const { data: seasons = [], isPending: isSeasonsPending } = useSeasons()
 
+  // 03/12/2026: sau khi seed lại dữ liệu, `?season=<id>` cũ (mùa đã bị xoá) sẽ làm
+  // `GET /seasons/{id}/work-areas` trả 404 liên tục. Bỏ qua id không còn trong danh sách mùa.
+  useEffect(() => {
+    if (isSeasonsPending || selectedSeason === 'all') return
+    if (seasons.some((s) => s.id === selectedSeason)) return
+    setSelectedSeason(headerSeasonId ?? 'all')
+  }, [headerSeasonId, isSeasonsPending, seasons, selectedSeason])
+
   // BE không có /areas phẳng: chọn 1 mùa thì gọi 1 lần, "tất cả" thì gọi mỗi
   // mùa một lần rồi gộp.
   const seasonIds = useMemo(
-    () => (selectedSeason === 'all' ? seasons.map((s) => s.id) : [selectedSeason]),
-    [selectedSeason, seasons],
+    () =>
+      selectedSeason === 'all'
+        ? seasons.map((s) => s.id)
+        : [selectedSeason].filter((id) => seasons.some((s) => s.id === id) || isSeasonsPending),
+    [isSeasonsPending, selectedSeason, seasons],
   )
   const { data: rawAreas = [], isPending: isAreasPending } = useAreas(seasonIds)
   const { data: users = [] } = useUsers()
