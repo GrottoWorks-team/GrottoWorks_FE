@@ -30,7 +30,6 @@ import {
   useClearTaskTeamLeader,
   useSetTaskTeamLeader,
   useCancelTask,
-  useReadyTask,
   useRejectApplication,
   useReplaceCompletionCriteria,
   useReplaceTaskMaterials,
@@ -91,8 +90,7 @@ export default function TaskDetailPage() {
   const isAreaLeader = user?.role === 'LEADER' && area?.leaderId === user.id
   const canReadAreaData = user?.role !== 'LEADER' || isAreaLeader
 
-  const ready = useReadyTask()
-  // 26/11/2026: bắt đầu việc thật sự (NOT_STARTED → IN_PROGRESS) — BE POST /tasks/{id}/start.
+  // 26/11/2026: bắt đầu việc (OPEN/NOT_STARTED → IN_PROGRESS) — BE POST /tasks/{id}/start.
   const startTask = useStartTask()
   // 12/11/2026: điều kiện bắt đầu việc (giờ bắt đầu / đủ thành viên / đủ vật tư đã cấp).
   const {
@@ -174,7 +172,7 @@ export default function TaskDetailPage() {
   ])
   const [revisionOpen, setRevisionOpen] = useState(false)
   // 26/11/2026: 'release' = phát hành việc (OPEN→NOT_STARTED), 'start' = bắt đầu việc (→IN_PROGRESS).
-  const [releaseConfirm, setReleaseConfirm] = useState<'release' | 'start' | null>(null)
+  const [releaseConfirm, setReleaseConfirm] = useState<'start' | null>(null)
   const { data: volunteerMatches = [] } = useVolunteerMatches(
     task?.id,
     assignOpen && !readOnly && isAreaLeader && !isPurchaseTask,
@@ -225,14 +223,8 @@ export default function TaskDetailPage() {
   // F-18: điều kiện bắt đầu — đủ / thiếu / đang tải / lỗi. Lỗi KHÔNG được coi là đủ.
   const startBlockers = startEligibility?.blockers ?? []
   const startUnknown = Boolean(eligibilityError) && !startEligibility
-  const releaseTask = () =>
-    run(
-      () => ready.mutateAsync({ taskId: task.id, version: task.version }),
-      t('features.tasks.released', { name: task.title }),
-    )
 
-  // Bắt đầu việc: trưởng khu bấm khi việc đã NOT_STARTED (đã phát hành). Cảnh báo
-  // (thiếu người / chưa cấp đủ vật tư / chưa tới giờ) là advisory — BE vẫn cho bắt đầu.
+  // 03/12/2026: bỏ bước “phát hành việc” — việc OPEN (vừa tạo đã hiện cho TNV) bắt đầu được ngay.
   const beginTask = async () => {
     try {
       const result = await startTask.mutateAsync({ taskId: task.id, version: task.version })
@@ -1043,21 +1035,8 @@ export default function TaskDetailPage() {
                   {t('features.tasks.openTimesheets')}
                 </Button>
               )}
-              {/* POST /tasks/{id}/ready = phát hành việc (OPEN → NOT_STARTED). */}
-              {task.backendStatus === 'OPEN' && (
-                <Button
-                  className="w-full"
-                  onClick={() => {
-                    // Thiếu điều kiện / chưa kiểm tra được → hỏi lại, nêu rõ thiếu gì.
-                    if (startBlockers.length > 0 || startUnknown) setReleaseConfirm('release')
-                    else void releaseTask()
-                  }}
-                >
-                  {t('features.tasks.release')}
-                </Button>
-              )}
-              {/* 26/11/2026: bắt đầu việc thật sự (NOT_STARTED → IN_PROGRESS). */}
-              {task.backendStatus === 'NOT_STARTED' && (
+              {/* 03/12/2026: bỏ phát hành việc; việc đang mở bắt đầu trực tiếp. */}
+              {(task.backendStatus === 'OPEN' || task.backendStatus === 'NOT_STARTED') && (
                 <Button
                   className="w-full"
                   onClick={() => {
@@ -1570,9 +1549,8 @@ export default function TaskDetailPage() {
               </Button>
               <Button
                 onClick={() => {
-                  const action = releaseConfirm
                   setReleaseConfirm(null)
-                  void (action === 'start' ? beginTask() : releaseTask())
+                  void beginTask()
                 }}
               >
                 {t('features.tasks.releaseAnywayConfirm')}

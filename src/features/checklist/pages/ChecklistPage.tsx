@@ -8,6 +8,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check, FileCheck, Link2, Paperclip, Plus, RefreshCw, X } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { DataTable } from '@/components/shared/DataTable'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { StatusTag } from '@/components/shared/StatusTag'
@@ -130,6 +131,8 @@ export default function ChecklistPage() {
   // 02/12/2026: chỉ ban hành giáo mở lại phiếu đã READY (bắt buộc nêu lý do — BR-53).
   const reopen = useReopenReadiness()
   const [reopening, setReopening] = useState(false)
+  // 03/12/2026: kiểm tra lại phải qua modal xác nhận.
+  const [recheckTarget, setRecheckTarget] = useState<ReadinessItem | null>(null)
   const [reopenReason, setReopenReason] = useState('')
   const [reopenError, setReopenError] = useState(false)
   const attachEvidence = useAttachReadinessEvidence()
@@ -378,7 +381,7 @@ export default function ChecklistPage() {
           if (i.status === 'RECHECK') {
             return (
               <div className="flex justify-end gap-1">
-                <Button size="sm" variant="outline" onClick={() => runRecheck(i, 'PASSED')}>
+                <Button size="sm" variant="outline" onClick={() => setRecheckTarget(i)}>
                   <Check className="size-4" /> {t('features.checklist.recheck')}
                 </Button>
               </div>
@@ -718,6 +721,24 @@ export default function ChecklistPage() {
             ) : null}
           </div>
         </Dialog>
+      )}
+
+      {recheckTarget && (
+        <ConfirmDialog
+          open
+          title={t('features.checklist.recheckTitle', { defaultValue: 'Xác nhận kiểm tra lại' })}
+          description={t('features.checklist.recheckHint', {
+            defaultValue: 'Mục “{{name}}” sẽ được ghi nhận là đạt sau khi kiểm tra lại.',
+            name: recheckTarget.name,
+          })}
+          confirmLabel={t('features.checklist.recheck')}
+          onClose={() => setRecheckTarget(null)}
+          onConfirm={() => {
+            const item = recheckTarget
+            setRecheckTarget(null)
+            void runRecheck(item, 'PASSED')
+          }}
+        />
       )}
     </div>
   )

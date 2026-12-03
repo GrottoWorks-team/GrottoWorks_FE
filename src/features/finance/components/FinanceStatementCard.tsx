@@ -96,17 +96,6 @@ function StatementBody({ statement, canManage }: { statement: FinanceStatementDt
         <MoneyRow label={t('features.finance.statement.netAmount')} value={statement.netAmount} tone="net" />
       </div>
 
-      {/* P1-5: số dư quỹ thật (từ sổ quỹ) — khác với “còn lại” theo chứng từ giao hàng ở trên. */}
-      <div className="rounded-md border border-border bg-muted/20 px-3 py-1">
-        <MoneyRow label={t('features.finance.statement.fundIncome')} value={statement.fundIncome} tone="in" />
-        <MoneyRow label={t('features.finance.statement.fundExpense')} value={statement.fundExpense} tone="out" />
-        <MoneyRow
-          label={t('features.finance.statement.fundBalance')}
-          value={statement.fundBalance}
-          tone="net"
-        />
-      </div>
-
       {canManage ? (
         <div className="space-y-2">
           <Label htmlFor="statement-note">{t('features.finance.statement.note')}</Label>

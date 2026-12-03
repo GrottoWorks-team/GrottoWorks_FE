@@ -3,7 +3,7 @@
 // Donor do BE tự gán theo user đăng nhập (VolunteerDonorResolver).
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Ban, CheckCheck, ClipboardCheck, Coins, Gift, Hourglass, PencilLine, Plus, Users } from 'lucide-react'
+import { Ban, CheckCheck, ClipboardCheck, Coins, Gift, Hourglass, PencilLine, Users } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { StatusTag } from '@/components/shared/StatusTag'
@@ -20,7 +20,6 @@ import { formatQuantity, formatVnd, MISSING } from '@/lib/format'
 import { useCancelDonation, useContributionNeeds, useDonation, useDonations, useRecordDonationReceipt } from '../api'
 import { useSeasonContext } from '@/features/season/season-context'
 import { AdjustReceiptDialog } from '../AdjustReceiptDialog'
-import { DonationFormDialog } from './DonationFormDialog'
 import { DirectDonationDialog } from './DirectDonationDialog'
 import type { Donation } from '@/types'
 
@@ -222,7 +221,6 @@ export default function DonationListPage() {
     [donations, isOfficer, myAreaIds],
   )
 
-  const [creating, setCreating] = useState(false)
   const [directOpen, setDirectOpen] = useState(false)
   const [donorsOpen, setDonorsOpen] = useState(false)
   const [recording, setRecording] = useState<Donation | null>(null)
@@ -324,14 +322,6 @@ export default function DonationListPage() {
                 <span className="text-[12px] font-semibold text-[#2C463A]">{t('features.donations.directCreate')}</span>
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => setCreating(true)}
-              className="flex h-[38px] items-center gap-[7px] rounded-[11px] bg-[#0A5C36] px-[13px] shadow-[0px_6px_14px_#0A5C362E] transition-colors hover:bg-[#0D7344]"
-            >
-              <Plus className="size-[13px] text-[#F2D07A]" aria-hidden />
-              <span className="text-[12px] font-bold text-white">{t('features.donations.create')}</span>
-            </button>
           </>
         }
       />
@@ -396,8 +386,9 @@ export default function DonationListPage() {
             ) : (
               <ul className="flex w-full flex-col">
                 {rows.map((donation) => {
-                  const canRecord = donation.status === 'PLEDGED' || donation.status === 'PARTIALLY_RECEIVED'
-                  const canAdjust = donation.status === 'PARTIALLY_RECEIVED' || donation.status === 'RECEIVED'
+                  // 03/12/2026: ghi nhận/điều chỉnh/huỷ cam kết chỉ dành cho thủ kho (BE chỉ cho MO).
+                  const canRecord = isOfficer && (donation.status === 'PLEDGED' || donation.status === 'PARTIALLY_RECEIVED')
+                  const canAdjust = isOfficer && (donation.status === 'PARTIALLY_RECEIVED' || donation.status === 'RECEIVED')
                   return (
                     <li
                       key={donation.id}
@@ -504,7 +495,6 @@ export default function DonationListPage() {
         </div>
       </div>
 
-      {creating && <DonationFormDialog open onClose={() => setCreating(false)} />}
       {directOpen && <DirectDonationDialog onClose={() => setDirectOpen(false)} />}
       {recording && <ReceiptDialog donation={recording} onClose={() => setRecording(null)} />}
       {canceling && <CancelDialog donation={canceling} onClose={() => setCanceling(null)} />}

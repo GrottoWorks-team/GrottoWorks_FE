@@ -163,21 +163,22 @@ function renderDetail(path: string, route: string) {
   )
 }
 
-test('việc OPEN: bấm "Phát hành việc" → gọi POST /tasks/{id}/ready với version thật', async () => {
+test('việc OPEN: bấm "Bắt đầu làm" → gọi POST /tasks/{id}/start với version thật (bỏ phát hành việc)', async () => {
   renderDetail('/leader/tasks/t6', '/leader/tasks/:id')
   expect(await screen.findByText('Gắn bạt che mưa phía sau hang')).toBeDefined()
+  expect(screen.queryByRole('button', { name: 'Phát hành việc' })).toBeNull()
 
-  await userEvent.click(screen.getByRole('button', { name: 'Phát hành việc' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Bắt đầu làm' }))
 
-  expect(readyCalls).toEqual([{ taskId: 't6', version: 3 }])
+  expect(startCalls).toEqual([{ taskId: 't6', version: 3 }])
 })
 
-test('không còn nút chuyển trạng thái chưa có API (Bắt đầu / Mở lại)', async () => {
+test('không còn nút chuyển trạng thái chưa có API (Phát hành việc / Mở lại)', async () => {
   renderDetail('/leader/tasks/t6', '/leader/tasks/:id')
   expect(await screen.findByText('Gắn bạt che mưa phía sau hang')).toBeDefined()
 
   expect(screen.queryByRole('button', { name: 'Mở lại' })).toBeNull()
-  expect(screen.queryByRole('button', { name: 'Bắt đầu làm' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Phát hành việc' })).toBeNull()
 })
 
 test('việc đã phát hành (NOT_STARTED): bấm "Bắt đầu làm" → gọi POST /tasks/{id}/start với version thật', async () => {

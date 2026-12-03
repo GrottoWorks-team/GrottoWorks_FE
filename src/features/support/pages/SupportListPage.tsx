@@ -512,7 +512,7 @@ export default function SupportListPage() {
                             </span>
                             <span className="flex items-center gap-1">
                               <StatusTag status={member.status} />
-                              {canManage && member.status === 'OFFERED' && (
+                              {canManage && (member.status === 'PENDING' || member.status === 'PARTIALLY_ACCEPTED') && (
                                 <Button
                                   size="sm"
                                   variant="ghost"
@@ -542,7 +542,7 @@ export default function SupportListPage() {
                             </span>
                             <span className="flex items-center gap-1">
                               <StatusTag status={material.status} />
-                              {canManage && material.status === 'OFFERED' && (
+                              {canManage && (material.status === 'PENDING' || material.status === 'PARTIALLY_ACCEPTED') && (
                                 <Button
                                   size="sm"
                                   variant="ghost"
