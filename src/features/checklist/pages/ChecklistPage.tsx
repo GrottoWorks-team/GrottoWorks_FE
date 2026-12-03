@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next'
 import { Check, FileCheck, Link2, Paperclip, Plus, RefreshCw, X } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { ImageUploadDialog } from '@/components/shared/ImageUploadDialog'
 import { DataTable } from '@/components/shared/DataTable'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { StatusTag } from '@/components/shared/StatusTag'
@@ -133,6 +134,8 @@ export default function ChecklistPage() {
   const [reopening, setReopening] = useState(false)
   // 03/12/2026: kiểm tra lại phải qua modal xác nhận.
   const [recheckTarget, setRecheckTarget] = useState<ReadinessItem | null>(null)
+  // 03/12/2026: tải minh chứng phải qua modal xem trước ảnh.
+  const [evidenceTarget, setEvidenceTarget] = useState<ReadinessItem | null>(null)
   const [reopenReason, setReopenReason] = useState('')
   const [reopenError, setReopenError] = useState(false)
   const attachEvidence = useAttachReadinessEvidence()
@@ -315,19 +318,15 @@ export default function ChecklistPage() {
               </Button>
             ))}
             {isLeader && (
-              <label className="inline-flex cursor-pointer items-center rounded-md border border-border px-2 py-1 text-xs font-semibold text-foreground transition-colors hover:bg-muted/30">
-                <input
-                  type="file"
-                  className="hidden"
-                  disabled={evidenceBusy === i.id}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0]
-                    if (file) void uploadEvidence(i, file)
-                    e.target.value = ''
-                  }}
-                />
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 px-2 text-xs"
+                disabled={evidenceBusy === i.id}
+                onClick={() => setEvidenceTarget(i)}
+              >
                 {evidenceBusy === i.id ? t('common.loading') : t('features.checklist.addEvidence')}
-              </label>
+              </Button>
             )}
           </div>
         ),
@@ -721,6 +720,20 @@ export default function ChecklistPage() {
             ) : null}
           </div>
         </Dialog>
+      )}
+
+      {evidenceTarget && (
+        <ImageUploadDialog
+          open
+          title={t('features.checklist.addEvidence')}
+          busy={evidenceBusy === evidenceTarget.id}
+          onClose={() => setEvidenceTarget(null)}
+          onConfirm={async (file) => {
+            const item = evidenceTarget
+            setEvidenceTarget(null)
+            await uploadEvidence(item, file)
+          }}
+        />
       )}
 
       {recheckTarget && (

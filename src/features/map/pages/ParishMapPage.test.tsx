@@ -26,6 +26,8 @@ vi.mock('@/features/areas/api', () => ({
 vi.mock('@/features/season/season-context', () => ({ useSeasonContext: () => ({}) }))
 vi.mock('@/features/parish/hooks', () => ({
   useParishScope: () => ({ parishId: mocks.parishId, canPickParish: false }),
+  // 03/12/2026: AreaDetailDialog dùng useCommunities → hook này cần có trong mock.
+  useCurrentParishId: () => mocks.parishId,
 }))
 vi.mock('@/features/areas/components/AreaCard', () => ({ AREA_ICONS: {} }))
 vi.mock('@/features/designs/components/ImageReviewCanvas', () => ({ ImageReviewCanvas: () => null }))
