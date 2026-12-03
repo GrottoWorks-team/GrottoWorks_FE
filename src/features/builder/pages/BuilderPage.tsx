@@ -12,13 +12,9 @@ import { useLocation, useParams } from 'react-router-dom'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
-  ArrowLeft, Copy, Download, Expand, FileJson, Hand, Lock, Move, RotateCcw, RotateCw, Save, Share2, Trash2, Unlock, X,
+  ArrowLeft, Box, Copy, Download, Expand, FileJson, Hand, Lock, Move, RotateCcw, RotateCw, Save, Share2, Trash2, Unlock, X,
 } from 'lucide-react'
-import { PageHeader } from '@/components/shared/PageHeader'
 import {
-  buttonBase,
-  buttonSizes,
-  buttonVariants,
   Button,
 } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
@@ -357,44 +353,64 @@ export default function BuilderPage() {
 
   return (
     <>
-      <PageHeader
-        title={area ? t('builder.titleWithArea', { area: area.name }) : t('builder.title')}
-        sub={t('builder.sub')}
-        actions={
-          <>
-            <Link
-              to={backHref}
-              className={cn(buttonBase, buttonVariants.secondary, buttonSizes.sm)}
+      <div className="mb-[12px] flex w-full flex-col items-start justify-between gap-[12px] lg:flex-row lg:items-center">
+        <div className="flex min-w-0 flex-1 items-center gap-[12px]">
+          <span className="grid size-[34px] shrink-0 place-items-center rounded-[10px] border border-[#DBE5D6] bg-white">
+            <Box className="size-[15px] text-[#3F7F5B]" aria-hidden />
+          </span>
+          <div className="flex min-w-0 flex-col gap-[2px]">
+            <h1 className="truncate text-[20px] font-extrabold leading-[24px] tracking-[-0.6px] text-[#0B2E1F]">
+              {area ? t('builder.titleWithArea', { area: area.name }) : t('builder.title')}
+            </h1>
+            <p className="text-[10.5px] text-[#8AA298]">{t('builder.sub')}</p>
+          </div>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-[8px]">
+          <Link
+            to={backHref}
+            className="flex h-9 items-center gap-[7px] rounded-[10px] border border-[#DBE5D6] bg-white px-3 text-[11.5px] font-semibold text-[#2C463A] transition-colors hover:bg-[#F4F8F1]"
+          >
+            <ArrowLeft className="size-[13px] text-[#3F7F5B]" aria-hidden />
+            {t('builder.backToDesign')}
+          </Link>
+          <button
+            type="button"
+            onClick={() => void exportGlb()}
+            disabled={exportingGlb}
+            className="flex h-9 items-center gap-[7px] rounded-[10px] border border-[#DBE5D6] bg-white px-3 text-[11.5px] font-semibold text-[#2C463A] transition-colors hover:bg-[#F4F8F1] disabled:opacity-55"
+          >
+            <Download className="size-[13px] text-[#3F7F5B]" aria-hidden />
+            {exportingGlb ? t('builder.exportingGlb') : t('builder.exportGlb')}
+          </button>
+          <button
+            type="button"
+            onClick={exportJson}
+            className="flex h-9 items-center gap-[7px] rounded-[10px] border border-[#DBE5D6] bg-white px-3 text-[11.5px] font-semibold text-[#2C463A] transition-colors hover:bg-[#F4F8F1]"
+          >
+            <FileJson className="size-[13px] text-[#3F7F5B]" aria-hidden />
+            {t('builder.exportJson')}
+          </button>
+          {canShareTemplate && (
+            <button
+              type="button"
+              onClick={() => setShareOpen(true)}
+              className="flex h-9 items-center gap-[7px] rounded-[10px] border border-[#DBE5D6] bg-white px-3 text-[11.5px] font-semibold text-[#2C463A] transition-colors hover:bg-[#F4F8F1]"
             >
-              <ArrowLeft aria-hidden />
-              {t('builder.backToDesign')}
-            </Link>
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => void exportGlb()}
-              disabled={exportingGlb}
-            >
-              <Download aria-hidden />
-              {exportingGlb ? t('builder.exportingGlb') : t('builder.exportGlb')}
-            </Button>
-            <Button size="sm" variant="secondary" onClick={exportJson}>
-              <FileJson aria-hidden />
-              {t('builder.exportJson')}
-            </Button>
-            {canShareTemplate && (
-              <Button size="sm" variant="secondary" onClick={() => setShareOpen(true)}>
-                <Share2 aria-hidden />
-                {t('builder.shareTemplate')}
-              </Button>
-            )}
-            <Button size="sm" onClick={() => void saveAll()} disabled={saveState === 'saving'}>
-              <Save aria-hidden />
-              {saveLabel}
-            </Button>
-          </>
-        }
-      />
+              <Share2 className="size-[13px] text-[#3F7F5B]" aria-hidden />
+              {t('builder.shareTemplate')}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => void saveAll()}
+            disabled={saveState === 'saving'}
+            className="flex h-9 items-center gap-[7px] rounded-[10px] bg-[#0A5C36] px-3 text-[11.5px] font-bold text-white transition-colors hover:bg-[#0D7344] disabled:opacity-55"
+          >
+            <Save className="size-[13px] text-[#F2D07A]" aria-hidden />
+            {saveLabel}
+          </button>
+        </div>
+      </div>
 
       {/* Thanh công cụ */}
       <div className="mb-3 flex flex-wrap items-center gap-2 rounded-card border border-border bg-card px-2.5 py-2">

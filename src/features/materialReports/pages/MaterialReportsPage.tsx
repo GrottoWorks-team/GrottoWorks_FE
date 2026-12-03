@@ -1,11 +1,11 @@
 // Báo cáo vật tư của các việc trong khu mình phụ trách (/material-officer/material-reports).
 // MO xác nhận số lượng thực tế (verify) hoặc yêu cầu TNV làm lại báo cáo.
+// Bố cục/màu/cỡ chữ theo bản thiết kế Pen "Vật tư — Báo Cáo Sau Thi Công".
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQueries } from '@tanstack/react-query'
+import { CheckCircle2, ClipboardCheck, RotateCcw } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
-import { DataTable } from '@/components/shared/DataTable'
-import { StatusTag } from '@/components/shared/StatusTag'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
 import { ApiError, api } from '@/lib/api'
 import { viDateTime } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import { useScopedAreas } from '@/features/areas/api'
 import { useAuth } from '@/lib/auth'
 import { mapTaskDtoToTask, type TaskDto } from '@/features/tasks/api'
@@ -24,6 +25,13 @@ import {
 
 const TEXTAREA_CLS =
   'mt-1 w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground transition-colors focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/30'
+const TH = 'whitespace-nowrap font-mono text-[9px] font-semibold uppercase tracking-[1px] text-[#8C9F94]'
+
+const PILL: Record<string, string> = {
+  PENDING: 'border-[#EDD9A6] bg-[#FCF3DE] text-[#9A6A0C]',
+  VERIFIED: 'border-[#CBE3D2] bg-[#E9F4EC] text-[#1B6B45]',
+  REVISION_REQUIRED: 'border-[#EFCFC7] bg-[#FBEDEA] text-[#A33F37]',
+}
 
 interface ReportRow extends TaskMaterialReportDto {
   areaName: string
@@ -74,6 +82,7 @@ export default function MaterialReportsPage() {
   const rows = reportQueries
     .flatMap((query) => query.data ?? [])
     .sort((a, b) => b.reportedAt.localeCompare(a.reportedAt))
+  const loading = taskQueries.some((q) => q.isPending) || reportQueries.some((q) => q.isPending)
 
   const verify = useVerifyMaterialReport()
   const requestRevision = useRequestMaterialReportRevision()
@@ -137,76 +146,112 @@ export default function MaterialReportsPage() {
     }
   }
 
-  const columns = [
-    {
-      key: 'taskName',
-      header: t('features.tasks.title'),
-      render: (row: ReportRow) => (
-        <div>
-          <p className="font-semibold">{row.taskName}</p>
-          <p className="text-xs text-muted-foreground">{row.areaName}</p>
-        </div>
-      ),
-    },
-    {
-      key: 'reportedAt',
-      header: t('features.materialReports.reportedAt'),
-      render: (row: ReportRow) => <span className="tabular">{viDateTime(row.reportedAt)}</span>,
-    },
-    {
-      key: 'items',
-      header: t('features.materialReports.lines'),
-      align: 'right' as const,
-      render: (row: ReportRow) => <span className="tabular">{row.items.length}</span>,
-    },
-    {
-      key: 'status',
-      header: t('common.status'),
-      render: (row: ReportRow) => <StatusTag status={row.status} />,
-    },
-    {
-      key: 'actions',
-      header: t('common.actions'),
-      align: 'right' as const,
-      render: (row: ReportRow) =>
-        row.status === 'PENDING' ? (
-          <div className="flex justify-end gap-1">
-            <Button size="sm" variant="outline" onClick={() => openVerify(row)}>
-              {t('features.materialReports.verify')}
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                setRevisionReason('')
-                setRevising(row)
-              }}
-            >
-              {t('features.materialReports.requestRevision')}
-            </Button>
-          </div>
-        ) : (
-          '—'
-        ),
-    },
-  ]
+  const statusLabel = (status: string) => {
+    const key = `status.${status}`
+    const label = t(key)
+    return label === key ? status : label
+  }
 
   return (
     <div>
-      <PageHeader
-        title={t('features.materialReports.title')}
-        sub={t('features.materialReports.sub')}
-      />
-      <DataTable
-        rows={rows}
-        columns={columns}
-        pageSize={10}
-        emptyText={
-          reportQueries.some((query) => query.isPending)
-            ? t('common.loading')
-            : t('features.materialReports.empty')
-        }
-      />
+      <PageHeader title={t('features.materialReports.title')} sub={t('features.materialReports.sub')} />
+
+      <section id="material-report-card" className="w-full overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]">
+        <div className="flex w-full items-center justify-between gap-3 px-4 py-[14px]">
+          <span className="text-[9.5px] font-semibold uppercase tracking-[1.1px] text-[#8C9F94]">
+            {t('features.materialReports.cardHead', { defaultValue: 'BÁO CÁO VẬT TƯ' })}
+          </span>
+          <span className="flex w-fit items-center rounded-full bg-[#F1F6EE] px-[9px] py-1 text-[10px] font-bold text-[#4F7A61]">
+            {t('features.materialReports.countChip', { defaultValue: '{{count}} báo cáo', count: rows.length })}
+          </span>
+        </div>
+        <div className="h-px w-full bg-[#ECF1E9]" />
+        <div className="flex w-full items-center gap-3 bg-[#F7F9F5] px-4 py-[10px]">
+          <span className={cn(TH, 'min-w-0 flex-1')}>{t('features.materialReports.colTask', { defaultValue: 'Nhiệm vụ' })}</span>
+          <span className={cn(TH, 'w-[120px] shrink-0')}>{t('features.materialReports.reportedAt')}</span>
+          <span className={cn(TH, 'w-[90px] shrink-0 text-right')}>{t('features.materialReports.lines')}</span>
+          <span className={cn(TH, 'w-[130px] shrink-0')}>{t('common.status')}</span>
+          <span className={cn(TH, 'w-[150px] shrink-0 text-right')}>{t('common.actions')}</span>
+        </div>
+
+        {loading ? (
+          <p className="py-10 text-center font-mono text-xs text-[#8AA298]">{t('common.loading')}</p>
+        ) : rows.length === 0 ? (
+          <div className="flex flex-col items-center gap-[9px] px-4 py-12 text-center">
+            <ClipboardCheck className="size-6 text-[#C2D0C4]" aria-hidden />
+            <span className="text-[12px] font-semibold text-[#7C9287]">{t('features.materialReports.empty')}</span>
+            <span className="w-[380px] max-w-full text-[10px] leading-[15px] text-[#A3B4A9]">
+              {t('features.materialReports.emptyHint', { defaultValue: 'Báo cáo sau thi công của tình nguyện viên sẽ xuất hiện tại đây để bạn xác nhận.' })}
+            </span>
+          </div>
+        ) : (
+          <ul className="flex w-full flex-col">
+            {rows.map((row) => (
+              <li
+                key={row.id}
+                className="flex w-full items-center gap-3 border-b border-[#F0F4EC] px-4 py-[11px] last:border-0"
+              >
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-[11.5px] font-bold text-[#0B2E1F]">{row.taskName}</span>
+                  <span className="truncate font-mono text-[9px] text-[#A3B4A9]">{row.areaName}</span>
+                </span>
+                <span className="w-[120px] shrink-0 font-mono text-[9.5px] text-[#7C9287]">
+                  {viDateTime(row.reportedAt)}
+                </span>
+                <span className="w-[90px] shrink-0 text-right font-mono text-[11px] text-[#233A2E]">
+                  {row.items.length}
+                </span>
+                <span className="w-[130px] shrink-0">
+                  <span
+                    className={cn(
+                      'inline-flex items-center rounded-full border px-[9px] py-1 text-[10px] font-semibold',
+                      PILL[row.status] ?? 'border-[#E4EAE0] bg-[#F3F6F1] text-[#6B8175]',
+                    )}
+                  >
+                    {statusLabel(row.status)}
+                  </span>
+                </span>
+                <span className="flex w-[150px] shrink-0 items-center justify-end gap-[5px]">
+                  {row.status === 'PENDING' ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => openVerify(row)}
+                        className="flex h-6 items-center gap-[4px] rounded-[7px] bg-[#0A5C36] px-2 text-[9.5px] font-bold text-white transition-colors hover:bg-[#0D7344]"
+                      >
+                        <CheckCircle2 className="size-[11px]" aria-hidden />
+                        {t('features.materialReports.verify')}
+                      </button>
+                      <button
+                        type="button"
+                        title={t('features.materialReports.requestRevision')}
+                        aria-label={t('features.materialReports.requestRevision')}
+                        onClick={() => {
+                          setRevisionReason('')
+                          setRevising(row)
+                        }}
+                        className="grid size-6 place-items-center rounded-[7px] border border-[#E7EEE3] bg-white text-[#8A6412] transition-colors hover:bg-[#FCF3DE]"
+                      >
+                        <RotateCcw className="size-[11px]" aria-hidden />
+                      </button>
+                    </>
+                  ) : (
+                    <span className="font-mono text-[9.5px] text-[#A3B4A9]">—</span>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className="flex w-full items-center justify-between border-t border-[#ECF1E9] px-4 py-[11px]">
+          <span className="text-[10.5px] text-[#96AAA0]">
+            {t('features.materialReports.footNote', {
+              defaultValue: 'Chỉ tính báo cáo của việc đã hoàn thành (BR-44).',
+            })}
+          </span>
+        </div>
+      </section>
 
       {verifying && (
         <Dialog

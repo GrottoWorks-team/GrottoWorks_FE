@@ -3,14 +3,12 @@
 import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, Clock, History, Send, CheckCircle2, XCircle, FileText, Package, AlertTriangle, Edit } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, CheckCircle2, Clock, Edit, Package, Send, XCircle } from 'lucide-react'
 import { PurchaseFormDialog } from './PurchaseFormDialog'
 import { RecordPurchaseDialog } from './RecordPurchaseDialog'
 import { PurchaseSubmitDialog } from './PurchaseSubmitDialog'
-import { PageHeader } from '@/components/shared/PageHeader'
 import { StatusTag } from '@/components/shared/StatusTag'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Dialog } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
@@ -24,6 +22,7 @@ import {
   useApproveCostOverrun,
   type StateChangeDto,
 } from '../api'
+import { isOverrunPending } from '../overrun'
 
 const TEXTAREA_CLS =
   'mt-1 w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground transition-colors focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/30'
@@ -112,267 +111,338 @@ export default function PurchaseDetailPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <Button variant="ghost" size="sm" onClick={() => navigate(-1)}>
-          <ArrowLeft className="size-4" />
-          <span>{t('features.purchases.backToList')}</span>
-        </Button>
-      </div>
+    <div>
+      <button
+        type="button"
+        onClick={() => navigate(-1)}
+        className="mb-[10px] flex items-center gap-[5px] text-[11px] font-semibold text-[#5C7468] transition-colors hover:text-[#0A5C36]"
+      >
+        <ArrowLeft className="size-[12px]" aria-hidden />
+        {t('features.purchases.backToList')}
+      </button>
 
-      <PageHeader
-        title={`${t('features.purchases.detailTitle')} #${request.id.slice(0, 8)}`}
-        sub={t('features.purchases.detailSub')}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {request.status === 'PLANNING' && isOfficer && (
-              <>
-                <Button
-                  variant="outline"
-                  id="btn-edit-purchase-request"
-                  onClick={() => setEditOpen(true)}
-                >
-                  <Edit className="size-4" />
-                  <span>{t('features.purchases.actions.edit')}</span>
-                </Button>
-                <Button
-                  id="btn-submit-purchase-request"
-                  onClick={() => setSubmitOpen(true)}
-                >
-                  <Send className="size-4" />
-                  <span>{t('features.purchases.actions.submit')}</span>
-                </Button>
-              </>
-            )}
+      <header className="mb-[16px] flex w-full flex-wrap items-end justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-[5px]">
+          <h1 className="text-[25px] font-extrabold leading-[29px] tracking-[-0.7px] text-[#0B2E1F]">
+            {t('features.purchases.detailTitle')} #{request.id.slice(0, 8)}
+          </h1>
+          <p className="max-w-[640px] text-[11px] leading-[17px] text-[#7C9287]">
+            {t('features.purchases.detailSub')}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-[8px]">
+          {request.status === 'PLANNING' && isOfficer && (
+            <>
+              <button
+                type="button"
+                id="btn-edit-purchase-request"
+                onClick={() => setEditOpen(true)}
+                className="flex h-[38px] items-center gap-[7px] rounded-[11px] border border-[#DBE5D6] bg-white px-3 text-[12px] font-semibold text-[#2C463A] transition-colors hover:bg-[#F4F8F1]"
+              >
+                <Edit className="size-[13px] text-[#3F7F5B]" aria-hidden />
+                {t('features.purchases.actions.edit')}
+              </button>
+              <button
+                type="button"
+                id="btn-submit-purchase-request"
+                onClick={() => setSubmitOpen(true)}
+                className="flex h-[38px] items-center gap-[7px] rounded-[11px] bg-[#0A5C36] px-3 text-[12px] font-bold text-white shadow-[0px_6px_14px_#0A5C362E] transition-colors hover:bg-[#0D7344] disabled:opacity-55"
+              >
+                <Send className="size-[13px] text-[#F2D07A]" aria-hidden />
+                {t('features.purchases.actions.submit')}
+              </button>
+            </>
+          )}
 
-            {request.status === 'PENDING_APPROVAL' && isParish && (
-              <>
-                <Button
-                  variant="outline"
-                  className="border-destructive/40 text-destructive hover:bg-destructive/10"
-                  onClick={() => setRejectOpen(true)}
-                >
-                  <XCircle className="size-4" />
-                  <span>{t('features.purchases.actions.reject')}</span>
-                </Button>
-                <Button onClick={() => setApproveOpen(true)}>
-                  <CheckCircle2 className="size-4" />
-                  <span>{t('features.purchases.actions.approve')}</span>
-                </Button>
-              </>
-            )}
+          {request.status === 'PENDING_APPROVAL' && isParish && (
+            <>
+              <button
+                type="button"
+                onClick={() => setRejectOpen(true)}
+                className="flex h-[38px] items-center gap-[7px] rounded-[11px] border border-[#EFCFC7] bg-[#FBEDEA] px-3 text-[12px] font-bold text-[#A33F37] transition-colors hover:bg-[#F7DDD8]"
+              >
+                <XCircle className="size-[13px]" aria-hidden />
+                {t('features.purchases.actions.reject')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setApproveOpen(true)}
+                className="flex h-[38px] items-center gap-[7px] rounded-[11px] bg-[#0A5C36] px-3 text-[12px] font-bold text-white shadow-[0px_6px_14px_#0A5C362E] transition-colors hover:bg-[#0D7344]"
+              >
+                <CheckCircle2 className="size-[13px] text-[#F2D07A]" aria-hidden />
+                {t('features.purchases.actions.approve')}
+              </button>
+            </>
+          )}
 
-            {isOfficer && (request.status === 'APPROVED' || request.status === 'BUYER_ASSIGNED') && (
-              <Button onClick={() => setRecordOpen(true)} className="flex items-center gap-2">
-                <Package className="size-4" />
-                <span>{t('features.purchases.recordAction')}</span>
-              </Button>
-            )}
-          </div>
-        }
-      />
+          {isOfficer && (request.status === 'APPROVED' || request.status === 'BUYER_ASSIGNED') && (
+            <button
+              type="button"
+              onClick={() => setRecordOpen(true)}
+              className="flex h-[38px] items-center gap-[7px] rounded-[11px] bg-[#0A5C36] px-3 text-[12px] font-bold text-white shadow-[0px_6px_14px_#0A5C362E] transition-colors hover:bg-[#0D7344]"
+            >
+              <Package className="size-[13px] text-[#F2D07A]" aria-hidden />
+              {t('features.purchases.recordAction')}
+            </button>
+          )}
+        </div>
+      </header>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* Left Column (2 cols): Info + Items */}
-        <div className="space-y-6 lg:col-span-2">
-          {/* Card Thông tin chung */}
-          <Card id="purchase-detail-info-card" className="p-6">
-            <div className="flex items-center gap-2 border-b border-border pb-3">
-              <FileText className="size-5 text-primary" />
-              <h2 className="text-base font-semibold text-foreground">
+      <div className="flex w-full flex-col items-start gap-[16px] xl:flex-row">
+        <div className="flex w-full min-w-0 flex-1 flex-col gap-[16px]">
+          {/* THÔNG TIN CHUNG */}
+          <section
+            id="purchase-detail-info-card"
+            className="w-full overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]"
+          >
+            <div className="flex w-full items-center justify-between gap-3 px-4 py-[14px]">
+              <span className="text-[9.5px] font-semibold uppercase tracking-[1.1px] text-[#8C9F94]">
                 {t('features.purchases.infoCard')}
-              </h2>
+              </span>
+              <StatusTag status={request.status} />
             </div>
-
-            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <span className="text-xs text-muted-foreground">{t('features.purchases.code')}</span>
-                <p className="lbl-mono font-semibold text-foreground">#{request.id}</p>
-              </div>
-              <div>
-                <span className="text-xs text-muted-foreground">{t('common.status')}</span>
-                <div className="mt-0.5">
-                  <StatusTag status={request.status} />
+            <div className="h-px w-full bg-[#ECF1E9]" />
+            <div className="grid w-full grid-cols-1 gap-x-4 gap-y-[12px] px-4 py-[14px] sm:grid-cols-2">
+              {[
+                {
+                  key: 'code',
+                  label: t('features.purchases.code'),
+                  value: <span className="font-mono text-[10px] text-[#233A2E]">#{request.id.toUpperCase()}</span>,
+                },
+                {
+                  key: 'area',
+                  label: t('features.purchases.area'),
+                  value: <span className="text-[11.5px] font-semibold text-[#0B2E1F]">{request.workAreaName || '—'}</span>,
+                },
+                {
+                  key: 'createdAt',
+                  label: t('features.purchases.createdAt'),
+                  value: <span className="font-mono text-[10.5px] text-[#233A2E]">{viDateTime(request.createdAt)}</span>,
+                },
+                {
+                  key: 'version',
+                  label: t('features.purchases.version'),
+                  value: <span className="font-mono text-[10.5px] text-[#233A2E]">{request.version}</span>,
+                },
+              ].map((row) => (
+                <div key={row.key} className="flex min-w-0 flex-col gap-[3px]">
+                  <span className="font-mono text-[8.5px] font-semibold uppercase tracking-[1px] text-[#97AB9E]">
+                    {row.label}
+                  </span>
+                  {row.value}
                 </div>
-              </div>
-              <div>
-                <span className="text-xs text-muted-foreground">{t('features.purchases.area')}</span>
-                <p className="font-medium text-foreground">{request.workAreaName || '—'}</p>
-              </div>
-              <div>
-                <span className="text-xs text-muted-foreground">{t('features.purchases.createdAt')}</span>
-                <p className="text-sm text-foreground">{viDateTime(request.createdAt)}</p>
-              </div>
-              <div>
-                <span className="text-xs text-muted-foreground">{t('features.purchases.version')}</span>
-                <p className="lbl-mono text-sm text-foreground">{request.version}</p>
-              </div>
-              <div className="sm:col-span-2">
-                <span className="text-xs text-muted-foreground">{t('features.purchases.reasonLabel')}</span>
-                <p className="mt-0.5 rounded-md bg-muted/40 p-3 text-sm text-foreground">
+              ))}
+              <div className="flex flex-col gap-[3px] sm:col-span-2">
+                <span className="font-mono text-[8.5px] font-semibold uppercase tracking-[1px] text-[#97AB9E]">
+                  {t('features.purchases.reasonLabel')}
+                </span>
+                <p className="rounded-[9px] bg-[#F7F9F5] p-[10px] text-[11px] leading-[17px] text-[#233A2E]">
                   {request.reason || '—'}
                 </p>
               </div>
               {request.decisionNote && (
-                <div className="sm:col-span-2">
-                  <span className="text-xs text-muted-foreground">{t('features.purchases.decisionNote')}</span>
-                  <p className="mt-0.5 rounded-md border border-border/60 bg-card p-3 text-sm text-foreground">
+                <div className="flex flex-col gap-[3px] sm:col-span-2">
+                  <span className="font-mono text-[8.5px] font-semibold uppercase tracking-[1px] text-[#97AB9E]">
+                    {t('features.purchases.decisionNote')}
+                  </span>
+                  <p className="rounded-[9px] border border-[#EDF2E9] p-[10px] text-[11px] leading-[17px] text-[#233A2E]">
                     {request.decisionNote}
                   </p>
                 </div>
               )}
             </div>
-          </Card>
+          </section>
 
-          {/* Card Danh sách Items */}
-          <Card id="purchase-detail-items-card" className="p-6">
-            <div className="flex items-center gap-2 border-b border-border pb-3">
-              <Package className="size-5 text-primary" />
-              <h2 className="text-base font-semibold text-foreground">
+          {/* DANH SÁCH VẬT TƯ ĐỀ NGHỊ */}
+          <section
+            id="purchase-detail-items-card"
+            className="w-full overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]"
+          >
+            <div className="flex w-full items-center justify-between gap-3 px-4 py-[14px]">
+              <span className="text-[9.5px] font-semibold uppercase tracking-[1.1px] text-[#8C9F94]">
                 {t('features.purchases.itemsCard')}
-              </h2>
-              <span className="text-xs text-muted-foreground">
-                ({t('features.purchases.itemsCount', { count: request.items?.length ?? 0 })})
+              </span>
+              <span className="flex w-fit items-center rounded-full bg-[#F1F6EE] px-[9px] py-1 text-[10px] font-bold text-[#4F7A61]">
+                {t('features.purchases.itemsCount', { count: request.items?.length ?? 0 })}
+              </span>
+            </div>
+            <div className="h-px w-full bg-[#ECF1E9]" />
+            <div className="flex w-full items-center gap-3 bg-[#F7F9F5] px-4 py-[10px]">
+              <span className="w-[90px] shrink-0 whitespace-nowrap font-mono text-[9px] font-semibold uppercase tracking-[1px] text-[#8C9F94]">
+                {t('features.purchases.materialCode')}
+              </span>
+              <span className="min-w-0 flex-1 whitespace-nowrap font-mono text-[9px] font-semibold uppercase tracking-[1px] text-[#8C9F94]">
+                {t('features.purchases.materialName')}
+              </span>
+              <span className="w-[80px] shrink-0 whitespace-nowrap text-right font-mono text-[9px] font-semibold uppercase tracking-[1px] text-[#8C9F94]">
+                {t('features.purchases.requestedQty')}
+              </span>
+              <span className="w-[60px] shrink-0 whitespace-nowrap font-mono text-[9px] font-semibold uppercase tracking-[1px] text-[#8C9F94]">
+                {t('features.purchases.unit')}
+              </span>
+              <span className="min-w-0 flex-1 whitespace-nowrap font-mono text-[9px] font-semibold uppercase tracking-[1px] text-[#8C9F94]">
+                {t('features.purchases.shortageOverrideReason')}
               </span>
             </div>
 
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border text-xs font-semibold text-muted-foreground">
-                    <th className="py-2.5 pr-3">{t('features.purchases.materialCode')}</th>
-                    <th className="py-2.5 pr-3">{t('features.purchases.materialName')}</th>
-                    <th className="py-2.5 pr-3 text-right">{t('features.purchases.requestedQty')}</th>
-                    <th className="py-2.5 pr-3">{t('features.purchases.unit')}</th>
-                    <th className="py-2.5">{t('features.purchases.shortageOverrideReason')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/60">
-                  {request.items && request.items.length > 0 ? (
-                    request.items.map((item) => (
-                      <tr key={item.id} className="hover:bg-muted/30">
-                        <td className="py-3 pr-3 font-mono text-xs text-foreground">{item.materialCode}</td>
-                        <td className="py-3 pr-3 font-medium text-foreground">{item.materialName}</td>
-                        <td className="py-3 pr-3 text-right tabular font-semibold text-foreground">
-                          {item.requestedQuantity}
-                        </td>
-                        <td className="py-3 pr-3 text-muted-foreground">{item.unit}</td>
-                        <td className="py-3 text-xs">
-                          {item.shortageOverrideReason ? (
-                            <div className="flex items-start gap-1 text-amber-600 dark:text-amber-400">
-                              <AlertTriangle className="size-3.5 shrink-0 mt-0.5" />
-                              <span>{item.shortageOverrideReason}</span>
-                            </div>
-                          ) : (
-                            <span className="text-muted-foreground">—</span>
-                          )}
-                        </td>
-                      </tr>
-                    ))
-                  ) : (
-                    <tr>
-                      <td colSpan={6} className="py-6 text-center text-sm text-muted-foreground">
-                        {t('features.purchases.noItems')}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
+            {request.items && request.items.length > 0 ? (
+              <ul className="flex w-full flex-col">
+                {request.items.map((item) => (
+                  <li
+                    key={item.id}
+                    className="flex w-full items-center gap-3 border-b border-[#F0F4EC] px-4 py-[11px] last:border-0"
+                  >
+                    <span className="w-[90px] shrink-0">
+                      <span className="rounded-[5px] bg-[#F3F6F1] px-[6px] py-[2px] font-mono text-[9px] font-bold text-[#52705F]">
+                        {item.materialCode}
+                      </span>
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-[11.5px] font-semibold text-[#0B2E1F]">
+                      {item.materialName}
+                    </span>
+                    <span className="w-[80px] shrink-0 text-right font-mono text-[11px] font-bold text-[#0B2E1F]">
+                      {item.requestedQuantity}
+                    </span>
+                    <span className="w-[60px] shrink-0 font-mono text-[10px] text-[#6B8175]">{item.unit}</span>
+                    <span className="flex min-w-0 flex-1 items-start gap-1 text-[10px] text-[#8A6412]">
+                      {item.shortageOverrideReason ? (
+                        <>
+                          <AlertTriangle className="mt-[1px] size-[10px] shrink-0" aria-hidden />
+                          <span className="truncate">{item.shortageOverrideReason}</span>
+                        </>
+                      ) : (
+                        <span className="text-[#A3B4A9]">—</span>
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="py-8 text-center text-[11px] text-[#A3B4A9]">{t('features.purchases.noItems')}</p>
+            )}
+
+            <div className="flex w-full items-center justify-between gap-3 border-t border-[#ECF1E9] px-4 py-[11px]">
+              <span className="text-[10.5px] text-[#96AAA0]">{t('features.purchases.estimatedCost')}</span>
+              <span className="font-mono text-[12px] font-extrabold text-[#0B2E1F]">
+                {t('features.purchases.estimatedTotal', {
+                  defaultValue: 'Tổng dự toán {{amount}}',
+                  amount: `${request.estimatedTotal.amount.toLocaleString('vi-VN')} ₫`,
+                })}
+              </span>
             </div>
-          </Card>
+          </section>
         </div>
 
-        {/* Right Column (1 col): Purchases + Timeline History F8 */}
-        <div className="space-y-6">
+        <aside className="flex w-full shrink-0 flex-col gap-[14px] xl:w-[300px]">
           {request.purchases && request.purchases.length > 0 && (
-            <Card id="purchase-purchases-card" className="p-6">
-              <div className="flex items-center gap-2 border-b border-border pb-3">
-                <Package className="size-5 text-primary" />
-                <h2 className="text-base font-semibold text-foreground">
+            <section
+              id="purchase-purchases-card"
+              className="w-full overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]"
+            >
+              <div className="flex w-full items-center justify-between gap-3 px-4 py-[14px]">
+                <span className="font-mono text-[9px] font-semibold uppercase tracking-[1.1px] text-[#8C9F94]">
                   {t('features.purchases.purchasesTitle')}
-                </h2>
+                </span>
+                <span className="flex w-fit items-center rounded-full bg-[#F1F6EE] px-[9px] py-1 text-[10px] font-bold text-[#4F7A61]">
+                  {request.purchases.length}
+                </span>
               </div>
-              <div className="mt-3 space-y-3">
+              <div className="h-px w-full bg-[#ECF1E9]" />
+              <ul className="flex w-full flex-col px-4 pb-2 pt-1">
                 {request.purchases.map((purchase) => (
-                  <div key={purchase.id} className="rounded-md border border-border/60 p-3 text-sm">
-                    <div className="flex items-center justify-between">
-                      <span className="font-semibold text-foreground">#{purchase.id.slice(0, 8)}</span>
+                  <li
+                    key={purchase.id}
+                    className="flex w-full flex-col gap-[3px] border-b border-[#F0F4EC] py-[9px] last:border-0"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[10px] font-bold text-[#52705F]">
+                        #{purchase.id.slice(0, 8)}
+                      </span>
                       <StatusTag status={purchase.status} />
                     </div>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {purchase.supplierName || '—'} · {viDate(purchase.purchaseDate)} ·{' '}
+                    <span className="font-mono text-[9px] text-[#A3B4A9]">
+                      {purchase.supplierName || '—'} · {viDate(purchase.purchaseDate)}
+                    </span>
+                    <span className="font-mono text-[10.5px] font-bold text-[#0B2E1F]">
                       {purchase.totalCost.amount.toLocaleString()} ₫
-                    </p>
-                    {purchase.costOverrun && !purchase.costOverrunApprovedBy && (
-                      <div className="mt-2 flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-status-dangerText">
-                          {t('features.purchases.overrun')}
-                        </span>
+                    </span>
+                    {isOverrunPending(request, purchase) && (
+                      <div className="mt-[3px] flex items-center justify-between gap-2">
+                        <span className="text-[9.5px] font-bold text-[#A33F37]">{t('features.purchases.overrun')}</span>
                         {isParish && (
-                          <Button
-                            size="sm"
+                          <button
+                            type="button"
                             onClick={() => onApproveOverrun(purchase.id, purchase.version)}
                             disabled={approveOverrun.isPending}
+                            className="flex h-6 items-center rounded-[7px] bg-[#0A5C36] px-2 text-[9.5px] font-bold text-white disabled:opacity-55"
                           >
                             {t('features.purchases.approveOverrun')}
-                          </Button>
+                          </button>
                         )}
                       </div>
                     )}
-                  </div>
+                  </li>
                 ))}
-              </div>
-            </Card>
+              </ul>
+            </section>
           )}
-          <Card id="purchase-history-timeline-card" className="p-6">
-            <div className="flex items-center gap-2 border-b border-border pb-3">
-              <History className="size-5 text-primary" />
-              <h2 className="text-base font-semibold text-foreground">
+
+          <section
+            id="purchase-history-timeline-card"
+            className="w-full overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]"
+          >
+            <div className="flex w-full items-center justify-between gap-3 px-4 py-[14px]">
+              <span className="font-mono text-[9px] font-semibold uppercase tracking-[1.1px] text-[#8C9F94]">
                 {t('features.purchases.historyCard')}
-              </h2>
+              </span>
+              <span className="flex w-fit items-center rounded-full bg-[#F1F6EE] px-[9px] py-1 text-[10px] font-bold text-[#4F7A61]">
+                {history.length}
+              </span>
             </div>
+            <div className="h-px w-full bg-[#ECF1E9]" />
 
             {historyLoading ? (
-              <p className="lbl-mono py-4 text-xs">{t('common.loading')}</p>
+              <p className="py-6 text-center font-mono text-[10px] text-[#8AA298]">{t('common.loading')}</p>
             ) : history.length === 0 ? (
-              <p className="py-4 text-sm text-muted-foreground">{t('features.purchases.noHistory')}</p>
+              <p className="px-4 py-6 text-center text-[10.5px] text-[#A3B4A9]">{t('features.purchases.noHistory')}</p>
             ) : (
-              <div className="relative mt-4 space-y-4 border-l-2 border-primary/20 pl-4">
+              <ul className="flex w-full flex-col px-4 pb-3 pt-2">
                 {history.map((change: StateChangeDto, idx: number) => (
-                  <div key={idx} className="relative group">
-                    <div className="absolute -left-[21px] top-1 size-2.5 rounded-full border-2 border-background bg-primary" />
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
+                  <li
+                    key={idx}
+                    className="flex w-full gap-[9px] border-b border-[#F0F4EC] py-[9px] last:border-0"
+                  >
+                    <span className="mt-[4px] grid size-[7px] shrink-0 place-items-center rounded-full bg-[#12805A]" />
+                    <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
+                      <span className="flex flex-wrap items-center gap-[4px]">
                         {change.fromStatus ? (
                           <>
                             <StatusTag status={change.fromStatus} />
-                            <span className="text-xs text-muted-foreground">→</span>
+                            <span className="text-[9px] text-[#A3B4A9]">→</span>
                           </>
                         ) : (
-                          <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] uppercase text-muted-foreground">
+                          <span className="rounded bg-[#F3F6F1] px-[5px] py-[1px] font-mono text-[8.5px] uppercase text-[#6B8175]">
                             {t('features.purchases.history.initial')}
                           </span>
                         )}
                         <StatusTag status={change.toStatus} />
-                      </div>
-
-                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <Clock className="size-3" />
-                        <span>{viDateTime(change.changedAt)}</span>
-                      </div>
-
+                      </span>
+                      <span className="flex items-center gap-[4px] font-mono text-[9px] text-[#A3B4A9]">
+                        <Clock className="size-[9px]" aria-hidden />
+                        {viDateTime(change.changedAt)}
+                      </span>
                       {change.note && (
-                        <p className="mt-1 rounded border border-border/50 bg-muted/30 p-2 text-xs text-foreground">
+                        <p className="rounded-[6px] bg-[#F7F9F5] p-[6px] text-[10px] leading-[15px] text-[#233A2E]">
                           {change.note}
                         </p>
                       )}
                     </div>
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
             )}
-          </Card>
-        </div>
+          </section>
+        </aside>
       </div>
 
       {/* Dialog Duyệt F6 */}
@@ -412,11 +482,6 @@ export default function PurchaseDetailPage() {
 
 {/* Dialog Ghi nhận mua (MO) */}
       {recordOpen && <RecordPurchaseDialog request={request} onClose={() => setRecordOpen(false)} />}
-
-      {/* Dialog Gửi duyệt F5 — BR-27 bắt buộc có lý do */}
-      {submitOpen && (
-        <PurchaseSubmitDialog request={request} onClose={() => setSubmitOpen(false)} />
-      )}
 
       {/* Dialog Chỉnh sửa F4 */}
       {editOpen && (
@@ -468,6 +533,10 @@ export default function PurchaseDetailPage() {
         </Dialog>
       )}
 
+      {/* Dialog Gửi duyệt F5 — BR-27 bắt buộc có lý do */}
+      {submitOpen && (
+        <PurchaseSubmitDialog request={request} onClose={() => setSubmitOpen(false)} />
+      )}
     </div>
   )
 }

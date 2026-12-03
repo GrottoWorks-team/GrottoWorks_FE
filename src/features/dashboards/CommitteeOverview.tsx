@@ -1,260 +1,381 @@
-// Tổng quan ban hành giáo (route /community, index route).
-// Số liệu tổng hợp: GET /api/v1/dashboards/season (Reporting, read-model theo scope).
-// Danh sách khu/cộng đoàn vẫn lấy từ ParishCoordination để hiện tên + phân công.
+// Tổng quan ban hành giáo (route /community) — frame Pen "Mùa — Dashboard Mùa (có Chart)".
+// Bố cục đúng 4 hàng của frame:
+//   KPI Strip 6 → [SỨC KHỎE MÙA & NHÂN SỰ] Row Health(2)
+//              → [VẬT TƯ & TÀI CHÍNH]      Row Supply(2)
+//              → [TIẾN ĐỘ & NHỊP HOẠT ĐỘNG] Row Activity(2)
+// Nguồn số (tất cả đều là API thật):
+//   GET /dashboards/season       → nhiệm vụ/khu, readiness, volunteers
+//   GET /reports/materials       → tiến độ vật tư theo khu
+//   GET /reports/purchases       → đã chi (totals.actualCost)
+//   GET /seasons                 → ngân sách mùa
+//   GET /users, /communities     → nhân sự theo cộng đoàn
+// Chart "Nhịp hoạt động 7 ngày" chưa có nguồn → thẻ "chưa có API", không vẽ số ước lượng.
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
+import { CalendarRange, CircleCheck, Layers, MapPin, TrendingUp, Users } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
-import { StatCard } from '@/components/shared/StatCard'
-import { DataTable } from '@/components/shared/DataTable'
 import { EmptyState } from '@/components/shared/EmptyState'
-import { ErrorState } from '@/components/shared/ErrorState'
-import { StatusTag } from '@/components/shared/StatusTag'
-import { Card } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
 import { useSeasonContext } from '@/features/season/season-context'
+import { useOperationalReport } from '@/features/reports/api'
+import { useUsers } from '@/features/users/api'
+import { formatVnd } from '@/lib/format'
 import { useDashboardData, useSeasonDashboard } from './api'
-import type { WorkArea } from '@/types'
+import {
+  BarRows,
+  ChartCard,
+  KpiStrip,
+  NoApiCard,
+  PercentRing,
+  SectionLabel,
+  StackedColumns,
+  type RowDatum,
+} from './components/Charts'
+
+/** Rút gọn tiền cho ô KPI hẹp của Pen — đơn vị đọc từ i18n, không viết cứng. */
+function useCompactVnd() {
+  const { t } = useTranslation()
+  return (value: number): string => {
+    if (value >= 1_000_000_000) {
+      return t('features.dashboards.compactBillion', { n: Math.round(value / 1_000_000_000) })
+    }
+    if (value >= 1_000_000) {
+      return t('features.dashboards.compactMillion', { n: Math.round(value / 1_000_000) })
+    }
+    if (value >= 1_000) return t('features.dashboards.compactThousand', { n: Math.round(value / 1_000) })
+    return String(Math.round(value))
+  }
+}
 
 export default function CommitteeOverview() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { season } = useSeasonContext()
-  const { areas, coverage, communities, userNameById, isPending } = useDashboardData({
-    withCommunities: true,
-  })
-  const { data: dashboard, isPending: dashboardPending, isError: dashboardError, refetch: refetchDashboard } = useSeasonDashboard(season?.id)
+  const { areas, coverage, communities, isPending } = useDashboardData({ withCommunities: true })
+  const { data: dashboard, isPending: dashboardPending } = useSeasonDashboard(season?.id)
+  // Nhân sự theo cộng đoàn: đếm tài khoản thật theo `communityId` của /users.
+  const { data: users = [] } = useUsers({ withSkills: false })
+  const materialsReport = useOperationalReport('materials', season?.id)
+  const purchasesReport = useOperationalReport('purchases', season?.id)
+
   const summary = dashboard?.summary
+  const compactVnd = useCompactVnd()
+  const budget = season?.budget ?? 0
+  const spent = Number(purchasesReport.data?.totals?.actualCost ?? 0) || 0
+  const budgetPercent = budget > 0 ? (spent / budget) * 100 : 0
 
-  // "Cả mùa tắc ở đâu": khu thiếu người lên đầu, cùng số vai thiếu thì tiến độ thấp trước.
-  const riskRows = useMemo(() => {
-    const progressById = new Map((dashboard?.workAreas ?? []).map((row) => [row.workAreaId, row]))
-    return areas
-      .map((a) => ({
-        id: a.id,
-        name: a.name,
-        missingLeader: !a.leaderId,
-        missingMaterialOfficer: !a.officerId,
-        progress: progressById.get(a.id)?.progressPercent,
-      }))
-      .sort((x, y) => {
-        const xIssues = Number(x.missingLeader) + Number(x.missingMaterialOfficer)
-        const yIssues = Number(y.missingLeader) + Number(y.missingMaterialOfficer)
-        return yIssues - xIssues || (x.progress ?? 101) - (y.progress ?? 101)
-      })
-  }, [areas, dashboard])
+  // ── Tiến độ vật tư theo khu: mỗi khu một thanh, xanh = mặt hàng đã đủ ────────
+  const areaMaterialRows = useMemo<RowDatum[]>(() => {
+    const byArea = new Map<string, { total: number; covered: number }>()
+    for (const row of materialsReport.data?.rows ?? []) {
+      const required = Number(row.required ?? 0) || 0
+      if (required <= 0) continue
+      const name = String(row.workArea ?? '—')
+      const acc = byArea.get(name) ?? { total: 0, covered: 0 }
+      acc.total += 1
+      if ((Number(row.confirmedAvailable ?? 0) || 0) >= required) acc.covered += 1
+      byArea.set(name, acc)
+    }
+    return [...byArea.entries()].map(([label, v]) => ({
+      label,
+      value: v.total,
+      filled: v.covered,
+      display: `${v.covered}/${v.total}`,
+    }))
+  }, [materialsReport.data])
 
-  const columns = useMemo(
-    () => [
-      {
-        key: 'name',
-        header: t('features.tasks.area'),
-        render: (a: WorkArea) => <span className="font-semibold">{a.name}</span>,
-      },
-      {
-        key: 'status',
-        header: t('common.status'),
-        render: (a: WorkArea) => <StatusTag status={a.status} />,
-      },
-      {
-        key: 'leader',
-        header: t('features.areas.leader'),
-        render: (a: WorkArea) => userNameById.get(a.leaderId) ?? '—',
-      },
-      {
-        key: 'officer',
-        header: t('features.areas.officer'),
-        render: (a: WorkArea) => userNameById.get(a.officerId) ?? '—',
-      },
-    ],
-    [t, userNameById],
-  )
+  // ── Nhân sự theo cộng đoàn: số khu + số tài khoản (đếm từ /users) ────────────
+  const peopleRows = useMemo<RowDatum[]>(() => {
+    const counts = new Map<string, number>()
+    for (const user of users) {
+      if (!user.communityId) continue
+      counts.set(user.communityId, (counts.get(user.communityId) ?? 0) + 1)
+    }
+    return communities.map((community) => {
+      const areaCount = areas.filter((a) => a.communityId === community.id).length
+      const people = counts.get(community.id) ?? 0
+      return {
+        label: community.name,
+        sub: t('features.dashboards.chartCommunityRow', {
+          areas: areaCount,
+          people,
+          defaultValue: '{{areas}} khu · {{people}} tài khoản',
+        }),
+        value: people,
+        display: String(people),
+        tone: areaCount > 0 ? ('accent' as const) : ('muted' as const),
+      }
+    })
+  }, [areas, communities, t, users])
 
-  const communityRows = useMemo(
+  // ── Nhiệm vụ theo khu: cột chồng xong (xanh) / đang mở (vàng) ───────────────
+  const tasksByArea = useMemo(
     () =>
-      communities.map((c) => ({
-        id: c.id,
-        name: c.name,
-        count: areas.filter((a) => a.communityId === c.id).length,
+      (dashboard?.workAreas ?? []).map((area) => ({
+        label: area.name,
+        done: area.completed,
+        open: Math.max(0, area.tasks - area.completed),
       })),
-    [communities, areas],
+    [dashboard],
   )
+  const tasksFoot = useMemo(() => {
+    const list = dashboard?.workAreas ?? []
+    if (list.length === 0) return undefined
+    return t('features.dashboards.chartTasksByAreaFoot', {
+      done: list.reduce((sum, a) => sum + a.completed, 0),
+      total: list.reduce((sum, a) => sum + a.tasks, 0),
+    })
+  }, [dashboard, t])
+
+  // ── Độ sẵn sàng: 5 tiêu chí của Pen, mỗi tiêu chí đúng/sai từ dữ liệu thật ──
+  const criteria = useMemo(() => {
+    const ready = summary?.readiness
+    const list = [
+      { label: t('features.dashboards.criteriaLeader'), ok: areas.length > 0 && coverage.missingLeader === 0 },
+      { label: t('features.dashboards.criteriaOfficer'), ok: areas.length > 0 && coverage.missingMaterialOfficer === 0 },
+      {
+        label: t('features.dashboards.criteriaReady'),
+        ok: (ready?.ready ?? 0) > 0 && (summary?.workAreas ?? 0) === ready?.ready,
+      },
+      { label: t('features.dashboards.criteriaMandatory'), ok: (ready?.failedMandatoryItems ?? 0) === 0 && (ready?.ready ?? 0) > 0 },
+      { label: t('features.dashboards.criteriaCommunity'), ok: (dashboard?.communities ?? []).length > 0 },
+    ]
+    return {
+      rows: list.map<RowDatum>((item) => ({
+        label: item.label,
+        value: 1,
+        filled: item.ok ? 1 : 0,
+        display: item.ok ? t('features.dashboards.chartPass') : t('features.dashboards.chartFail'),
+      })),
+      ok: list.filter((item) => item.ok).length,
+      total: list.length,
+    }
+  }, [areas.length, coverage, dashboard, summary, t])
+  const readinessPercent = criteria.total ? (criteria.ok / criteria.total) * 100 : 0
+
+  const progressPercent = summary?.tasks.progressPercent ?? 0
+  const readyAreas = summary?.readiness.ready ?? 0
+  const areaTotal = summary?.workAreas ?? coverage.total
+
+  const kpis = [
+    {
+      label: t('features.dashboards.kpiInSeason'),
+      value: String(coverage.total),
+      hint: t('features.dashboards.kpiSettingUp'),
+      icon: <MapPin />,
+    },
+    {
+      label: t('features.dashboards.kpiMissingLeader'),
+      value: String(coverage.missingLeader),
+      hint: coverage.missingLeader ? t('features.dashboards.kpiNeedPerson') : t('features.dashboards.kpiAllAssigned'),
+      tone: coverage.missingLeader ? ('danger' as const) : undefined,
+      icon: <Users />,
+    },
+    {
+      label: t('features.dashboards.kpiMissingOfficer'),
+      value: String(coverage.missingMaterialOfficer),
+      hint: coverage.missingMaterialOfficer
+        ? t('features.dashboards.kpiNeedPerson')
+        : t('features.dashboards.kpiAllAssigned'),
+      tone: coverage.missingMaterialOfficer ? ('danger' as const) : undefined,
+      icon: <Layers />,
+    },
+    {
+      label: t('features.dashboards.kpiStaffed'),
+      value: String(coverage.fullyStaffed),
+      hint: t('features.dashboards.kpiReadyToBuild'),
+      icon: <CircleCheck />,
+    },
+    {
+      label: t('features.dashboards.kpiReadiness'),
+      value: `${Math.round(progressPercent)}%`,
+      hint: t('features.dashboards.kpiReadyAreas', { ready: readyAreas, total: areaTotal }),
+      icon: <TrendingUp />,
+    },
+    {
+      label: t('features.dashboards.kpiBudget'),
+      value: budget > 0 ? compactVnd(budget) : '—',
+      hint: budget > 0 ? t('features.dashboards.kpiBudgetSpent', { spent: compactVnd(spent) }) : t('features.dashboards.chartBudgetEmpty'),
+      icon: <CalendarRange />,
+    },
+  ]
+
+  if (isPending) {
+    return (
+      <div>
+        <PageHeader title={t('features.dashboards.committeeTitle')} sub={t('features.dashboards.committeeSub')} />
+        <p className="py-10 text-center font-mono text-xs text-[#8AA298]">{t('common.loading')}</p>
+      </div>
+    )
+  }
+
+  if (!season) {
+    return (
+      <div>
+        <PageHeader title={t('features.dashboards.committeeTitle')} sub={t('features.dashboards.committeeSub')} />
+        <div className="rounded-[16px] border border-[#E3EAE0] bg-white">
+          <EmptyState text={t('features.dashboards.noSeason')} />
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div>
       <PageHeader
         title={t('features.dashboards.committeeTitle')}
-        finding={t('features.dashboards.committeeFinding', {
-          missing: coverage.total - coverage.fullyStaffed,
-          total: coverage.total,
-        })}
-        sub={season?.name ?? t('features.dashboards.noSeason')}
+        sub={season.name}
         actions={
-          season && (
-            <Button variant="outline" onClick={() => navigate('/community/areas')}>
-              {t('features.dashboards.viewAllAreas')}
-            </Button>
-          )
+          <button
+            type="button"
+            onClick={() => navigate('/community/areas')}
+            className="flex h-[36px] items-center rounded-[11px] border border-[#DBE5D6] bg-white px-3 text-[11.5px] font-semibold text-[#2C463A] transition-colors hover:bg-[#F4F8F1]"
+          >
+            {t('features.dashboards.viewAllAreas')}
+          </button>
         }
       />
 
-      {isPending ? (
-        <p className="lbl-mono">{t('common.loading')}</p>
-      ) : !season ? (
-        <EmptyState text={t('features.dashboards.noSeason')} />
-      ) : (
-        <div className="space-y-6">
-          <div className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard label={t('features.dashboards.areasInSeason')} value={coverage.total} />
-            <StatCard
-              label={t('features.dashboards.missingLeader')}
-              value={coverage.missingLeader}
-              tone={coverage.missingLeader ? 'alert' : 'ok'}
-            />
-            <StatCard
-              label={t('features.dashboards.missingMaterialOfficer')}
-              value={coverage.missingMaterialOfficer}
-              tone={coverage.missingMaterialOfficer ? 'warn' : 'ok'}
-            />
-            <StatCard
-              label={t('features.dashboards.fullyStaffed')}
-              value={coverage.fullyStaffed}
-              tone={coverage.fullyStaffed === coverage.total ? 'ok' : 'warn'}
-            />
-          </div>
+      <div className="flex w-full flex-col gap-[16px]">
+        <KpiStrip items={kpis} />
 
-          <Card className="p-5">
-            <p className="lbl-mono mb-3">{t('features.dashboards.riskTableTitle')}</p>
-            {riskRows.length === 0 ? (
-              <EmptyState text={t('features.dashboards.noAreas')} className="py-6" />
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-border bg-gw-tableHead text-left">
-                      <th scope="col" className="px-3 py-2 font-semibold text-primary">
-                        {t('features.tasks.area')}
-                      </th>
-                      <th scope="col" className="px-3 py-2 font-semibold text-primary">
-                        {t('features.dashboards.missingRoles')}
-                      </th>
-                      <th scope="col" className="px-3 py-2 text-right font-semibold text-primary">
-                        {t('features.dashboards.progress')}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {riskRows.map((row) => (
-                      <tr key={row.id} className="border-b border-border/60 last:border-0">
-                        <td className="px-3 py-2 font-semibold text-foreground">{row.name}</td>
-                        <td className="px-3 py-2">
-                          {row.missingLeader || row.missingMaterialOfficer ? (
-                            <span className="text-xs font-medium text-status-pendingText">
-                              {[
-                                row.missingLeader ? t('features.dashboards.missingLeader') : null,
-                                row.missingMaterialOfficer
-                                  ? t('features.dashboards.missingMaterialOfficer')
-                                  : null,
-                              ]
-                                .filter(Boolean)
-                                .join(' · ')}
-                            </span>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">
-                              {t('features.dashboards.staffed')}
-                            </span>
-                          )}
-                        </td>
-                        <td className="tabular px-3 py-2 text-right">
-                          {typeof row.progress === 'number' ? `${Math.round(row.progress)}%` : '—'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+        <SectionLabel note={t('features.dashboards.sectionHealthSeasonNote')}>
+          {t('features.dashboards.sectionHealthSeason')}
+        </SectionLabel>
+        <div className="grid w-full gap-[14px] xl:grid-cols-2">
+          <ChartCard
+            id="season-chart-readiness"
+            title={t('features.dashboards.chartReadyTitle')}
+            sub={t('features.dashboards.chartReadyCriteriaSub', { ok: criteria.ok, total: criteria.total })}
+          >
+            {/* Vòng cố định 110px (shrink-0), cột tiêu chí min-w-0 flex-1 nên luôn
+                nằm trong thẻ; track trong BarRows co theo bề ngang còn lại. */}
+            <div className="flex w-full items-center gap-[18px]">
+              <PercentRing
+                percent={readinessPercent}
+                label={t('features.dashboards.ringReady')}
+                size={110}
+                ariaLabel={t('features.dashboards.chartReadyTitle')}
+              />
+              <div className="min-w-0 flex-1">
+                <BarRows
+                  rows={criteria.rows}
+                  max={1}
+                  trackWidth={150}
+                  trackHeight={13}
+                  valueWidth={56}
+                  ariaLabel={t('features.dashboards.chartReadyTitle')}
+                />
               </div>
-            )}
-          </Card>
-
-          <Card className="p-5">
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <p className="lbl-mono">{t('features.dashboards.areaList')}</p>
-              <Button variant="ghost" size="sm" onClick={() => navigate('/community/areas')}>
-                {t('features.dashboards.viewAllAreas')}
-              </Button>
             </div>
-            <DataTable
-              rows={areas}
-              columns={columns}
-              pageSize={10}
-              emptyText={t('common.empty')}
+          </ChartCard>
+
+          <ChartCard
+            id="season-chart-people"
+            title={t('features.dashboards.chartPeopleByCommunityTitle')}
+            sub={t('features.dashboards.chartPeopleByCommunitySubCount', {
+              n: communities.length,
+              defaultValue: '{{n}} cộng đoàn tham gia mùa',
+            })}
+          >
+            <BarRows
+              rows={peopleRows}
+              trackWidth={150}
+              trackHeight={13}
+              valueWidth={56}
+              emptyLabel={t('common.empty')}
+              ariaLabel={t('features.dashboards.chartPeopleByCommunityTitle')}
             />
-          </Card>
-
-          <div className="grid gap-6 xl:grid-cols-2">
-            <Card className="p-5">
-              <p className="lbl-mono mb-3">{t('features.dashboards.communityCoverage')}</p>
-              {communityRows.length === 0 ? (
-                <EmptyState text={t('common.empty')} className="py-6" />
-              ) : (
-                <ul className="space-y-2">
-                  {communityRows.map((c) => (
-                    <li key={c.id} className="flex items-center justify-between gap-3 text-sm">
-                      <span className="font-semibold text-foreground">{c.name}</span>
-                      <span className="tabular text-muted-foreground">
-                        {c.count} {t('features.dashboards.areaUnit')}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-
-            <Card className="p-5">
-              <p className="lbl-mono mb-3">{t('features.dashboards.summaryTitle')}</p>
-              {dashboardError ? (
-                <ErrorState compact onRetry={() => void refetchDashboard()} />
-              ) : dashboardPending || !summary ? (
-                <EmptyState text={t('common.loading')} className="py-6" />
-              ) : (
-                <dl className="space-y-2 text-sm">
-                  <div className="flex items-center justify-between gap-3">
-                    <dt className="text-muted-foreground">{t('features.dashboards.taskProgress')}</dt>
-                    <dd className="tabular font-semibold text-foreground">
-                      {summary.tasks.completed}/{summary.tasks.total} ·{' '}
-                      {Math.round(summary.tasks.progressPercent)}%
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <dt className="text-muted-foreground">{t('features.dashboards.shortageMaterials')}</dt>
-                    <dd className="tabular font-semibold text-foreground">
-                      {summary.materials.linesWithShortage}/{summary.materials.lines}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <dt className="text-muted-foreground">{t('features.dashboards.pendingPurchases')}</dt>
-                    <dd className="tabular font-semibold text-foreground">
-                      {summary.purchases.pendingApproval}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <dt className="text-muted-foreground">{t('features.dashboards.readyAreas')}</dt>
-                    <dd className="tabular font-semibold text-foreground">
-                      {summary.readiness.ready}/{summary.workAreas}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <dt className="text-muted-foreground">{t('features.dashboards.approvedHours')}</dt>
-                    <dd className="tabular font-semibold text-foreground">
-                      {summary.volunteers.approvedHours}
-                    </dd>
-                  </div>
-                </dl>
-              )}
-            </Card>
-          </div>
+          </ChartCard>
         </div>
-      )}
+
+        <SectionLabel note={t('features.dashboards.sectionSupplyNote')}>
+          {t('features.dashboards.sectionSupply')}
+        </SectionLabel>
+        <div className="grid w-full gap-[14px] xl:grid-cols-2">
+          <ChartCard
+            id="season-chart-materials"
+            title={t('features.dashboards.chartAreaMaterialsTitle')}
+            sub={t('features.dashboards.chartAreaMaterialsSub')}
+            legend={[
+              { label: t('features.dashboards.chartAreaMaterialsLegendEnough'), color: '#1B6B45' },
+              { label: t('features.dashboards.chartAreaMaterialsLegendShort'), color: '#E9B949' },
+            ]}
+          >
+            <BarRows
+              rows={areaMaterialRows}
+              trackWidth={150}
+              trackHeight={13}
+              valueWidth={56}
+              emptyLabel={materialsReport.isPending ? t('common.loading') : t('common.empty')}
+              ariaLabel={t('features.dashboards.chartAreaMaterialsTitle')}
+            />
+          </ChartCard>
+
+          <ChartCard
+            id="season-chart-budget"
+            title={t('features.dashboards.chartBudgetTitle')}
+            sub={
+              budget > 0
+                ? t('features.dashboards.chartBudgetAllocated', {
+                    value: formatVnd(budget),
+                    defaultValue: '{{value}} đã phân bổ',
+                  })
+                : t('features.dashboards.chartBudgetEmpty')
+            }
+          >
+            <PercentRing
+              percent={budgetPercent}
+              label={t('features.dashboards.chartSpent')}
+              size={112}
+              stacked
+              ariaLabel={t('features.dashboards.chartBudgetTitle')}
+              legend={
+                budget > 0
+                  ? [
+                      { label: t('features.dashboards.chartSpent'), value: formatVnd(spent), tone: 'dark' as const },
+                      {
+                        label: t('features.dashboards.chartRemaining'),
+                        value: formatVnd(Math.max(0, budget - spent)),
+                        tone: 'light' as const,
+                      },
+                    ]
+                  : undefined
+              }
+            />
+          </ChartCard>
+        </div>
+
+        <SectionLabel note={t('features.dashboards.sectionActivityNote')}>
+          {t('features.dashboards.sectionActivity')}
+        </SectionLabel>
+        <div className="grid w-full gap-[14px] xl:grid-cols-2">
+          <ChartCard
+            id="season-chart-tasks"
+            title={t('features.dashboards.chartTasksByAreaTitle')}
+            sub={t('features.dashboards.chartTasksByAreaSub')}
+            legend={[
+              { label: t('features.dashboards.chartTasksLegendDone'), color: '#1B6B45' },
+              { label: t('features.dashboards.chartTasksLegendOpen'), color: '#E9B949' },
+            ]}
+          >
+            <StackedColumns
+              data={tasksByArea}
+              foot={tasksFoot}
+              emptyLabel={dashboardPending ? t('common.loading') : t('common.empty')}
+              ariaLabel={t('features.dashboards.chartTasksByAreaTitle')}
+            />
+          </ChartCard>
+
+          <NoApiCard
+            id="season-chart-activity"
+            title={t('features.dashboards.chartActivityTitle')}
+            sub={t('features.dashboards.chartActivitySub')}
+            message={t('features.dashboards.noApiSeries')}
+            hint={t('features.dashboards.noApiSeriesHint')}
+          />
+        </div>
+      </div>
     </div>
   )
 }

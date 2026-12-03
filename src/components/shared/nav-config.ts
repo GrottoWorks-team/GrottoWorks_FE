@@ -77,7 +77,8 @@ export const NAV: Record<Role, NavGroup[]> = {
   ],
   LEADER: [
     {
-      section: '',
+      // Pen "Khu — *" đặt cả nhóm dưới tiêu đề "Khu vực của tôi".
+      section: 'nav.section.myArea',
       items: [
         { label: 'nav.leader.dashboard', to: '/leader', icon: 'dashboard' },
                 { label: 'nav.leader.tasks', to: '/leader/tasks', icon: 'tasks' },
@@ -99,7 +100,7 @@ export const NAV: Record<Role, NavGroup[]> = {
   ],
   MATERIAL_OFFICER: [
     {
-      section: '',
+      section: 'nav.section.overview',
       items: [
         { label: 'nav.material-officer.dashboard', to: '/material-officer', icon: 'dashboard' },
         { label: 'nav.material-officer.material-needs', to: '/material-officer/material-needs', icon: 'cart' },
@@ -111,7 +112,14 @@ export const NAV: Record<Role, NavGroup[]> = {
         { label: 'nav.material-officer.support-materials', to: '/material-officer/support-materials', icon: 'lifebuoy' },
         { label: 'nav.material-officer.support', to: '/material-officer/support', icon: 'lifebuoy' },
         { label: 'nav.material-officer.categories', to: '/material-officer/categories', icon: 'tags' },
+        // Danh mục chuẩn (danh sách vật tư) — Pen không vẽ mục này trong menu
+        // nhưng màn vẫn tồn tại và cần lối vào.
         { label: 'nav.material-officer.materials', to: '/material-officer/materials', icon: 'materials' },
+      ],
+    },
+    {
+      section: 'nav.section.materials',
+      items: [
         {
           label: 'nav.material-officer.purchases',
           to: '/material-officer/purchases',
@@ -135,7 +143,7 @@ export const NAV: Record<Role, NavGroup[]> = {
   ],
   PARISH: [
     {
-      section: '',
+      section: 'nav.section.overview',
       items: [
         { label: 'nav.parish.dashboard', to: '/parish', icon: 'dashboard' },
         // Hub duy nhất cho giáo xứ: tab Giáo xứ / Cộng đoàn / Mùa Giáng sinh /
@@ -144,6 +152,11 @@ export const NAV: Record<Role, NavGroup[]> = {
         // và "mùa Giáng sinh" (12/11/2026 — ADMIN chỉ xem, mùa nằm trong hub).
         { label: 'nav.parish.communities', to: '/parish/communities', icon: 'church' },
         { label: 'nav.parish.accounts', to: '/parish/accounts', icon: 'accounts' },
+      ],
+    },
+    {
+      section: 'nav.section.settings',
+      items: [
         { label: 'nav.parish.categories', to: '/parish/categories', icon: 'tags' },
         // 03/12/2026 (3D giai đoạn C): catalog mẫu model .glb dùng cho trình dựng — ADMIN quản lý.
         { label: 'nav.parish.templates', to: '/parish/templates', icon: 'boxes' },

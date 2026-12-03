@@ -1,9 +1,10 @@
-// API hooks cho Bản đồ mặt bằng giáo xứ.
-//
-// ⚠️ TẠM THỜI (FE-only): BE chưa có endpoint `/parishMaps` và chưa có API cập
-// nhật toạ độ work area → metadata bản đồ + toạ độ ghim khu lưu ở localStorage
-// qua `localStore`. Ảnh mặt bằng vẫn nằm ở IndexedDB (`lib/blobStore.ts`).
-// Khi BE bổ sung endpoint: thay `mapStore.*` bằng `api(...)` (giữ hook surface).
+// API hooks cho Bản đồ mặt bằng giáo xứ — TOÀN BỘ đọc/ghi qua BE:
+//   GET  /api/v1/parishes/{parishId}/map  → { imageFileId, fileName, updatedAt }
+//   PUT  /api/v1/parishes/{parishId}/map  → lưu file trên kho đám mây + metadata
+//   PATCH /api/v1/work-areas/{areaId}     → mapX/mapY (0..1), cả hai null = bỏ ghim
+// Ảnh tải lên qua dịch vụ tệp của BE (`uploadFileViaGateway`), không còn IndexedDB.
+// `localStore` chỉ còn để dọn metadata cũ (bản ghi không phải GUID tệp thật).
+// Cả hai endpoint bản đồ chỉ mở cho ADMIN/PARISH — vai khác nhận 403 và hook trả null.
 //
 // Mọi hook nhận `parishId` vì ADMIN quản lý nhiều giáo xứ — mỗi giáo xứ có
 // bản đồ + ghim riêng. Không truyền → rơi về giáo xứ trong hồ sơ người dùng.

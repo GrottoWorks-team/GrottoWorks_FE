@@ -1,30 +1,25 @@
 // Màn hình Tổng hợp nhu cầu mua vật tư mùa vụ (/material-officer/material-needs)
 // E5: GET /api/v1/seasons/{seasonId}/material-needs (PARISH, LEADER, MO)
+// Bố cục/màu/cỡ chữ theo bản thiết kế Pen "Vật tư — Tổng Hợp Nhu Cầu".
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  AlertCircle,
-  AlertTriangle,
-  ChevronLeft,
-  ChevronRight,
-  Filter,
-  Layers,
-  ShoppingBag,
-} from 'lucide-react'
+import { AlertCircle, ChevronLeft, ChevronRight, FileDown, ShoppingBag } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
-import { EmptyState } from '@/components/shared/EmptyState'
 import { Button } from '@/components/ui/button'
-import {
-  useSeasonMaterialNeeds,
-  useMaterialCatalog,
-} from '../api'
+import { exportCsv } from '@/lib/csv'
+import { cn } from '@/lib/utils'
+import { useSeasonMaterialNeeds, useMaterialCatalog } from '../api'
 import { useSeasons } from '@/features/season/api'
 import { useSeasonContext } from '@/features/season/season-context'
 import { useAreas } from '@/features/areas/api'
 import i18n from '@/lib/i18n'
 
 const SELECT_CLS =
-  'flex h-9 rounded-md border border-border bg-card px-2.5 py-1 text-xs text-foreground transition-colors focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/30'
+  'h-8 rounded-[9px] border border-[#DBE5D6] bg-[#F7F9F5] px-2.5 text-[10.5px] text-[#2C463A] focus-visible:outline-none focus-visible:border-[#0A5C36]'
+const CARD =
+  'w-full overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]'
+const RULE = 'h-px w-full bg-[#ECF1E9]'
+const TH = 'font-mono text-[9px] font-semibold uppercase tracking-[1px] text-[#8C9F94]'
 
 export default function SeasonMaterialNeedsPage() {
   const { t } = useTranslation()
@@ -59,264 +54,209 @@ export default function SeasonMaterialNeedsPage() {
   const catalogMaterials = catalogResult?.data || []
 
   // Material needs query (E5)
-  const {
-    data: needsResult,
-    isPending,
-    isError,
-    refetch,
-  } = useSeasonMaterialNeeds(
-    currentSeasonId,
-    {
-      page,
-      size: pageSize,
-      workAreaId: selectedWorkArea || undefined,
-      materialId: selectedMaterial || undefined,
-    }
-  )
+  const { data: needsResult, isPending, isError, refetch } = useSeasonMaterialNeeds(currentSeasonId, {
+    page,
+    size: pageSize,
+    workAreaId: selectedWorkArea || undefined,
+    materialId: selectedMaterial || undefined,
+  })
 
   const rows = needsResult?.data || []
-  const pageInfo = needsResult?.page || {
-    page: 1,
-    size: pageSize,
-    totalItems: 0,
-    totalPages: 1,
+  const pageInfo = needsResult?.page || { page: 1, size: pageSize, totalItems: 0, totalPages: 1 }
+
+  const totalAreasInNeeds = useMemo(() => new Set(rows.map((r) => r.workAreaId)).size, [rows])
+
+  const onExport = () => {
+    exportCsv(
+      'grottoworks-tong-hop-nhu-cau.csv',
+      rows.map((row) => ({
+        [t('features.needs.colWorkArea', { defaultValue: 'Khu vực công tác' })]: row.workAreaName,
+        [t('features.needs.colMaterial', { defaultValue: 'Vật tư danh mục' })]: row.materialName,
+        [t('features.needs.colUnit', { defaultValue: 'ĐVT' })]: row.unit,
+        [t('features.needs.colRequired', { defaultValue: 'Tổng nhu cầu' })]: row.required,
+        [t('features.needs.colShortage', { defaultValue: 'Số lượng cần mua thêm' })]: row.shortage,
+      })),
+    )
   }
 
-  // Summary counts
-  const totalAreasInNeeds = useMemo(() => {
-    return new Set(rows.map((r) => r.workAreaId)).size
-  }, [rows])
-
   return (
-    <div className="space-y-6">
+    <div>
       <PageHeader
         title={t('features.needs.title', { defaultValue: 'Tổng hợp nhu cầu mua vật tư mùa vụ' })}
-        sub={t('features.needs.sub', {
-          defaultValue:
-            i18n.t('features.materials.needsSub'),
-        })}
+        sub={t('features.needs.sub', { defaultValue: i18n.t('features.materials.needsSub') })}
+        actions={
+          <>
+            <select
+              value={selectedSeason || currentSeasonId}
+              onChange={(e) => {
+                setSelectedSeason(e.target.value)
+                setSelectedWorkArea('')
+                setPage(1)
+              }}
+              className={SELECT_CLS}
+              aria-label={t('features.needs.filterSeason', { defaultValue: 'Lọc theo mùa vụ' })}
+            >
+              {seasons.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+            <select
+              value={selectedWorkArea}
+              onChange={(e) => {
+                setSelectedWorkArea(e.target.value)
+                setPage(1)
+              }}
+              className={SELECT_CLS}
+              aria-label={t('features.needs.filterWorkArea', { defaultValue: 'Lọc theo khu vực' })}
+            >
+              <option value="">{t('features.needs.allWorkAreas', { defaultValue: 'Tất cả khu vực' })}</option>
+              {areas.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+            <select
+              value={selectedMaterial}
+              onChange={(e) => {
+                setSelectedMaterial(e.target.value)
+                setPage(1)
+              }}
+              className={SELECT_CLS}
+              aria-label={t('features.needs.filterMaterial', { defaultValue: 'Lọc theo vật tư' })}
+            >
+              <option value="">{t('features.needs.allMaterials', { defaultValue: 'Tất cả vật tư' })}</option>
+              {catalogMaterials.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.code} - {m.name}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={onExport}
+              disabled={rows.length === 0}
+              className="flex h-[38px] items-center gap-[7px] rounded-[11px] border border-[#DBE5D6] bg-white px-3 transition-colors hover:bg-[#F4F8F1] disabled:opacity-55"
+            >
+              <FileDown className="size-[13px] text-[#3F7F5B]" aria-hidden />
+              <span className="text-[12px] font-semibold text-[#2C463A]">
+                {t('features.materials.exportCsv', { defaultValue: 'Xuất CSV' })}
+              </span>
+            </button>
+          </>
+        }
       />
 
-      {/* Summary KPI Badges */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        <div className="flex items-center gap-3 rounded-lg border border-border/80 bg-card p-3">
-          <div className="flex size-10 items-center justify-center rounded-md bg-brand-pine/10 text-brand-pine">
-            <ShoppingBag className="size-5" />
-          </div>
-          <div>
-            <div className="text-xs text-muted-foreground">
-              {t('features.needs.statTotalItems', { defaultValue: 'Mặt hàng thiếu' })}
-            </div>
-            <div className="text-xl font-bold text-foreground">{pageInfo.totalItems}</div>
-          </div>
+      <section id="mo-needs-card" className={CARD}>
+        <div className="flex w-full items-center justify-between gap-3 px-4 py-[14px]">
+          <span className="text-[9.5px] font-semibold uppercase tracking-[1.1px] text-[#8C9F94]">
+            {t('features.needs.cardHead', { defaultValue: 'Mặt hàng cần mua' })}
+          </span>
+          <span className="flex w-fit items-center rounded-full bg-[#F1F6EE] px-[9px] py-1 text-[10px] font-bold text-[#4F7A61]">
+            {t('features.needs.itemsCount', { defaultValue: '{{count}} mặt hàng', count: pageInfo.totalItems })}
+          </span>
+        </div>
+        <div className={RULE} />
+        <div className="flex w-full items-center gap-3 bg-[#F7F9F5] px-4 py-[10px]">
+          <span className={cn(TH, 'min-w-0 flex-1')}>
+            {t('features.needs.colWorkArea', { defaultValue: 'Khu vực công tác' })}
+          </span>
+          <span className={cn(TH, 'min-w-0 flex-1')}>
+            {t('features.needs.colMaterial', { defaultValue: 'Vật tư danh mục' })}
+          </span>
+          <span className={cn(TH, 'w-[70px] shrink-0')}>{t('features.needs.colUnit', { defaultValue: 'ĐVT' })}</span>
+          <span className={cn(TH, 'w-[110px] shrink-0 text-right')}>
+            {t('features.needs.colRequired', { defaultValue: 'Tổng nhu cầu' })}
+          </span>
+          <span className={cn(TH, 'w-[140px] shrink-0 text-right')}>
+            {t('features.needs.colShortage', { defaultValue: 'Cần mua thêm' })}
+          </span>
         </div>
 
-        <div className="flex items-center gap-3 rounded-lg border border-border/80 bg-card p-3">
-          <div className="flex size-10 items-center justify-center rounded-md bg-amber-500/10 text-amber-500">
-            <Layers className="size-5" />
+        {isPending ? (
+          <p className="py-10 text-center font-mono text-xs text-[#8AA298]">{t('common.loading')}</p>
+        ) : isError ? (
+          <div className="flex flex-col items-center gap-3 py-12 text-center">
+            <AlertCircle className="size-8 text-[#B4483F]/80" aria-hidden />
+            <p className="text-[11.5px] text-[#B4483F]">
+              {t('features.needs.loadError', { defaultValue: i18n.t('features.materials.needsLoadError') })}
+            </p>
+            <Button variant="outline" size="sm" onClick={() => refetch()}>
+              {t('common.retry', { defaultValue: 'Thử lại' })}
+            </Button>
           </div>
-          <div>
-            <div className="text-xs text-muted-foreground">
-              {t('features.needs.statTotalAreas', { defaultValue: 'Khu vực cần mua' })}
-            </div>
-            <div className="text-xl font-bold text-foreground">{totalAreasInNeeds}</div>
+        ) : rows.length === 0 ? (
+          <div className="flex flex-col items-center gap-[9px] px-4 py-12 text-center">
+            <ShoppingBag className="size-6 text-[#C2D0C4]" aria-hidden />
+            <span className="text-[12px] font-semibold text-[#7C9287]">
+              {t('features.needs.empty', { defaultValue: i18n.t('features.materials.needsEmpty') })}
+            </span>
           </div>
-        </div>
+        ) : (
+          <ul className="flex w-full flex-col">
+            {rows.map((row, idx) => (
+              <li
+                key={`${row.workAreaId}-${row.materialId}-${idx}`}
+                className="flex w-full items-center gap-3 border-b border-[#F0F4EC] px-4 py-[11px] last:border-0"
+              >
+                <span className="min-w-0 flex-1 truncate text-[11.5px] font-semibold text-[#0B2E1F]">
+                  {row.workAreaName}
+                </span>
+                <span className="flex min-w-0 flex-1 items-center gap-[8px]">
+                  <span className="w-fit shrink-0 rounded-[5px] bg-[#F3F6F1] px-[6px] py-[2px] font-mono text-[8.5px] font-bold tracking-[0.5px] text-[#52705F]">
+                    {row.materialCode}
+                  </span>
+                  <span className="min-w-0 truncate text-[11.5px] text-[#233A2E]">{row.materialName}</span>
+                </span>
+                <span className="w-[70px] shrink-0 font-mono text-[10px] text-[#7C9287]">{row.unit}</span>
+                <span className="w-[110px] shrink-0 text-right font-mono text-[11px] text-[#233A2E]">
+                  {row.required.toLocaleString()}
+                </span>
+                <span className="w-[140px] shrink-0 text-right">
+                  <span className="inline-flex items-center rounded-full border border-[#EFCFC7] bg-[#FBEDEA] px-2 py-[3px] font-mono text-[9.5px] font-bold text-[#A33F37]">
+                    +{row.shortage.toLocaleString()} {row.unit}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
 
-        <div className="flex items-center gap-3 rounded-lg border border-red-500/30 bg-red-500/5 p-3">
-          <div className="flex size-10 items-center justify-center rounded-md bg-red-500/10 text-red-500">
-            <AlertTriangle className="size-5" />
-          </div>
-          <div>
-            <div className="text-xs text-muted-foreground">
-              {t('features.shortages.title', { defaultValue: 'Tình trạng mua bổ sung' })}
-            </div>
-            <div className="text-xs font-semibold text-red-600 dark:text-red-400">
-              {pageInfo.totalItems > 0
-                ? t('features.shortages.badgeShortage', { defaultValue: 'Cần mua gấp' })
-                : t('features.shortages.badgeSufficient', { defaultValue: 'Đủ vật tư' })}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Filters Bar */}
-      <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-3">
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-          <Filter className="size-3.5" />
-          <span>{t('common.filter', { defaultValue: 'Bộ lọc' })}:</span>
-        </div>
-
-        {/* Season Filter */}
-        <select
-          value={selectedSeason || currentSeasonId}
-          onChange={(e) => {
-            setSelectedSeason(e.target.value)
-            setSelectedWorkArea('')
-            setPage(1)
-          }}
-          className={SELECT_CLS}
-          aria-label={t('features.needs.filterSeason', { defaultValue: 'Lọc theo mùa vụ' })}
-        >
-          {seasons.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name} ({s.status})
-            </option>
-          ))}
-        </select>
-
-        {/* Work Area Filter */}
-        <select
-          value={selectedWorkArea}
-          onChange={(e) => {
-            setSelectedWorkArea(e.target.value)
-            setPage(1)
-          }}
-          className={SELECT_CLS}
-          aria-label={t('features.needs.filterWorkArea', { defaultValue: 'Lọc theo khu vực' })}
-        >
-          <option value="">{t('features.needs.allWorkAreas', { defaultValue: 'Tất cả khu vực' })}</option>
-          {areas.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
-        </select>
-
-        {/* Material Filter */}
-        <select
-          value={selectedMaterial}
-          onChange={(e) => {
-            setSelectedMaterial(e.target.value)
-            setPage(1)
-          }}
-          className={SELECT_CLS}
-          aria-label={t('features.needs.filterMaterial', { defaultValue: 'Lọc theo vật tư' })}
-        >
-          <option value="">{t('features.needs.allMaterials', { defaultValue: 'Tất cả vật tư' })}</option>
-          {catalogMaterials.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.code} - {m.name}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {/* Content Table / State */}
-      {isPending ? (
-        <div className="flex items-center justify-center py-16 text-muted-foreground">
-          <p className="lbl-mono">{t('common.loading')}</p>
-        </div>
-      ) : isError ? (
-        <div className="flex flex-col items-center justify-center gap-3 py-12 text-center">
-          <AlertCircle className="size-8 text-destructive" />
-          <p className="text-sm text-destructive">
-            {t('features.needs.loadError', {
-              defaultValue: i18n.t('features.materials.needsLoadError'),
+        <div className="flex w-full flex-wrap items-center justify-between gap-3 border-t border-[#ECF1E9] px-4 py-[11px]">
+          <span className="text-[10.5px] text-[#96AAA0]">
+            {t('features.needs.footSummary', {
+              defaultValue: '{{count}} mặt hàng · {{areas}} khu vực cần mua',
+              count: pageInfo.totalItems,
+              areas: totalAreasInNeeds,
             })}
-          </p>
-          <Button variant="outline" size="sm" onClick={() => refetch()}>
-            {t('common.retry', { defaultValue: 'Thử lại' })}
-          </Button>
-        </div>
-      ) : rows.length === 0 ? (
-        <EmptyState
-          text={t('features.needs.empty', {
-            defaultValue: i18n.t('features.materials.needsEmpty'),
-          })}
-        />
-      ) : (
-        <div className="space-y-4">
-          <div className="overflow-hidden rounded-lg border border-border bg-card">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-border bg-muted/40 font-semibold text-muted-foreground">
-                  <tr>
-                    <th className="px-4 py-3">{t('features.needs.colWorkArea', { defaultValue: 'Khu vực công tác' })}</th>
-                    <th className="px-4 py-3">{t('features.needs.colMaterial', { defaultValue: 'Vật tư danh mục' })}</th>
-                    <th className="px-4 py-3 text-center">{t('features.needs.colUnit', { defaultValue: 'ĐVT' })}</th>
-                    <th className="px-4 py-3 text-right">{t('features.needs.colRequired', { defaultValue: 'Tổng nhu cầu' })}</th>
-                    <th className="px-4 py-3 text-right">{t('features.needs.colShortage', { defaultValue: 'Số lượng cần mua thêm' })}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {rows.map((row, idx) => {
-                    const rowKey = `${row.workAreaId}-${row.materialId}-${idx}`
-                    return (
-                      <tr key={rowKey} className="hover:bg-muted/30 transition-colors">
-                        <td className="px-4 py-3">
-                          <div className="font-semibold text-foreground">{row.workAreaName}</div>
-                          <div className="font-mono text-[10px] text-muted-foreground">
-                            #{row.workAreaId.slice(0, 8)}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="font-semibold text-foreground">{row.materialName}</div>
-                          <div className="font-mono text-[10px] text-muted-foreground">
-                            {row.materialCode}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 text-center">
-                          <span className="inline-block rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground">
-                            {row.unit}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 text-right font-mono font-medium text-foreground">
-                          {row.required.toLocaleString()}
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          <span className="inline-flex items-center gap-1 rounded border border-red-500/40 bg-red-500/10 px-2 py-0.5 font-mono text-xs font-bold text-red-600 dark:text-red-400">
-                            <AlertTriangle className="size-3 shrink-0" />
-                            +{row.shortage.toLocaleString()} {row.unit}
-                          </span>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* Pagination */}
-          <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
-            <div>
-              {t('features.needs.paginationInfo', {
-                from: (pageInfo.page - 1) * pageInfo.size + 1,
-                to: Math.min(pageInfo.page * pageInfo.size, pageInfo.totalItems),
-                total: pageInfo.totalItems,
-              })}
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={pageInfo.page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-              >
-                <ChevronLeft className="size-3.5" />
-                <span>{t('common.previous', { defaultValue: 'Trước' })}</span>
-              </Button>
-              <span className="font-mono text-foreground">
-                {t('features.needs.pageCurrent', {
-                  current: pageInfo.page,
-                  total: Math.max(1, pageInfo.totalPages),
-                  defaultValue: `Trang ${pageInfo.page} / ${Math.max(1, pageInfo.totalPages)}`,
-                })}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={pageInfo.page >= pageInfo.totalPages}
-                onClick={() => setPage((p) => p + 1)}
-              >
-                <span>{t('common.next', { defaultValue: 'Sau' })}</span>
-                <ChevronRight className="size-3.5" />
-              </Button>
-            </div>
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={pageInfo.page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="grid size-6 place-items-center rounded-[7px] border border-[#DBE5D6] bg-white text-[#3F7F5B] transition-colors hover:bg-[#F4F8F1] disabled:opacity-40"
+              aria-label={t('common.previous', { defaultValue: 'Trước' })}
+            >
+              <ChevronLeft className="size-3" aria-hidden />
+            </button>
+            <span className="font-mono text-[10px] text-[#6B8175]">
+              {pageInfo.page}/{Math.max(1, pageInfo.totalPages)}
+            </span>
+            <button
+              type="button"
+              disabled={pageInfo.page >= pageInfo.totalPages}
+              onClick={() => setPage((p) => p + 1)}
+              className="grid size-6 place-items-center rounded-[7px] border border-[#DBE5D6] bg-white text-[#3F7F5B] transition-colors hover:bg-[#F4F8F1] disabled:opacity-40"
+              aria-label={t('common.next', { defaultValue: 'Sau' })}
+            >
+              <ChevronRight className="size-3" aria-hidden />
+            </button>
           </div>
         </div>
-      )}
+      </section>
     </div>
   )
 }
