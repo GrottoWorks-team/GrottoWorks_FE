@@ -65,11 +65,10 @@ export default function MaterialReportsPage() {
 
   // BE chỉ cho ghi báo cáo vật tư khi task đã COMPLETED (BR-44) → chỉ gọi
   // /tasks/{id}/material-reports cho các task đó thay vì toàn bộ task của khu.
-  // 03/12/2026: việc THU DỌN nộp báo cáo khi còn SUBMITTED (trước nghiệm thu) nên phải hiện cho MO luôn.
+  // 03/12/2026: việc THU DỌN nộp báo cáo khi còn SUBMITTED (trước nghiệm thu) nên phải hiện cho MO luôn;
+  // lấy mọi task COMPLETED hoặc SUBMITTED để báo cáo không biến mất sau khi nghiệm thu.
   const completedTasks = tasks.filter(
-    (task) =>
-      task.backendStatus === 'COMPLETED' ||
-      (task.taskType === 'DISMANTLE' && task.backendStatus === 'SUBMITTED'),
+    (task) => task.backendStatus === 'COMPLETED' || task.backendStatus === 'SUBMITTED',
   )
 
   const reportQueries = useQueries({

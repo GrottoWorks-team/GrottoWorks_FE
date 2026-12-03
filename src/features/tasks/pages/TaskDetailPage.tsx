@@ -819,6 +819,42 @@ export default function TaskDetailPage() {
               </Card>
             )}
 
+          {/* 03/12/2026: báo cáo đã nộp → leader vẫn xem được trạng thái/nội dung; bị trả lại thì nộp lại tại đây. */}
+          {!readOnly && materialReports.length > 0 && (() => {
+            const report = materialReports[0]
+            return (
+              <Card className="p-6">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="lbl-mono">{t('features.tasks.materialReport.cardTitle')}</p>
+                  <StatusTag status={report.status} />
+                </div>
+                <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                  <div>
+                    <dt className="text-muted-foreground">{t('features.tasks.materialReport.reportedAt')}</dt>
+                    <dd className="font-mono text-foreground">{viDateTime(report.reportedAt)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">{t('features.tasks.materialReport.linesCount', { count: report.items.length })}</dt>
+                    <dd className="font-mono text-foreground">{report.items.length}</dd>
+                  </div>
+                </dl>
+                {report.note && (
+                  <p className="mt-2 rounded-md bg-muted/40 p-2 text-xs text-foreground">{report.note}</p>
+                )}
+                {report.status === 'REVISION_REQUIRED' && (
+                  <>
+                    <p className="mt-2 text-xs font-semibold text-destructive">
+                      {t('features.tasks.materialReport.revisionReasonLabel', { reason: report.revisionReason ?? '—' })}
+                    </p>
+                    <Button className="mt-3" size="sm" onClick={() => setMaterialReportOpen(true)}>
+                      {t('features.tasks.materialReport.resubmit')}
+                    </Button>
+                  </>
+                )}
+              </Card>
+            )
+          })()}
+
           {/* Trưởng nhóm nhiệm vụ: BE `PUT/DELETE /tasks/{id}/team-leader` (LEADER).              Khi đã chỉ định, chỉ assignment này được gửi tiến độ / nộp hoàn thành. */}
           <Card className="p-6">
             <div className="flex items-center justify-between gap-3">
