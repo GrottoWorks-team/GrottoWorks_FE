@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -15,7 +15,8 @@ import { api } from '@/lib/api'
 import { roleHomePath } from '@/lib/roles'
 import { SeasonProvider, SeasonSelect } from '@/features/season/season-context'
 import { useUnreadNotificationCount } from '@/features/notifications/api'
-import { NAV } from './nav-config'
+import { NAV, NAV_ALIASES } from './nav-config'
+import { resolveActiveNavTo } from './nav-active'
 import { NotificationsDropdown } from './NotificationsDropdown'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -43,8 +44,17 @@ export function AppShell({ role }: { role?: Role }) {
   const { pathname } = useLocation()
   const r: Role = role ?? user?.role ?? 'COMMUNITY'
   const groups = NAV[r]
-  // Dashboard là mục duy nhất dùng khớp CHÍNH XÁC; các mục còn lại so prefix.
-  const homePath = roleHomePath(r)
+  const flat = useMemo(() => groups.flatMap((g) => g.items), [groups])
+  // 03/12/2026: CHỈ một mục sáng — mục khớp path cụ thể nhất (trước đây mục cha sáng cùng mục con
+  // vì `NavLink` so prefix, vd "Kho tổng" + "Phát hành"). Trang không có mục riêng → `NAV_ALIASES`.
+  const activeTo = useMemo(
+    () =>
+      resolveActiveNavTo(flat, pathname, {
+        homePath: roleHomePath(r),
+        aliases: NAV_ALIASES[r] ?? [],
+      }),
+    [flat, pathname, r],
+  )
 
   // Khung chọn mùa chỉ đặt ở 3 role vận hành theo mùa; PARISH quản lý mùa ở
   // trang "Mùa Giáng sinh" nên không cần.
@@ -75,16 +85,12 @@ export function AppShell({ role }: { role?: Role }) {
         ? unreadCount
         : 0
 
-  // Crumb: mục nav khớp pathname dài nhất (prefix-match), không có → tên app.
+  // Crumb: đúng mục nav đang sáng (cùng nguồn với sidebar), không có → tên app.
   const crumb = useMemo(() => {
-    const hit = groups
-      .flatMap((g) => g.items)
-      .filter((i) => pathname === i.to || pathname.startsWith(i.to + '/'))
-      .sort((a, b) => b.to.length - a.to.length)[0]
+    const hit = flat.find((i) => i.to === activeTo)
     return hit ? t(hit.label) : t('app.name')
-  }, [groups, pathname, t])
+  }, [flat, activeTo, t])
 
-  const flat = groups.flatMap((g) => g.items)
   const delayOf = (to: string) => Math.min(flat.findIndex((i) => i.to === to), 14)
 
   // Sidebar thu gọn: nhớ lựa chọn giữa các lần mở (yêu cầu UI 05/11/2026).
@@ -144,22 +150,22 @@ export function AppShell({ role }: { role?: Role }) {
                 {g.items.map((item) => {
                   const n = item.badge ? badgeCount(item.badge) : 0
                   const Icon = item.icon ? ICONS[item.icon] : undefined
+                  const isActive = item.to === activeTo
                   return (
-                    <NavLink
+                    <Link
                       key={item.to}
                       to={item.to}
-                      end={item.to === homePath}
                       title={t(item.label)}
+                      aria-current={isActive ? 'page' : undefined}
+                      data-active={isActive ? 'true' : undefined}
                       style={{ '--d': delayOf(item.to) } as CSSProperties}
-                      className={({ isActive }) =>
-                        cn(
-                          'g-item relative flex items-center gap-2.5 rounded-md py-2 text-sm font-semibold transition-colors',
-                          collapsed ? 'justify-center px-0' : 'px-3',
-                          isActive
-                            ? 'bg-primary text-primary-foreground'
-                            : 'text-muted-foreground hover:bg-background hover:text-foreground',
-                        )
-                      }
+                      className={cn(
+                        'g-item relative flex items-center gap-2.5 rounded-md py-2 text-sm font-semibold transition-colors',
+                        collapsed ? 'justify-center px-0' : 'px-3',
+                        isActive
+                          ? 'bg-primary text-primary-foreground'
+                          : 'text-muted-foreground hover:bg-background hover:text-foreground',
+                      )}
                     >
                       {Icon && <Icon className="size-4 shrink-0" aria-hidden />}
                       {!collapsed && <span className="flex-1 truncate">{t(item.label)}</span>}
@@ -174,7 +180,7 @@ export function AppShell({ role }: { role?: Role }) {
                             {n}
                           </span>
                         ))}
-                    </NavLink>
+                    </Link>
                   )
                 })}
               </div>

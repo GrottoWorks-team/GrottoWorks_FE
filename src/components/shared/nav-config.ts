@@ -15,6 +15,14 @@ export interface NavGroup {
   items: NavItem[]
 }
 
+/** Đường dẫn KHÔNG có mục menu riêng nhưng vẫn phải làm sáng đúng một mục. */
+export interface NavAlias {
+  /** Pattern, đoạn động viết `:id` (so khớp nguyên đoạn). */
+  pattern: string
+  /** `to` của mục menu cần làm sáng. */
+  to: string
+}
+
 export const NAV: Record<Role, NavGroup[]> = {
   COMMUNITY: [
     {
@@ -145,5 +153,26 @@ export const NAV: Record<Role, NavGroup[]> = {
         { label: 'nav.parish.backup', to: '/parish/backup', icon: 'backup' },
       ],
     },
+  ],
+}
+
+/**
+ * 03/12/2026: trang chi tiết / trình dựng không có mục menu riêng. Trước đây sidebar dựa vào
+ * prefix-match của `NavLink` nên hoặc sáng 2 mục (vd "Kho tổng" + "Phát hành"), hoặc không mục nào.
+ * Khai báo ở đây để `resolveActiveNavTo` luôn chọn ĐÚNG MỘT mục cho mọi URL.
+ */
+export const NAV_ALIASES: Partial<Record<Role, NavAlias[]>> = {
+  // LEADER chưa có mục "Khu vực" — trình dựng 2D/3D mở từ danh sách nhiệm vụ.
+  LEADER: [
+    { pattern: '/leader/areas/:id/builder', to: '/leader/tasks' },
+    { pattern: '/leader/areas/:id/designer', to: '/leader/tasks' },
+    { pattern: '/leader/areas/:id/design', to: '/leader/tasks' },
+  ],
+  // ADMIN không còn mục "Khu vực" riêng: khu vực nằm trong hub Giáo xứ & cộng đoàn.
+  PARISH: [
+    { pattern: '/parish/areas/:id/tasks', to: '/parish/communities' },
+    { pattern: '/parish/areas/:id/designer', to: '/parish/communities' },
+    { pattern: '/parish/areas/:id/design', to: '/parish/communities' },
+    { pattern: '/parish/areas/:id/builder', to: '/parish/communities' },
   ],
 }
