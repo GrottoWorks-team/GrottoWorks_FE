@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ShieldCheck, X } from 'lucide-react'
 import { useArea, useAreaProgress, useSeasons, useUsers } from '../api'
+import { useCommunities } from '@/features/communities/api'
 import { AreaMaterialsTab } from './AreaMaterialsTab'
 import { AreaImagesTab } from './AreaImagesTab'
 import { cn } from '@/lib/utils'
@@ -32,6 +33,7 @@ export function AreaDetailDialog({ areaId, open, onClose }: AreaDetailDialogProp
   const { data: progress, isPending: progressPending } = useAreaProgress(areaId ?? undefined)
   const { data: seasons = [] } = useSeasons()
   const { data: users = [] } = useUsers()
+  const { data: communities = [] } = useCommunities()
   const season = seasons.find((row) => row.id === area?.seasonId)
   const nameOf = (id?: string | null) =>
     (id ? users.find((row) => row.id === id)?.name : '') ?? '—'
@@ -93,8 +95,10 @@ export function AreaDetailDialog({ areaId, open, onClose }: AreaDetailDialogProp
     {
       key: 'community',
       label: t('features.areas.communityInCharge'),
-      value: area?.communityId ? `${area.communityId.slice(0, 8)}…` : '—',
-      mono: true,
+      value: area?.communityId
+        ? (communities.find((row) => row.id === area.communityId)?.name ?? `${area.communityId.slice(0, 8)}…`)
+        : '—',
+      mono: !area?.communityId ? true : false,
     },
     {
       key: 'version',
