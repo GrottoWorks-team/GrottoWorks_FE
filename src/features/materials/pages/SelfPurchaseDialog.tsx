@@ -2,10 +2,11 @@
 // MO nhập người đã trả tiền, nhà cung cấp, ngày, từng dòng vật tư + đơn giá và
 // BẮT BUỘC đính ảnh hoá đơn. Ảnh được đọc thử bằng OCR (lib/invoiceOcr) để gợi ý
 // nhà cung cấp / ngày / tổng tiền — người dùng vẫn kiểm tra lại trước khi lưu.
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FileImage, Loader2, Plus, ScanLine, Trash2 } from 'lucide-react'
 import { Dialog } from '@/components/ui/dialog'
+import { ImageUploadDialog } from '@/components/shared/ImageUploadDialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -57,7 +58,7 @@ export function SelfPurchaseDialog({
   const [uploading, setUploading] = useState(false)
   const [scanning, setScanning] = useState(false)
   const [scanHint, setScanHint] = useState<string | null>(null)
-  const fileRef = useRef<HTMLInputElement>(null)
+  const [receiptOpen, setReceiptOpen] = useState(false)
 
   const total = lines.reduce((sum, line) => sum + Number(line.quantity || 0) * Number(line.unitPrice || 0), 0)
 
@@ -162,21 +163,20 @@ export function SelfPurchaseDialog({
         <div className="space-y-2">
           <Label>{t('features.selfPurchase.invoices')}</Label>
           <div className="flex flex-wrap items-center gap-2">
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={(event) => {
-                const file = event.target.files?.[0]
-                event.target.value = ''
-                if (file) void onInvoicePicked(file)
-              }}
-            />
-            <Button variant="outline" size="sm" disabled={uploading} onClick={() => fileRef.current?.click()}>
+            <Button variant="outline" size="sm" disabled={uploading} onClick={() => setReceiptOpen(true)}>
               {uploading ? <Loader2 className="size-4 animate-spin" /> : <FileImage className="size-4" />}
               {t('features.selfPurchase.uploadInvoice')}
             </Button>
+            <ImageUploadDialog
+              open={receiptOpen}
+              title={t('features.selfPurchase.uploadInvoice')}
+              busy={uploading}
+              onClose={() => setReceiptOpen(false)}
+              onConfirm={async (file) => {
+                await onInvoicePicked(file)
+                setReceiptOpen(false)
+              }}
+            />
             {scanning ? (
               <span className="flex items-center gap-1 text-xs text-muted-foreground">
                 <ScanLine className="size-3.5" /> {t('features.selfPurchase.scanning')}
