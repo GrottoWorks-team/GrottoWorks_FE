@@ -64,7 +64,12 @@ export default function MaterialReportsPage() {
 
   // BE chỉ cho ghi báo cáo vật tư khi task đã COMPLETED (BR-44) → chỉ gọi
   // /tasks/{id}/material-reports cho các task đó thay vì toàn bộ task của khu.
-  const completedTasks = tasks.filter((task) => task.backendStatus === 'COMPLETED')
+  // 03/12/2026: việc THU DỌN nộp báo cáo khi còn SUBMITTED (trước nghiệm thu) nên phải hiện cho MO luôn.
+  const completedTasks = tasks.filter(
+    (task) =>
+      task.backendStatus === 'COMPLETED' ||
+      (task.taskType === 'DISMANTLE' && task.backendStatus === 'SUBMITTED'),
+  )
 
   const reportQueries = useQueries({
     queries: completedTasks.map((task) => ({
@@ -152,6 +157,22 @@ export default function MaterialReportsPage() {
     return label === key ? status : label
   }
 
+  // 03/12/2026: hiện loại việc để MO không nhầm báo cáo việc thường với việc thu dọn (DISMANTLE).
+  const typeLabel = (taskType?: string) => {
+    switch (taskType) {
+      case 'DISMANTLE':
+        return t('features.tasks.typeDismantle')
+      case 'PURCHASE':
+        return t('features.tasks.typePurchase')
+      case 'CORRECTIVE':
+        return t('features.tasks.typeCorrective')
+      case 'WORK':
+        return t('features.tasks.taskTypeWork', { defaultValue: 'Việc trong khu' })
+      default:
+        return null
+    }
+  }
+
   return (
     <div>
       <PageHeader title={t('features.materialReports.title')} sub={t('features.materialReports.sub')} />
@@ -191,8 +212,22 @@ export default function MaterialReportsPage() {
                 key={row.id}
                 className="flex w-full items-center gap-3 border-b border-[#F0F4EC] px-4 py-[11px] last:border-0"
               >
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-[11.5px] font-bold text-[#0B2E1F]">{row.taskName}</span>
+                <span className="flex min-w-0 flex-1 flex-col gap-[2px]">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="truncate text-[11.5px] font-bold text-[#0B2E1F]">{row.taskName}</span>
+                    {typeLabel(row.taskType) && (
+                      <span
+                        className={cn(
+                          'shrink-0 rounded-full border px-2 py-[2px] font-mono text-[8.5px] font-semibold uppercase tracking-[0.6px]',
+                          row.taskType === 'DISMANTLE'
+                            ? 'border-[#EDD9A6] bg-[#FCF3DE] text-[#9A6A0C]'
+                            : 'border-[#E7EEE3] bg-[#F7F9F5] text-[#6B8175]',
+                        )}
+                      >
+                        {typeLabel(row.taskType)}
+                      </span>
+                    )}
+                  </span>
                   <span className="truncate font-mono text-[9px] text-[#A3B4A9]">{row.areaName}</span>
                 </span>
                 <span className="w-[120px] shrink-0 font-mono text-[9.5px] text-[#7C9287]">

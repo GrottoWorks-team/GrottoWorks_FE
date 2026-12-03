@@ -26,6 +26,8 @@ export interface TaskMaterialReportDto {
   id: string
   taskId: string
   taskName: string
+  /** 03/12/2026: WORK | PURCHASE | CORRECTIVE | DISMANTLE — để MO phân biệt báo cáo việc thường vs việc thu dọn. */
+  taskType?: 'WORK' | 'PURCHASE' | 'CORRECTIVE' | 'DISMANTLE' | string
   workAreaId: string
   reportedBy: string
   verifiedBy?: string | null
