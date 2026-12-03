@@ -753,8 +753,23 @@ export function BuilderCanvas(props: BuilderCanvasProps) {
               liveRef.current.onError?.('model')
               return
             }
+            // 03/12/2026: `anchorBottom` phải chạy khi wrapper ở GỐC TOẠ ĐỘ. Trước đây model `.glb`
+            // tải xong sau khi item đã có position/rotation/scale, nên bbox tính theo WORLD rồi trừ
+            // vào position cục bộ của con → model bị lệch khỏi gốc wrapper (gizmo & khung chọn nằm
+            // một chỗ, model nằm chỗ khác).
+            const savedPosition = wrapper.position.clone()
+            const savedRotation = wrapper.rotation.clone()
+            const savedScale = wrapper.scale.clone()
+            wrapper.position.set(0, 0, 0)
+            wrapper.rotation.set(0, 0, 0)
+            wrapper.scale.set(1, 1, 1)
+            wrapper.updateMatrixWorld(true)
             wrapper.add(cloneSkeleton(template))
             anchorBottom(wrapper)
+            wrapper.position.copy(savedPosition)
+            wrapper.rotation.copy(savedRotation)
+            wrapper.scale.copy(savedScale)
+            wrapper.updateMatrixWorld(true)
           })
         }
         rt.itemObjects.set(item.id, object)
