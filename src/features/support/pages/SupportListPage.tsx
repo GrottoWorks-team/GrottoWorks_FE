@@ -476,14 +476,13 @@ export default function SupportListPage() {
                 </Button>
               )}
               {canManage &&
-                detail.supportType === 'MATERIAL_DONATION' &&
                 (detail.status === 'PUBLISHED' || detail.status === 'PARTIALLY_FULFILLED') && (
                   <Button
                     variant="outline"
                     disabled={fulfill.isPending}
                     onClick={() => void onFulfill()}
                   >
-                    {t('features.support.markFulfilled', { defaultValue: 'Đã nhận đủ quà' })}
+                    {t('features.support.markFulfilled', { defaultValue: 'Đã đủ (xử lý ngoài luồng)' })}
                   </Button>
                 )}
               {canManage && detail.status !== 'CLOSED' && detail.status !== 'CANCELLED' && (
