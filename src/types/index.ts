@@ -320,6 +320,8 @@ export interface SupportMaterial {
   id: string
   materialId: string
   requiredQuantity: number
+  /** 03/12/2026: phần vật tư đã nhận trực tiếp từ quyên góp (BE tự cộng khi quà về). */
+  externalReceivedQuantity?: number
   note?: string
 }
 

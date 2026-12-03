@@ -863,10 +863,7 @@ export default function TaskDetailPage() {
                 </div>
                 {!isTaskLeader && (
                   <p className="mt-2 text-xs text-muted-foreground">
-                    {t('features.tasks.materialReport.leaderOnly', {
-                      defaultValue:
-                        'Báo cáo vật tư do trưởng nhóm nhiệm vụ (người được trưởng khu chỉ định) nộp — bạn chỉ xem nội dung.',
-                    })}
+                    {t('features.tasks.materialReport.leaderOnly', { defaultValue: 'Báo cáo vật tư do trưởng nhóm nhiệm vụ (người được trưởng khu chỉ định) nộp — bạn chỉ xem nội dung.' })}
                   </p>
                 )}
                 <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">

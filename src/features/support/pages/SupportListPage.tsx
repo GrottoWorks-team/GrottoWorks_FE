@@ -103,7 +103,15 @@ export default function SupportListPage() {
     r.positions.map((p) => `${p.name} ×${p.requiredVolunteerCount}`).join(', ') || '—'
 
   const materialsOf = (r: SupportRequest) =>
-    r.materials.map((m) => `${materialName(m.materialId)} ×${m.requiredQuantity}`).join(', ') || '—'
+    r.materials
+      .map((m) => {
+        const donated = m.externalReceivedQuantity ?? 0
+        const base = `${materialName(m.materialId)} ×${m.requiredQuantity}`
+        return donated > 0
+          ? `${base} ${t('features.support.materialReceivedExternal', { defaultValue: '(đã nhận {{count}})', count: donated })}`
+          : base
+      })
+      .join(', ') || '—'
 
   const totalRequests = summary?.totalRequests ?? requests.length
   const communityCount = summary?.communities.length ?? 0
