@@ -137,6 +137,8 @@ export const NAV: Record<Role, NavGroup[]> = {
         { label: 'nav.parish.communities', to: '/parish/communities', icon: 'church' },
         { label: 'nav.parish.accounts', to: '/parish/accounts', icon: 'accounts' },
         { label: 'nav.parish.categories', to: '/parish/categories', icon: 'tags' },
+        // 03/12/2026 (3D giai đoạn C): catalog mẫu model .glb dùng cho trình dựng — ADMIN quản lý.
+        { label: 'nav.parish.templates', to: '/parish/templates', icon: 'boxes' },
         { label: 'nav.parish.point-rules', to: '/parish/point-rules', icon: 'star' },
         { label: 'nav.parish.notifications', to: '/parish/notifications', icon: 'bell' },
         { label: 'nav.parish.activity', to: '/parish/activity', icon: 'history' },

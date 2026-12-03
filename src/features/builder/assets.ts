@@ -12,7 +12,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { api } from '@/lib/api'
-import { getFileDownloadUrl } from '@/features/files/api'
+import { getFileDownloadUrl, fileContentPath } from '@/features/files/api'
 import type { DesignAssetDto } from '@/features/designAssets/api'
 import type { AssetDefinition } from './types'
 
@@ -69,7 +69,8 @@ export async function fetchCatalogAssets(): Promise<AssetDefinition[]> {
   const resolved = await Promise.all(
     catalog.map(async (asset): Promise<AssetDefinition | null> => {
       try {
-        const glb = await getFileDownloadUrl(asset.glbFileId)
+        // 03/12/2026: model tải qua gateway (`fileId`) — presigned URL của R2 không có CORS nên
+        // GLTFLoader trong trình duyệt bị chặn. Thumbnail vẫn dùng presigned URL cho `<img>`.
         const thumbnail = asset.thumbnailFileId
           ? await getFileDownloadUrl(asset.thumbnailFileId).catch(() => null)
           : null
@@ -78,7 +79,10 @@ export async function fetchCatalogAssets(): Promise<AssetDefinition[]> {
           name: asset.name,
           category: asset.category,
           source: 'GLB' as const,
-          url: glb.downloadUrl,
+          url: fileContentPath(asset.glbFileId),
+          fileId: asset.glbFileId,
+          // 03/12/2026: kích thước thật để chuẩn hoá model về đúng mét khi nạp.
+          realSize: [asset.realWidthM, asset.realHeightM, asset.realDepthM],
           ...(thumbnail?.downloadUrl ? { thumbnailUrl: thumbnail.downloadUrl } : {}),
         }
       } catch {

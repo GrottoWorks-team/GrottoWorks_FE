@@ -13,6 +13,7 @@ import type { RefObject } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { fetchFileContent } from '@/features/files/api'
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js'
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { cn } from '@/lib/utils'
@@ -903,7 +904,27 @@ async function loadTemplate(
   if (cached) return cached
   if (!def.url) return null
   try {
-    const gltf = await new GLTFLoader().loadAsync(def.url)
+    // 03/12/2026: mẫu từ catalog tải qua gateway (`/api/v1/files/{id}/content`) để không phụ thuộc
+    // CORS của bucket; GLTFLoader.load(url) không gửi được Bearer nên phải fetch bytes rồi parse.
+    const gltf = def.fileId
+      ? await new GLTFLoader().parseAsync(await fetchFileContent(def.fileId), '')
+      : await new GLTFLoader().loadAsync(def.url)
+    // 03/12/2026: chuẩn hoá model về KÍCH THƯỚC THẬT khai báo trong catalog (mét), để file .glb
+    // xuất theo đơn vị khác (cm, inch, scale 0.01…) vẫn dựng đúng. Không khai báo → giữ nguyên file.
+    if (def.realSize) {
+      const box = new THREE.Box3().setFromObject(gltf.scene)
+      if (!box.isEmpty()) {
+        const native = box.getSize(new THREE.Vector3())
+        const factor = (axis: number, target: number) =>
+          axis > 0.0001 && target > 0 ? target / axis : 1
+        gltf.scene.scale.set(
+          factor(native.x, def.realSize[0]),
+          factor(native.y, def.realSize[1]),
+          factor(native.z, def.realSize[2]),
+        )
+        gltf.scene.updateMatrixWorld(true)
+      }
+    }
     // Clone đầu tiên để anchor không làm lệch template gốc.
     rt.templates.set(def.id, gltf.scene)
     return gltf.scene

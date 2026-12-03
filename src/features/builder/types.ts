@@ -40,6 +40,17 @@ export interface AssetDefinition {
   source: AssetSource
   /** Chỉ có khi `source === 'GLB'` — URL tuyệt đối (vd `/models/da.glb`). */
   url?: string
+  /**
+   * 03/12/2026: id file trong hệ thống (catalog mẫu 3D). Có `fileId` thì model được tải qua
+   * `GET /api/v1/files/{id}/content` (gateway có CORS) thay vì presigned URL của bucket — R2/MinIO
+   * chỉ trả CORS khi bucket được cấu hình nên fetch `.glb` trực tiếp thường bị chặn.
+   */
+  fileId?: string
+  /**
+   * 03/12/2026: kích thước THẬT (mét) khai báo trong catalog mẫu 3D. Có giá trị thì model
+   * được scale về đúng kích thước này khi nạp, để file `.glb` xuất theo đơn vị khác vẫn dựng đúng mét.
+   */
+  realSize?: Vec3
   /** Chỉ có khi `source === 'DEMO_PRIMITIVE'`. */
   primitive?: AssetPrimitiveSpec
   thumbnailUrl?: string
