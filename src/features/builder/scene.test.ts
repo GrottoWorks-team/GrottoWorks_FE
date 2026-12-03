@@ -2,8 +2,10 @@ import { describe, expect, test } from 'vitest'
 import {
   addItem,
   addLayer,
+  applySceneDocument,
   createScene,
   duplicateItem,
+  duplicateItems,
   explodeOffsets,
   isItemLocked,
   itemsOfLayer,
@@ -11,8 +13,11 @@ import {
   moveItemToLayer,
   moveLayer,
   removeItem,
+  removeItems,
   removeLayer,
+  renameItem,
   renameLayer,
+  setItemLocked,
   setLayerLocked,
   setLayerVisible,
   sortedLayers,
@@ -192,5 +197,109 @@ describe('exploded view', () => {
     // hệ số 0 → mọi lớp về 0
     const flat = explodeOffsets(scene, 0)
     expect(Object.values(flat).every((v) => v[1] === 0)).toBe(true)
+  })
+})
+
+describe('khoá riêng và thao tác nhiều model', () => {
+  const twoItems = () => {
+    let scene = base()
+    const first = addItem(scene, { assetId: 'demo-block', layerId: 'ly2', position: [0, 0, 0] })
+    scene = first.scene
+    const second = addItem(scene, { assetId: 'demo-pillar', layerId: 'ly2', position: [2, 0, 0] })
+    scene = second.scene
+    return { scene, a: first.itemId!, b: second.itemId! }
+  }
+
+  test('khoá riêng item chặn transform/xoá/nhân bản, không ảnh hưởng item khác', () => {
+    const { scene, a, b } = twoItems()
+    const locked = setItemLocked(scene, a, true)
+
+    expect(isItemLocked(locked, a)).toBe(true)
+    expect(isItemLocked(locked, b)).toBe(false)
+    expect(updateItemTransform(locked, a, { position: [9, 9, 9] })).toBe(locked)
+    expect(removeItem(locked, a)).toBe(locked)
+    expect(duplicateItem(locked, a).scene).toBe(locked)
+
+    // item còn lại vẫn sửa được
+    const moved = updateItemTransform(locked, b, { position: [5, 0, 0] })
+    expect(moved.items.find((i) => i.id === b)!.position).toEqual([5, 0, 0])
+  })
+
+  test('không đổi được khoá khi lớp đang khoá', () => {
+    const { scene, a } = twoItems()
+    const layerLocked = setLayerLocked(scene, 'ly2', true)
+    expect(setItemLocked(layerLocked, a, true)).toBe(layerLocked)
+  })
+
+  test('xoá nhiều model bỏ qua model đang khoá', () => {
+    const { scene, a, b } = twoItems()
+    const locked = setItemLocked(scene, b, true)
+
+    const removed = removeItems(locked, [a, b])
+    expect(removed.items.map((i) => i.id)).toEqual([b])
+
+    // không còn gì xoá được → trả nguyên scene
+    expect(removeItems(locked, [b])).toBe(locked)
+  })
+
+  test('nhân bản nhiều model, trả về id của bản sao và không copy khoá', () => {
+    const { scene, a, b } = twoItems()
+    const { scene: next, itemIds } = duplicateItems(scene, [a, b])
+
+    expect(itemIds).toHaveLength(2)
+    expect(next.items).toHaveLength(4)
+    expect(itemIds.every((id) => next.items.some((i) => i.id === id))).toBe(true)
+    expect(itemIds.every((id) => !next.items.find((i) => i.id === id)!.locked)).toBe(true)
+  })
+
+  test('đổi tên model: lưu tên đã trim, tên rỗng thì xoá tên', () => {
+    const { scene, a } = twoItems()
+    const named = renameItem(scene, a, '  Cột trụ chính  ')
+    expect(named.items.find((i) => i.id === a)!.name).toBe('Cột trụ chính')
+
+    const cleared = renameItem(named, a, '   ')
+    expect(cleared.items.find((i) => i.id === a)!.name).toBeUndefined()
+  })
+
+  test('đổi tên bị chặn khi item đang khoá', () => {
+    const { scene, a } = twoItems()
+    const locked = setItemLocked(scene, a, true)
+    expect(renameItem(locked, a, 'X')).toBe(locked)
+  })
+})
+
+describe('applySceneDocument (template công trình dùng chung)', () => {
+  test('thay toàn bộ lớp + model, sinh id mới và không copy taskIds', () => {
+    const { scene } = withItem()
+    const next = applySceneDocument(scene, {
+      layers: [
+        { id: 'tpl-fnd', name: 'Nền móng', order: 0 },
+        { id: 'tpl-dec', name: 'Trang trí', order: 1 },
+      ],
+      items: [
+        { assetId: 'stone-block', layerId: 'tpl-fnd', position: [0, 0, 0] },
+        { assetId: 'baby-jesus', layerId: 'tpl-dec', position: [0, 0.4, 0], rotation: [0, 0.1, 0], scale: [0.5, 0.5, 0.5] },
+      ],
+    })
+
+    expect(next.layers.map((l) => l.id)).toEqual(['ly1', 'ly2'])
+    expect(next.layers.every((l) => l.taskIds.length === 0)).toBe(true)
+    expect(next.items).toHaveLength(2)
+    expect(next.items.map((i) => i.layerId)).toEqual(['ly1', 'ly2'])
+    expect(next.items[1].scale).toEqual([0.5, 0.5, 0.5])
+  })
+
+  test('bỏ model trỏ tới lớp không tồn tại và giữ nguyên scene khi template rỗng', () => {
+    const { scene } = withItem()
+    const next = applySceneDocument(scene, {
+      layers: [{ id: 'tpl-fnd', name: 'Nền móng', order: 0 }],
+      items: [
+        { assetId: 'stone-block', layerId: 'tpl-fnd', position: [0, 0, 0] },
+        { assetId: 'ghost', layerId: 'khong-ton-tai', position: [0, 0, 0] },
+      ],
+    })
+
+    expect(next.items).toHaveLength(1)
+    expect(applySceneDocument(scene, { layers: [], items: [] })).toBe(scene)
   })
 })

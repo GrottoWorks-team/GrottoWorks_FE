@@ -32,7 +32,7 @@ export async function uploadFile(file: File, purpose: FilePurpose): Promise<stri
 
   // 26/11/2026: presigned PUT có thể bị CORS chặn (bucket R2 chưa cấu hình) → tự chuyển
   // sang `proxy-upload` qua gateway; khi đó BE đã complete nên không gọi `/complete` lần nữa.
-  const transport = await putFileObject(file, request)
+  const { transport } = await putFileObject(file, request)
   if (transport === 'direct') {
     await api<void>(`/api/v1/files/${request.fileId}/complete`, {
       method: 'POST',

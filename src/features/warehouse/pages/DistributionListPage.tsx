@@ -19,13 +19,16 @@ import { cn } from '@/lib/utils'
 import { useSeasons } from '@/features/season/api'
 import { useSeasonContext } from '@/features/season/season-context'
 import { useAreas } from '@/features/areas/api'
+import { useWorkAreaRequirements } from '@/features/materials/api'
 import {
   useCancelParishDistribution,
   useConfirmParishDistribution,
   useCreateParishDistribution,
   useParishDistributions,
   useParishInventory,
+  useSupplementCandidates,
   type ParishDistributionDto,
+  type ParishDistributionKind,
   type ParishDistributionStatus,
 } from '../api'
 
@@ -57,19 +60,60 @@ function CreateDrawer({ seasonId, onClose }: { seasonId: string; onClose: () => 
   const stock = inventory?.data ?? []
 
   const [targetWorkAreaId, setTargetWorkAreaId] = useState('')
+  // 03/12/2026: phân ban đầu (theo định lượng) hoặc bổ sung (theo yêu cầu mua đã duyệt).
+  const [kind, setKind] = useState<ParishDistributionKind>('INITIAL')
+  const [purchaseRequestId, setPurchaseRequestId] = useState('')
   const [note, setNote] = useState('')
   const [lines, setLines] = useState<LineState[]>([{ materialId: '', quantity: '1' }])
 
+  const { data: requirements = [] } = useWorkAreaRequirements(targetWorkAreaId || undefined, 'ACTIVE')
+  const { data: candidates = [] } = useSupplementCandidates(targetWorkAreaId || undefined)
+
+  const estimate = useMemo(() => new Map(requirements.map((row) => [row.materialId, row.requiredQuantity])), [requirements])
+  const request = useMemo(() => candidates.find((row) => row.id === purchaseRequestId), [candidates, purchaseRequestId])
+  const remaining = useMemo(
+    () => new Map((request?.items ?? []).map((item) => [item.materialId, item.requestedQuantity])),
+    [request],
+  )
+
   const available = useMemo(() => new Map(stock.map((row) => [row.materialId, row])), [stock])
+
+  // Phân ban đầu chỉ chọn vật tư có trong ước lượng của khu; bổ sung chỉ chọn vật tư của yêu cầu đã duyệt.
+  const selectable = useMemo(() => {
+    if (kind === 'INITIAL') {
+      return targetWorkAreaId ? stock.filter((row) => estimate.has(row.materialId)) : stock
+    }
+
+    return request ? stock.filter((row) => remaining.has(row.materialId)) : []
+  }, [kind, stock, estimate, remaining, request, targetWorkAreaId])
+
+  const limitOf = (materialId: string) =>
+    kind === 'INITIAL' ? (estimate.get(materialId) ?? 0) : (remaining.get(materialId) ?? 0)
 
   const updateLine = (index: number, patch: Partial<LineState>) =>
     setLines((current) => current.map((line, position) => (position === index ? { ...line, ...patch } : line)))
+
+  const changeKind = (next: ParishDistributionKind) => {
+    setKind(next)
+    setPurchaseRequestId('')
+    setLines([{ materialId: '', quantity: '1' }])
+  }
+
+  // Chọn yêu cầu bổ sung → đổ sẵn các dòng đúng số lượng đơn (người dùng có thể giảm).
+  useEffect(() => {
+    if (kind !== 'SUPPLEMENT' || !request) return
+    setLines(request.items.map((item) => ({ materialId: item.materialId, quantity: String(item.requestedQuantity) })))
+  }, [kind, request])
+
+  const canSubmit = Boolean(targetWorkAreaId) && (kind === 'INITIAL' || Boolean(purchaseRequestId))
 
   const submit = async () => {
     try {
       await create.mutateAsync({
         seasonId,
         targetWorkAreaId,
+        kind,
+        purchaseRequestId: kind === 'SUPPLEMENT' ? purchaseRequestId : null,
         note: note.trim() || null,
         items: lines
           .filter((line) => line.materialId)
@@ -111,7 +155,11 @@ function CreateDrawer({ seasonId, onClose }: { seasonId: string; onClose: () => 
               aria-label={t('features.warehouse.targetArea')}
               className={FIELD}
               value={targetWorkAreaId}
-              onChange={(event) => setTargetWorkAreaId(event.target.value)}
+              onChange={(event) => {
+                setTargetWorkAreaId(event.target.value)
+                setPurchaseRequestId('')
+                setLines([{ materialId: '', quantity: '1' }])
+              }}
             >
               <option value="">{t('features.warehouse.selectArea')}</option>
               {areas.map((area) => (
@@ -121,6 +169,47 @@ function CreateDrawer({ seasonId, onClose }: { seasonId: string; onClose: () => 
               ))}
             </select>
           </div>
+
+          <div className="flex flex-col gap-[5px]">
+            <span className={LBL}>{t('features.warehouse.kindLabel')}</span>
+            <select
+              aria-label={t('features.warehouse.kindLabel')}
+              className={FIELD}
+              value={kind}
+              onChange={(event) => changeKind(event.target.value as ParishDistributionKind)}
+            >
+              <option value="INITIAL">{t('features.warehouse.kind.INITIAL')}</option>
+              <option value="SUPPLEMENT">{t('features.warehouse.kind.SUPPLEMENT')}</option>
+            </select>
+            <p className="text-[10px] leading-[15px] text-[#8AA298]">
+              {kind === 'INITIAL'
+                ? t('features.warehouse.initialHint')
+                : t('features.warehouse.supplementHint')}
+            </p>
+          </div>
+
+          {kind === 'SUPPLEMENT' && (
+            <div className="flex flex-col gap-[5px]">
+              <span className={LBL}>{t('features.warehouse.supplementRequest')}</span>
+              <select
+                aria-label={t('features.warehouse.supplementRequest')}
+                className={FIELD}
+                value={purchaseRequestId}
+                onChange={(event) => setPurchaseRequestId(event.target.value)}
+              >
+                <option value="">{t('features.warehouse.selectRequest')}</option>
+                {candidates.map((row) => (
+                  <option key={row.id} value={row.id}>
+                    #{row.id.slice(0, 8)} · {row.reason ?? t('features.warehouse.noReason')} · {row.items.length}{' '}
+                    {t('features.warehouse.materialCount')}
+                  </option>
+                ))}
+              </select>
+              {targetWorkAreaId && candidates.length === 0 && (
+                <p className="text-[10px] font-semibold text-[#A65A12]">{t('features.warehouse.noApprovedRequest')}</p>
+              )}
+            </div>
+          )}
 
           <div className="flex flex-col gap-2">
             <div className="flex w-full items-center justify-between">
@@ -142,9 +231,12 @@ function CreateDrawer({ seasonId, onClose }: { seasonId: string; onClose: () => 
                       onChange={(event) => updateLine(index, { materialId: event.target.value })}
                     >
                       <option value="">{t('features.warehouse.selectMaterial')}</option>
-                      {stock.map((row) => (
+                      {selectable.map((row) => (
                         <option key={row.materialId} value={row.materialId}>
-                          {row.materialCode} - {row.materialName} ({formatQuantity(row.confirmedAvailable)} {row.unit})
+                          {row.materialCode} - {row.materialName} ({formatQuantity(row.confirmedAvailable)} {row.unit}) ·{' '}
+                          {kind === 'INITIAL'
+                            ? t('features.warehouse.estimateOf', { quantity: formatQuantity(limitOf(row.materialId)) })
+                            : t('features.warehouse.requestedOf', { quantity: formatQuantity(limitOf(row.materialId)) })}
                         </option>
                       ))}
                     </select>
@@ -156,7 +248,7 @@ function CreateDrawer({ seasonId, onClose }: { seasonId: string; onClose: () => 
                       type="number"
                       min="0.01"
                       step="0.01"
-                      max={selected?.confirmedAvailable}
+                      max={line.materialId ? limitOf(line.materialId) : selected?.confirmedAvailable}
                       value={line.quantity}
                       onChange={(event) => updateLine(index, { quantity: event.target.value })}
                       className="h-[34px] rounded-[9px] border-[#DBE5D6] bg-white px-[11px] font-mono text-[11px] font-semibold"
@@ -214,7 +306,7 @@ function CreateDrawer({ seasonId, onClose }: { seasonId: string; onClose: () => 
           <button
             type="button"
             onClick={() => void submit()}
-            disabled={create.isPending || !targetWorkAreaId}
+            disabled={create.isPending || !canSubmit}
             className="flex h-[38px] items-center gap-[7px] rounded-[10px] bg-[#0A5C36] px-[18px] text-[12px] font-bold text-white transition-colors hover:bg-[#0D7344] disabled:opacity-55"
           >
             {t('features.warehouse.saveDistribution', { defaultValue: 'Lưu phiếu' })}

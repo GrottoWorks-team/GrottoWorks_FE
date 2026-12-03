@@ -136,13 +136,15 @@ export function AreaFormDialog({
   // "thiếu hụt" cùng với vật tư khai trong task (BE lấy max của hai nguồn).
   const { data: catalogResult } = useMaterialCatalog({ page: 1, size: MAX_PAGE_SIZE, status: 'ACTIVE' })
   const catalog = catalogResult?.data ?? []
-  const { data: existingRequirements = [] } = useWorkAreaRequirements(area?.id)
+  const { data: existingRequirements } = useWorkAreaRequirements(area?.id)
   const createRequirement = useCreateMaterialRequirement()
   const updateRequirement = useUpdateMaterialRequirement()
   const [estimateRows, setEstimateRows] = useState<EstimateRow[]>([])
 
   useEffect(() => {
-    if (!area?.id) return
+    // 03/12/2026: chỉ đồng bộ khi đã có dữ liệu. Trước đây mặc định `= []` tạo mảng mới mỗi lần
+    // render nên effect chạy lại liên tục khi đang tải (setEstimateRows([]) → render → loop).
+    if (!area?.id || !existingRequirements) return
     const active = existingRequirements.filter((r) => r.status === 'ACTIVE')
     setEstimateRows(active.map((r) => ({ materialId: r.materialId, quantity: String(r.requiredQuantity) })))
   }, [area?.id, existingRequirements])
@@ -268,9 +270,8 @@ export function AreaFormDialog({
   const level = watch('level')
   const currentSeasonId = watch('seasonId')
 
-  // Ước lượng vật tư chỉ sửa được khi mùa CHƯA kích hoạt (BE chặn ở trạng thái khác).
-  const estimateEditable =
-    seasons.find((s) => s.id === currentSeasonId)?.status === 'PLANNING' || !editing
+  // 02/12/2026: chỉ ban hành giáo (form này) nhập ước lượng, và chỉ khi mùa còn PLANNING — BE chặn ở trạng thái khác.
+  const estimateEditable = seasons.find((s) => s.id === currentSeasonId)?.status === 'PLANNING'
 
   // Chỉ hiện trưởng khu/MO thuộc đúng giáo xứ của mùa đang chọn (BE trả
   // `PARISH_ACCESS_DENIED` nếu lệch). Giữ lại người đang gán khi SỬA để không
@@ -339,7 +340,8 @@ export function AreaFormDialog({
     const rows = estimateRows
       .map((row) => ({ materialId: row.materialId, quantity: Number(row.quantity) }))
       .filter((row) => row.materialId && Number.isFinite(row.quantity) && row.quantity > 0)
-    const current = existing.filter((r) => r.status === 'ACTIVE')
+    // Ước lượng hiện có chưa tải xong (undefined) → coi như chưa có dòng nào.
+    const current = (existing ?? []).filter((r) => r.status === 'ACTIVE')
 
     if (rows.length === 0 && current.length === 0) return
 

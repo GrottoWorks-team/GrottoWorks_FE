@@ -40,6 +40,18 @@ export interface DataTableProps<T> {
 // ≤ vài trăm dòng; server-side khi bảng vượt mảng vài nghìn.
 const cell = (row: unknown, key: string): unknown => (row as Record<string, unknown>)[key]
 
+/**
+ * 03/12/2026: phần tử tương tác nằm trong ô (nút Sửa/Phân công, link, ô nhập…).
+ * Click vào chúng KHÔNG được kích hoạt `onRowClick` — nếu không, dialog vừa mở sẽ bị
+ * điều hướng dòng (vd `/community/areas/:id/tasks`) làm unmount, người dùng không thấy form.
+ */
+const INTERACTIVE_SELECTOR =
+  'button, a, input, select, textarea, label, [role="button"], [data-row-action]'
+
+function isInteractiveTarget(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && target.closest(INTERACTIVE_SELECTOR) !== null
+}
+
 const ALIGN = {
   left: 'text-left',
   right: 'text-right',
@@ -68,6 +80,11 @@ export function DataTable<T>({
   const [q, setQ] = useState('')
   const [active, setActive] = useState<Record<string, string>>(defaultFilters ?? {})
   const [page, setPage] = useState(0)
+
+  const handleRowClick = (event: React.MouseEvent<HTMLTableRowElement>, row: T) => {
+    if (isInteractiveTarget(event.target)) return
+    onRowClick?.(row)
+  }
 
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase()
@@ -170,7 +187,7 @@ export function DataTable<T>({
               {view.map((row, i) => (
                 <tr
                   key={keyExtractor?.(row, i) ?? String(cell(row, 'id') ?? i)}
-                  onClick={onRowClick ? () => onRowClick(row) : undefined}
+                  onClick={onRowClick ? (event) => handleRowClick(event, row) : undefined}
                   tabIndex={onRowClick ? 0 : undefined}
                   onKeyDown={
                     onRowClick

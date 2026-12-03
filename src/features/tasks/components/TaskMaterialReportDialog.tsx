@@ -1,0 +1,175 @@
+// Trưởng khu báo cáo vật tư dư sau khi việc đã xong (02/12/2026):
+//   POST /api/v1/tasks/{taskId}/material-reports   (LEADER của khu / TNV của việc)
+// MO nghiệm thu báo cáo thì phần dư mới nhập lại tồn của khu (TASK_RETURN) — không phải chuyển về kho tổng.
+import { useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Dialog } from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { useToast } from '@/components/ui/toast'
+import { useAllocations } from '@/features/allocations/api'
+import { formatQuantity } from '@/lib/format'
+import { useSubmitMaterialReport } from '@/features/materialReports/api'
+
+interface Line {
+  allocationItemId: string
+  materialName: string
+  unit: string
+  allocated: number
+  remaining: string
+  damaged: string
+  lost: string
+}
+
+export function TaskMaterialReportDialog({ taskId, onClose }: { taskId: string; onClose: () => void }) {
+  const { t } = useTranslation()
+  const toast = useToast()
+  const submit = useSubmitMaterialReport()
+  const { data: allocations = [], isPending } = useAllocations({ taskId, size: 100 })
+  const [note, setNote] = useState('')
+
+  const [values, setValues] = useState<Record<string, { remaining: string; damaged: string; lost: string }>>({})
+
+  const lines: Line[] = useMemo(
+    () =>
+      allocations.flatMap((allocation) =>
+        allocation.items.map((item) => ({
+          allocationItemId: item.id,
+          materialName: item.materialName,
+          unit: item.unit,
+          allocated: item.allocatedQuantity,
+          remaining: values[item.id]?.remaining ?? '',
+          damaged: values[item.id]?.damaged ?? '0',
+          lost: values[item.id]?.lost ?? '0',
+        })),
+      ),
+    [allocations, values],
+  )
+
+  const patch = (id: string, key: 'remaining' | 'damaged' | 'lost', value: string) =>
+    setValues((current) => ({
+      ...current,
+      [id]: {
+        remaining: current[id]?.remaining ?? '',
+        damaged: current[id]?.damaged ?? '0',
+        lost: current[id]?.lost ?? '0',
+        [key]: value,
+      },
+    }))
+
+  const valid = lines.length > 0 && lines.every((line) => line.remaining !== '' && Number(line.remaining) >= 0)
+
+  const send = async () => {
+    try {
+      await submit.mutateAsync({
+        taskId,
+        note: note.trim() || null,
+        items: lines.map((line) => ({
+          materialAllocationItemId: line.allocationItemId,
+          remainingQuantity: Number(line.remaining || 0),
+          damagedQuantity: Number(line.damaged || 0),
+          lostQuantity: Number(line.lost || 0),
+          note: null,
+        })),
+      })
+      toast(t('features.tasks.materialReport.sent'))
+      onClose()
+    } catch (error) {
+      toast(error instanceof Error ? error.message : t('common.error'), 'alert')
+    }
+  }
+
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      size="lg"
+      title={t('features.tasks.materialReport.title')}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
+          <Button onClick={() => void send()} disabled={!valid || submit.isPending}>
+            {t('features.tasks.materialReport.submit')}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-3 text-sm">
+        <p className="text-xs text-muted-foreground">{t('features.tasks.materialReport.hint')}</p>
+        {isPending ? (
+          <p className="text-xs text-muted-foreground">{t('common.loading')}</p>
+        ) : lines.length === 0 ? (
+          <p className="text-xs text-muted-foreground">{t('features.tasks.materialReport.empty')}</p>
+        ) : (
+          <div className="space-y-2">
+            {lines.map((line) => (
+              <div key={line.allocationItemId} className="rounded-md border border-border p-2">
+                <p className="text-sm font-semibold">
+                  {line.materialName}{' '}
+                  <span className="text-xs font-normal text-muted-foreground">
+                    {t('features.tasks.materialReport.allocated', {
+                      quantity: `${formatQuantity(line.allocated)} ${line.unit}`,
+                    })}
+                  </span>
+                </p>
+                <div className="mt-1 grid grid-cols-3 gap-2">
+                  <div>
+                    <Label htmlFor={`remaining-${line.allocationItemId}`}>
+                      {t('features.tasks.materialReport.remaining')}
+                    </Label>
+                    <Input
+                      id={`remaining-${line.allocationItemId}`}
+                      type="number"
+                      min="0"
+                      max={line.allocated}
+                      step="0.01"
+                      value={line.remaining}
+                      onChange={(event) => patch(line.allocationItemId, 'remaining', event.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor={`damaged-${line.allocationItemId}`}>
+                      {t('features.tasks.materialReport.damaged')}
+                    </Label>
+                    <Input
+                      id={`damaged-${line.allocationItemId}`}
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={line.damaged}
+                      onChange={(event) => patch(line.allocationItemId, 'damaged', event.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor={`lost-${line.allocationItemId}`}>{t('features.tasks.materialReport.lost')}</Label>
+                    <Input
+                      id={`lost-${line.allocationItemId}`}
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={line.lost}
+                      onChange={(event) => patch(line.allocationItemId, 'lost', event.target.value)}
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
+            <div>
+              <Label htmlFor="material-report-note">{t('features.tasks.materialReport.note')}</Label>
+              <Textarea
+                id="material-report-note"
+                rows={2}
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+    </Dialog>
+  )
+}

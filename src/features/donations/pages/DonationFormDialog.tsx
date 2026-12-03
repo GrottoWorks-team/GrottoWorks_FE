@@ -1,6 +1,6 @@
 // Dialog thêm cam kết quyên góp: BE nhận donor tự động (VolunteerDonorResolver
 // theo user đang đăng nhập) nên không nhập tên người quyên góp.
-//   MATERIAL → workAreaId + material (phải nằm trong nhu cầu ACTIVE của khu)
+//   MATERIAL → workAreaId + đợt kêu gọi MATERIAL_DONATION đã phát hành + vật tư trong đợt
 //   MONEY    → seasonId + amount
 // Bố cục/màu/cỡ chữ theo bản thiết kế Pen "Quyên góp — Thêm cam kết".
 import { useEffect } from 'react'
@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils'
 import { useScopedAreas } from '@/features/areas/api'
 import { useWorkAreaRequirements } from '@/features/materials/api'
 import { useSeasons } from '@/features/season/api'
+import { useSupportRequests } from '@/features/support/api'
 import { useCreateMaterialPledge, useCreateMonetaryPledge } from '../api'
 
 const FIELD =
@@ -31,6 +32,7 @@ const schema = z
   .object({
     kind: z.enum(['MATERIAL', 'MONEY']),
     areaId: z.string(),
+    appealId: z.string(),
     materialId: z.string(),
     qty: numberField('features.donations.qtyRequired', 'features.donations.qtyInvalid').optional(),
     seasonId: z.string(),
@@ -41,6 +43,8 @@ const schema = z
     if (data.kind === 'MATERIAL') {
       if (!data.areaId)
         ctx.addIssue({ code: 'custom', path: ['areaId'], message: 'features.donations.areaRequired' })
+      if (!data.appealId)
+        ctx.addIssue({ code: 'custom', path: ['appealId'], message: 'features.donations.appealRequired' })
       if (!data.materialId)
         ctx.addIssue({ code: 'custom', path: ['materialId'], message: 'features.donations.materialRequired' })
     } else {
@@ -65,10 +69,11 @@ export function DonationFormDialog({ open, onClose }: { open: boolean; onClose: 
     handleSubmit,
     watch,
     reset,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: { kind: 'MATERIAL', areaId: '', materialId: '', seasonId: '', note: '' },
+    defaultValues: { kind: 'MATERIAL', areaId: '', appealId: '', materialId: '', seasonId: '', note: '' },
   })
 
   useEffect(() => {
@@ -82,13 +87,29 @@ export function DonationFormDialog({ open, onClose }: { open: boolean; onClose: 
 
   const kind = watch('kind')
   const areaId = watch('areaId')
+  const appealId = watch('appealId')
+  // Chỉ được cam kết theo đợt kêu gọi vật tư ĐÃ PHÁT HÀNH của chính khu vực đó (luật BE 03/12/2026).
+  const { data: requests = [] } = useSupportRequests({
+    workAreaId: kind === 'MATERIAL' && areaId ? areaId : undefined,
+    supportType: 'MATERIAL_DONATION',
+    enabled: kind === 'MATERIAL' && Boolean(areaId),
+    refetchInterval: 30000,
+  })
+  const appeals = requests.filter(
+    (r) => r.status === 'PUBLISHED' || r.status === 'PARTIALLY_FULFILLED',
+  )
+  const appeal = appeals.find((a) => a.id === appealId)
+  const appealMaterials = appeal?.materials ?? []
   const { data: requirements = [] } = useWorkAreaRequirements(kind === 'MATERIAL' ? areaId || undefined : undefined, 'ACTIVE')
+  const materialName = (id: string) => requirements.find((r) => r.materialId === id)?.materialName ?? id
+  const selectedLine = appealMaterials.find((m) => m.materialId === watch('materialId'))
 
   const onSubmit = async (data: FormData) => {
     try {
       if (data.kind === 'MATERIAL') {
         await createMaterial.mutateAsync({
           workAreaId: data.areaId,
+          supportRequestId: data.appealId,
           materialId: data.materialId,
           pledgedQuantity: data.qty ?? 0,
           note: data.note || undefined,
@@ -101,7 +122,7 @@ export function DonationFormDialog({ open, onClose }: { open: boolean; onClose: 
         })
       }
       toast(t('features.donations.created', { name: t('features.donations.selfDonor') }))
-      reset({ kind: data.kind, areaId: '', materialId: '', seasonId: '', note: '' })
+      reset({ kind: data.kind, areaId: '', appealId: '', materialId: '', seasonId: '', note: '' })
       onClose()
     } catch {
       toast(t('common.error'), 'alert')
@@ -161,7 +182,16 @@ export function DonationFormDialog({ open, onClose }: { open: boolean; onClose: 
             <>
               <label className="flex w-full flex-col gap-1">
                 <span className={FLD}>{t('features.allocations.area')}</span>
-                <select aria-label={t('features.allocations.area')} className={FIELD} {...register('areaId')}>
+                <select
+                  aria-label={t('features.allocations.area')}
+                  className={FIELD}
+                  {...register('areaId')}
+                  onChange={(e) => {
+                    setValue('areaId', e.target.value)
+                    setValue('appealId', '')
+                    setValue('materialId', '')
+                  }}
+                >
                   <option value="">{t('features.tasks.selectPlaceholder')}</option>
                   {areas.map((a) => (
                     <option key={a.id} value={a.id}>
@@ -172,23 +202,43 @@ export function DonationFormDialog({ open, onClose }: { open: boolean; onClose: 
                 {err(errors.areaId?.message)}
               </label>
               <label className="flex w-full flex-col gap-1">
-                <span className={FLD}>{t('features.donations.material')}</span>
+                <span className={FLD}>{t('features.donations.appeal')}</span>
                 <select
-                  aria-label={t('features.donations.material')}
+                  aria-label={t('features.donations.appeal')}
                   className={FIELD}
-                  {...register('materialId')}
+                  {...register('appealId', {
+                    onChange: () => setValue('materialId', ''),
+                  })}
                   disabled={!areaId}
                 >
                   <option value="">{t('features.tasks.selectPlaceholder')}</option>
-                  {requirements.map((r) => (
-                    <option key={r.materialId} value={r.materialId}>
-                      {r.materialName} ({r.unit})
+                  {appeals.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.description || a.id}
                     </option>
                   ))}
                 </select>
-                {areaId && requirements.length === 0 && (
-                  <p className="mt-1 text-[10px] font-semibold text-[#8AA298]">{t('features.donations.noRequirement')}</p>
+                {areaId && appeals.length === 0 && (
+                  <p className="mt-1 text-[10px] font-semibold text-[#8AA298]">{t('features.donations.appealEmpty')}</p>
                 )}
+                {err(errors.appealId?.message)}
+              </label>
+              <label className="flex w-full flex-col gap-1">
+                <span className={FLD}>{t('features.donations.material')}</span>
+                <select
+                  key={appealId}
+                  aria-label={t('features.donations.material')}
+                  className={FIELD}
+                  {...register('materialId')}
+                  disabled={!appeal}
+                >
+                  <option value="">{t('features.tasks.selectPlaceholder')}</option>
+                  {appealMaterials.map((m) => (
+                    <option key={m.materialId} value={m.materialId}>
+                      {materialName(m.materialId)} ({m.requiredQuantity})
+                    </option>
+                  ))}
+                </select>
                 {err(errors.materialId?.message)}
               </label>
               <label className="flex w-full flex-col gap-1">
@@ -197,10 +247,16 @@ export function DonationFormDialog({ open, onClose }: { open: boolean; onClose: 
                   aria-label={t('features.donations.qty')}
                   type="number"
                   min={1}
+                  max={selectedLine?.requiredQuantity}
                   step={1}
                   className={cn(FIELD, 'font-mono')}
                   {...register('qty')}
                 />
+                {selectedLine && (
+                  <p className="mt-1 text-[10px] font-semibold text-[#8AA298]">
+                    {t('features.donations.qtyExceedsAppeal', { qty: selectedLine.requiredQuantity })}
+                  </p>
+                )}
                 {err(errors.qty?.message)}
               </label>
             </>

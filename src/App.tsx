@@ -18,6 +18,7 @@ const Profile = lazy(() => import('@/pages/Profile'))
 const Landing = lazy(() => import('@/features/landing/LandingPage'))
 const Register = lazy(() => import('@/features/landing/RegisterPage'))
 const UserRegister = lazy(() => import('@/pages/Register'))
+const TemplateAdminPage = lazy(() => import('@/features/designAssets/pages/TemplateAdminPage'))
 const ForgotPassword = lazy(() => import('@/pages/ForgotPassword'))
 const ResetPassword = lazy(() => import('@/pages/ResetPassword'))
 const VolunteerNotice = lazy(() => import('@/pages/VolunteerNotice'))
@@ -46,6 +47,8 @@ const TimesheetPage = lazy(() => import('@/features/timesheets/pages/TimesheetPa
 const ChecklistPage = lazy(() => import('@/features/checklist/pages/ChecklistPage'))
 const ReportPage = lazy(() => import('@/features/reports/pages/ReportPage'))
 const MaterialReportsPage = lazy(() => import('@/features/materialReports/pages/MaterialReportsPage'))
+const StocktakePage = lazy(() => import('@/features/stocktake/pages/StocktakePage'))
+const ParishReturnPage = lazy(() => import('@/features/warehouse/pages/ParishReturnPage'))
 const MaterialReceiptsPage = lazy(() => import('@/features/support/pages/MaterialReceiptsPage'))
 const CommitteeOverview = lazy(() => import('@/features/dashboards/CommitteeOverview'))
 const LeaderOverview = lazy(() => import('@/features/dashboards/LeaderOverview'))
@@ -61,6 +64,8 @@ const ActivityPage = lazy(() => import('@/features/parish/pages/ActivityPage'))
 const BackupPage = lazy(() => import('@/features/parish/pages/BackupPage'))
 const BuilderPage = lazy(() => import('@/features/builder/pages/BuilderPage'))
 const FinancePage = lazy(() => import('@/features/finance/pages/FinancePage'))
+const FinanceStatementPage = lazy(() => import('@/features/finance/pages/FinanceStatementPage'))
+const FundLedgerPage = lazy(() => import('@/features/funds/pages/FundLedgerPage'))
 const GrottoDesignerPage = lazy(() => import('@/features/designer/pages/GrottoDesignerPage'))
 
 // Trang tháº­t theo route `to` cá»§a nav-config; má»¥c chÆ°a cÃ³ â†’ Placeholder.
@@ -76,24 +81,35 @@ const PAGES: Record<string, ComponentType> = {
   '/leader/regs': RegsApprovalPage,
   '/leader/support': SupportListPage,
   '/community/support': SupportListPage,
+  '/material-officer/support': SupportListPage,
   '/material-officer/categories': MaterialCategoriesPage,
   '/material-officer/materials': MaterialListPage,
   '/material-officer/inventory': MaterialInventoryPage,
   '/material-officer/distributions': DistributionListPage,
+  '/material-officer/returns': ParishReturnPage,
+  '/material-officer/stocktake': StocktakePage,
   '/community/warehouse': ParishInventoryPage,
   '/community/warehouse/distributions': DistributionListPage,
+  '/community/warehouse/returns': ParishReturnPage,
+  '/community/stocktake': StocktakePage,
   '/community/purchases': CommitteeApprovalPage,
   '/community/donations': DonationListPage,
   // 26/11/2026: minh bạch tiền — tách mua vật tư vs quyên góp (không có sổ quỹ, chỉ đối chiếu).
   '/community/finance': FinancePage,
+  // P1-5 (01/12/2026): sổ quỹ thu/chi — nguồn của “số dư quỹ” trong bản công bố.
+  '/community/fund-ledger': FundLedgerPage,
+  '/leader/fund-ledger': FundLedgerPage,
+  '/material-officer/fund-ledger': FundLedgerPage,
   '/material-officer/material-reports': MaterialReportsPage,
   '/material-officer/support-materials': MaterialReceiptsPage,
   '/material-officer/material-needs': SeasonMaterialNeedsPage,
   '/material-officer/purchases': PurchaseListPage,
+  '/material-officer/finance': FinanceStatementPage,
   '/material-officer/purchases-confirm': PurchaseConfirmPage,
   // BE: POST /purchase-requests/{id}/approve|reject chỉ cho LEADER, và ADMIN
   // không đọc được danh sách (403) → trang duyệt đặt ở nhánh /leader.
   '/leader/purchases': CommitteeApprovalPage,
+  '/leader/finance': FinanceStatementPage,
   '/material-officer/donations': DonationListPage,
   '/material-officer/borrowed': BorrowedListPage,
   '/material-officer/allocations': AllocationPage,
@@ -104,6 +120,9 @@ const PAGES: Record<string, ComponentType> = {
   '/parish/accounts': AccountsPage,
   '/parish/communities': CommunitiesPage,
   '/parish/categories': CategoriesPage,
+  // 03/12/2026: mục nav "Catalog mẫu 3D" — phải khai ở PAGES, nếu chỉ khai trong DYNAMIC thì
+  // route tĩnh sinh từ nav-config (map trước) sẽ thắng và hiển thị Placeholder "Đang xây dựng".
+  '/parish/templates': TemplateAdminPage,
   '/parish/point-rules': PointRulesPage,
   '/parish/notifications': NotificationsPage,
   '/community/notifications': RoleNotificationsPage,

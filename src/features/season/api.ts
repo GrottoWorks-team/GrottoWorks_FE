@@ -161,8 +161,8 @@ export function useUpdateSeason() {
   })
 }
 
-// Ba thao tác trạng thái dùng chung một hình dạng body { version }.
-function useSeasonAction(action: 'activate' | 'complete' | 'archive') {
+// Bốn thao tác trạng thái dùng chung một hình dạng body { version }.
+function useSeasonAction(action: 'activate' | 'complete' | 'settle' | 'archive') {
   return useSeasonMutation(async ({ id, version }: SeasonActionInput) => {
     const dto = await api<SeasonDto>(`/api/v1/seasons/${id}/${action}`, {
       method: 'POST',
@@ -186,6 +186,11 @@ export function useCloseSeason() {
 /** POST /complete — tên tường minh, dùng cho code mới. */
 export function useCompleteSeason() {
   return useSeasonAction('complete')
+}
+
+/** POST /settle — P1-2: xác nhận đã tất toán cuối mùa (bắt buộc trước /archive). */
+export function useSettleSeason() {
+  return useSeasonAction('settle')
 }
 
 /** POST /archive — lưu trữ mùa (đọc-only sau đó). */

@@ -16,6 +16,8 @@ vi.mock('../api', () => ({
           targetWorkAreaName: 'Hang đá Bê-lem',
           status: 'IN_TRANSIT',
           origin: 'MANUAL',
+          kind: 'INITIAL',
+          purchaseRequestId: null,
           issuedBy: 'u-1',
           issuedAt: '2026-11-20T03:00:00Z',
           receivedConfirmedBy: null,
@@ -44,6 +46,7 @@ vi.mock('../api', () => ({
     refetch: vi.fn(),
   })),
   useParishInventory: vi.fn(() => ({ data: { data: [] } })),
+  useSupplementCandidates: vi.fn(() => ({ data: [] })),
   useCreateParishDistribution: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
   useConfirmParishDistribution: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
   useCancelParishDistribution: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
@@ -63,6 +66,10 @@ vi.mock('@/features/season/season-context', () => ({
 
 vi.mock('@/features/areas/api', () => ({
   useAreas: () => ({ data: [] }),
+}))
+
+vi.mock('@/features/materials/api', () => ({
+  useWorkAreaRequirements: () => ({ data: [] }),
 }))
 
 vi.mock('react-i18next', () => ({

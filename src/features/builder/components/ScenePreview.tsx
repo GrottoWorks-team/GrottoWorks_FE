@@ -31,9 +31,15 @@ export function ScenePreview({
 
   useEffect(() => {
     let live = true
-    void sceneRepository.load(workAreaId).then((loaded) => {
-      if (live) setScene(loaded ?? 'missing')
-    })
+    void sceneRepository
+      .load(workAreaId)
+      .then((loaded) => {
+        if (live) setScene(loaded ?? 'missing')
+      })
+      .catch(() => {
+        // Không đọc được bản đã lưu (mất mạng/mất quyền) → coi như chưa có bản thiết kế.
+        if (live) setScene('missing')
+      })
     return () => {
       live = false
     }
@@ -72,7 +78,7 @@ export function ScenePreview({
           readOnly
           scene={scene}
           assetById={byId}
-          selectedItemId={null}
+          selectedItemIds={[]}
           transformMode="translate"
           placeMode="ground"
           alignToSurface={false}
@@ -86,6 +92,7 @@ export function ScenePreview({
           onTransform={() => undefined}
         />
       </div>
+      <p className="mt-1 text-[11px] text-muted-foreground">{t('builder.cameraHint')}</p>
 
       {/* Xem cấu trúc bên trong: tách lớp (chỉ hiển thị, không ghi vào bản thiết kế) */}
       {scene.layers.length > 1 && (

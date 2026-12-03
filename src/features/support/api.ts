@@ -19,6 +19,8 @@ export interface SupportQuery {
   supportType?: SupportType
   status?: string
   size?: number
+  /** `false` để hoãn gọi (ví dụ khi người dùng chưa chọn khu vực). */
+  enabled?: boolean
   /**
    * Trạng thái yêu cầu đổi ở TaskExecution sau khi MO nhận vật tư (service khác) nên client phải hỏi lại;
    * mặc định 5 giây để máy khác cũng thấy trạng thái mới mà không cần F5.
@@ -38,6 +40,7 @@ export function useSupportRequests(params?: SupportQuery) {
       const res = await apiPaged<SupportRequest>(`/api/v1/support-requests?${q.toString()}`)
       return res.data
     },
+    enabled: params?.enabled ?? true,
     refetchInterval: params?.refetchInterval ?? 5000,
   })
 }
@@ -104,6 +107,86 @@ export function useCreateSupportRequest() {
         method: 'POST',
         body: JSON.stringify(payload(input)),
       }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: supportKeys.all }),
+  })
+}
+
+/** POST /support-requests/{id}/responses (MO/VOLUNTEER) — đề nghị chuyển vật tư từ khu nguồn. */
+export function useRespondMaterialSupport() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      requestId,
+      sourceWorkAreaId,
+      items,
+      note,
+    }: {
+      requestId: string
+      sourceWorkAreaId: string
+      items: { requestMaterialId: string; offeredQuantity: number; note?: string }[]
+      note?: string
+    }) =>
+      api<SupportResponse>(`/api/v1/support-requests/${requestId}/responses`, {
+        method: 'POST',
+        body: JSON.stringify({
+          respondingCommunityId: null,
+          members: [],
+          materials: items.map((item) => ({
+            requestMaterialId: item.requestMaterialId,
+            sourceWorkAreaId,
+            offeredQuantity: item.offeredQuantity,
+            note: item.note || null,
+          })),
+          note: note || null,
+        }),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: supportKeys.all }),
+  })
+}
+
+export interface PendingSourceOffer {
+  requestId: string
+  itemId: string
+  sourceWorkAreaId: string
+  targetWorkAreaId: string
+  materialId: string
+  offeredQuantity: number
+  note?: string | null
+  version: number
+  offeredAt: string
+}
+
+/** GET /support-material-offers/pending-source (LEADER) — đề nghị chuyển vật tư TỪ khu mình. */
+export function usePendingSourceOffers(enabled = true) {
+  return useQuery({
+    queryKey: [...supportKeys.all, 'pending-source'],
+    queryFn: () => api<PendingSourceOffer[]>('/api/v1/support-material-offers/pending-source'),
+    enabled,
+    refetchInterval: 10000,
+  })
+}
+
+/** POST .../materials/{materialId}/approve-source (LEADER khu nguồn). */
+export function useApproveSupportMaterialSource() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      requestId,
+      itemId,
+      version,
+    }: {
+      requestId: string
+      itemId: string
+      version: number
+    }) =>
+      api<SupportResponseMaterial>(
+        `/api/v1/support-requests/${requestId}/responses/materials/${itemId}/approve-source`,
+        {
+          method: 'POST',
+          headers: { 'If-Match': `"${version}"` },
+          body: JSON.stringify({ version }),
+        },
+      ),
     onSuccess: () => qc.invalidateQueries({ queryKey: supportKeys.all }),
   })
 }

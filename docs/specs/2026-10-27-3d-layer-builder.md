@@ -7,6 +7,24 @@
 - **Trạng thái**: Đã thống nhất thiết kế (Validated Design) — giai đoạn A đã triển khai
 - **Cập nhật**: 2026-11-09 — chốt mô hình **nháp local + cloud snapshot + catalog mẫu do ADMIN quản lý**
 - **Triển khai 10/11/2026**: **FE-local** — `LocalDraftStore` + `LocalSceneVersionStore`; cloud/catalog ADMIN hoãn đến khi được sửa BE
+- **Triển khai 02/12/2026 — giai đoạn B (cloud scene) đã xong**: BE lưu `work_area_scene` + `scene_version`
+  (`GET/PUT /api/v1/work-areas/{id}/design-scene`, `If-Match`/409), `sceneRepository` của FE đã chuyển sang API
+  (`HttpSceneRepository`), app TNV đọc đúng bản đã lưu. Thêm **"Tạo nhiệm vụ cho lớp này"**: mở `TaskFormDialog`
+  với tên lớp + **hướng dẫn làm** (trường mới `TaskDto.workInstructions`) điền sẵn từ các hạng mục của lớp.
+- **Cập nhật 02/12/2026** (snap): thêm **bám lưới + bám cạnh/mặt** — `src/features/builder/snap.ts`
+  (logic thuần, testable), nối vào `BuilderCanvas` (đặt model + kéo gizmo) và toolbar `BuilderPage`
+  (bật/tắt, bước 0,25/0,5/1 m), lưu tuỳ chọn bằng `localStorage` (`grotto-builder-snap-v1`).
+- **Cập nhật 02/12/2026** (chọn nhiều + xuất file): **Ctrl/Shift + click** chọn nhiều model
+  (`selectedItemIds`), xoá/nhân bản/khoá hàng loạt, khoá **riêng từng model** (`SceneItem.locked`),
+  đổi tên model (`SceneItem.name`), chuyển model đang chọn sang lớp khác, **xuất GLB**
+  (`GLTFExporter`, ẩn lớp/không kèm lưới–gizmo–nền) và **xuất JSON** của scene. BE lưu 2 trường
+  mới kiểu additive, `schemaVersion` vẫn 1.
+- **Cập nhật 02/12/2026** (camera dời được): trước đây `OrbitControls` chỉ xoay quanh tâm nên không nhìn
+  được góc khuất. Nay: chuột trái = **Xoay** hoặc **Di chuyển** (cặp nút mới trên toolbar, state `panMode`),
+  **Shift + kéo** và **chuột phải** luôn pan, 1 ngón/2 ngón trên mobile, **nhấp đúp** đưa tâm xoay tới điểm
+  bấm, nút **“Về giữa”** (`BuilderExportApi.resetView`) trả camera về mặc định. Mobile `TaskModelScreen`
+  (canvas 2D) thêm pinch-zoom + pan 2 ngón, nhấp đúp reset. Gợi ý phím hiển thị dưới khung xem 3D
+  (`builder.cameraHint`).
 - **Nguồn**: `grottoworks-3d-layer-builder-task-management.md` (yêu cầu gốc ở thư mục dự án) + code `src/features/builder`
 
 ---
@@ -42,8 +60,8 @@ Trước tính năng này, một khu vực công tác (`WorkArea`) chỉ có d�
 |---|---|---|
 | **A** | Editor đầy đủ + nháp `localStorage` + asset demo + liên kết task chỉ đọc | ✅ Đã xong |
 | **A2** | Nháp local + lịch sử phiên bản local + nút Lưu "trên máy" (không cloud) | ✅ Đã xong 10/11/2026 |
-| **B** | Cloud scene: `GET/PUT` + `scene_version` snapshot, nháp local có `baseRevision`, `If-Match`/409, phân quyền server | ⏳ Chờ BE |
-| **C** | Catalog asset/template do ADMIN quản lý trên cloud + `.glb` thật + thumbnail + scene template | ⏳ Chờ BE |
+| **B** | Cloud scene: `GET/PUT` + `scene_version` snapshot, nháp local có `baseRevision`, `If-Match`/409, phân quyền server | ✅ Đã xong 02/12/2026 (BE `P2-14_WorkAreaDesignScene`; FE `HttpSceneRepository`) |
+| **C** | Catalog asset/template do ADMIN quản lý trên cloud + `.glb` thật + thumbnail + scene template | ✅ Catalog + `.glb` + thumbnail đã xong 02/12/2026 (BE `P2-15_DesignAssetCatalog`, FE `/parish/templates`); scene template (preset) còn để sau |
 
 Ranh giới lưu trữ nằm ở `DraftStore` (local) và `SceneApi` (cloud); logic
 scene/layer/transform không biết backend. Giai đoạn A dùng `LocalSceneRepository`
@@ -121,6 +139,8 @@ interface SceneItem {
   position: Vec3              // tâm đáy của model
   rotation: Vec3              // Euler radian, thứ tự XYZ
   scale: Vec3
+  name?: string               // tên hiển thị người dùng đặt (02/12/2026, tuỳ chọn)
+  locked?: boolean            // khoá riêng model — không kéo/xoá/nhân bản (02/12/2026)
 }
 ```
 
@@ -308,6 +328,12 @@ Toàn bộ hàm trong `scene.ts` là **hàm thuần, bất biến**: trả scene
   rỗng → catalog chỉ có demo.
 - `fetchGlbAssets` lỗi mạng/không có file → trả `[]`, **không bịa asset**.
 
+> **03/12/2026 — đã bỏ toàn bộ model local.** `DEMO_ASSETS` (6 khối primitive) và
+> `public/models/manifest.json`/`fetchGlbAssets` đã xoá; `useAssetCatalog` chỉ đọc
+> `GET /api/v1/design-assets?status=PUBLISHED` và tải `.glb` qua
+> `GET /api/v1/files/{id}/content`. Catalog rỗng → thư viện hiện gợi ý thêm mẫu ở
+> “Catalog mẫu 3D” (`builder.assetsEmpty`), không còn asset bịa.
+
 ### 8.2. Giai đoạn C — catalog trên cloud
 
 - System ADMIN upload `.glb` + thumbnail + metadata → `asset_template` (global).
@@ -403,6 +429,7 @@ Tuân thủ `DESIGN_SYSTEM.md` (Golden Winter), không tạo design system riên
 | `src/features/builder/draftStore.test.ts` | Nháp theo user, khôi phục, xoá sau lưu, dữ liệu hỏng |
 | `src/features/builder/sceneApi.test.ts` | `If-Match`, 409, hash dedupe, map response |
 | `src/features/builder/designLink.test.ts` | Upsert `Design`/`DesignVersion`, `fileKey = scene-version:<id>`, không tạo trùng |
+| `src/features/builder/snap.test.ts` | Bám lưới, bám mặt bên/trên, ngưỡng, `axes: 'xz'`, sanitize cài đặt |
 
 Chạy: `npx vitest run src/features/builder` · build: `npm run build`.
 
@@ -419,6 +446,7 @@ Chạy: `npx vitest run src/features/builder` · build: `npm run build`.
 | B5 | Builder chỉ mở cho LEADER | PARISH/COMMUNITY không xem được builder (chỉ xem bản thiết kế) | Cân nhắc route xem chỉ đọc |
 | B6 | Chưa có render thumbnail khi Lưu | Trang duyệt phải tải `.glb` để xem | Giai đoạn B: `renderFileId` tuỳ chọn |
 | B7 | Chưa có preview template | Leader phải tải model mới biết hình dạng | Giai đoạn C: thumbnail bắt buộc |
+| B8 | Snap cạnh/mặt dùng AABB thế giới | Model bị xoay nghiêng thì mặt bám là hộp bao, không phải mặt thật | Chấp nhận cho MVP; nâng cấp theo OBB nếu cần |
 
 ---
 
@@ -464,4 +492,22 @@ Chạy: `npx vitest run src/features/builder` · build: `npm run build`.
 2. ~~Khi scene đổi cấu trúc lớp, có cần versioning scene không?~~ **Đã chốt**: có — `scene_version` bất biến mỗi lần Lưu (D8).
 3. Có mở route chỉ đọc cho PARISH/COMMUNITY (chỉ xem, không sửa) không?
 4. Có cần "lưu tạm trên cloud" tách khỏi "chốt bản" không? Hiện chốt: chỉ một nút Lưu = snapshot; bổ sung sau nếu người dùng cần.
+
+---
+
+## 17. Chọn nhiều, khoá riêng, đổi tên, xuất file (02/12/2026)
+
+| Chức năng | Cách dùng | Ghi chú kỹ thuật |
+|---|---|---|
+| Chọn nhiều model | Ctrl/Cmd/Shift + click trên canvas hoặc trong danh sách item | Hook giữ `selectedItemIds: string[]`; gizmo chỉ gắn khi chọn đúng 1; mỗi model có `BoxHelper` riêng (màu hổ phách khi khoá) |
+| Xoá / nhân bản hàng loạt | Nút toolbar hoặc phím Delete/Backspace | `removeItems` / `duplicateItems` bỏ qua model đang khoá; nhân bản lệch 0,5 m và trả về id bản sao để giữ lựa chọn |
+| Khoá riêng model | Nút ổ khoá trong danh sách item, hoặc nút "Khoá model" ở toolbar cho cả lựa chọn | `SceneItem.locked`; `isItemLocked` = khoá riêng **hoặc** khoá lớp ⇒ chặn transform/xoá/nhân bản/chuyển lớp/đổi tên ở tầng dữ liệu (`scene.ts`) |
+| Đổi tên model | Bút chì cạnh item → Enter để lưu, Esc để huỷ | `SceneItem.name` (≤120 ký tự, trim; rỗng → xoá tên) |
+| Chuyển model sang lớp khác | Nút ⤦ trên hàng lớp đích | `moveItemToLayer` cho từng model đang chọn; lớp đích khoá thì bỏ qua |
+| Xuất GLB | Nút "Xuất GLB" ở header | `GLTFExporter.parseAsync(root, { binary: true, onlyVisible: true })`; tạm hạ offset tách lớp về 0 khi xuất; không kèm lưới/nền/gizmo |
+| Xuất JSON | Nút "Xuất JSON" ở header | `serializeScene(scene)` → file `.json` để lưu trữ/bàn giao; mở lại project vẫn qua server |
+
+**Giới hạn:** GLB xuất theo hộp bao thế giới của model (model xoay nghiêng vẫn đúng hình, nhưng không
+"làm phẳng" về mặt phẳng cơ sở); nội dung `.glb` phụ thuộc đường dẫn tải mẫu — asset lỗi tải sẽ không
+có trong file xuất.
 5. Scene template có được phép kèm task link không? Chốt: không — chỉ asset + transform, tránh copy ID task giữa các khu vực.

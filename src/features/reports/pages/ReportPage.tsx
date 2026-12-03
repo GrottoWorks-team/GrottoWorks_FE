@@ -27,7 +27,15 @@ import {
 import { useSeasonRecognition } from '@/features/recognition/api'
 import { BarRows, ChartCard, KpiStrip, PercentRing } from '@/features/dashboards/components/Charts'
 
-const TYPES: ReportType[] = ['TASKS', 'MATERIALS', 'PURCHASES', 'CONTRIBUTIONS', 'ATTENDANCE', 'READINESS']
+const TYPES: ReportType[] = [
+  'TASKS',
+  'MATERIALS',
+  'PURCHASES',
+  'CONTRIBUTIONS',
+  'ATTENDANCE',
+  'READINESS',
+  'FINANCE',
+]
 
 function formatValue(value: unknown): string {
   if (value === null || value === undefined) return '—'

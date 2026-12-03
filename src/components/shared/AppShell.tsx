@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import {
   LogOut, LayoutDashboard, Calendar, MapPin, Users, ShoppingCart, LifeBuoy,
   ListChecks, FileText, ClipboardList, ClipboardCheck, UserPlus, Inbox, Clock,
   Package, Gift, Backpack, Boxes, Church, Tags, Star, History, Database,
-  MapPinned, Info, Bell, PanelLeftClose, PanelLeftOpen, ChevronRight,
+  MapPinned, Info, Bell, PanelLeftClose, PanelLeftOpen, ChevronRight, Wallet,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
@@ -15,7 +15,8 @@ import { api } from '@/lib/api'
 import { roleHomePath } from '@/lib/roles'
 import { SeasonProvider, SeasonSelect } from '@/features/season/season-context'
 import { useUnreadNotificationCount } from '@/features/notifications/api'
-import { NAV } from './nav-config'
+import { NAV, NAV_ALIASES } from './nav-config'
+import { resolveActiveNavTo } from './nav-active'
 import { NotificationsDropdown } from './NotificationsDropdown'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -30,6 +31,7 @@ export const ICONS: Record<string, LucideIcon> = {
   gift: Gift, borrowed: Backpack, boxes: Boxes, accounts: Users,
   church: Church, tags: Tags, star: Star, history: History, backup: Database,
   assign: UserPlus, confirm: ClipboardCheck, map: MapPinned, bell: Bell,
+  wallet: Wallet,
 }
 
 /** Khoá localStorage cho trạng thái thu gọn sidebar (yêu cầu UI 05/11/2026). */
@@ -42,8 +44,17 @@ export function AppShell({ role }: { role?: Role }) {
   const { pathname } = useLocation()
   const r: Role = role ?? user?.role ?? 'COMMUNITY'
   const groups = NAV[r]
-  // Dashboard là mục duy nhất dùng khớp CHÍNH XÁC; các mục còn lại so prefix.
-  const homePath = roleHomePath(r)
+  const flat = useMemo(() => groups.flatMap((g) => g.items), [groups])
+  // 03/12/2026: CHỈ một mục sáng — mục khớp path cụ thể nhất (trước đây mục cha sáng cùng mục con
+  // vì `NavLink` so prefix, vd "Kho tổng" + "Phát hành"). Trang không có mục riêng → `NAV_ALIASES`.
+  const activeTo = useMemo(
+    () =>
+      resolveActiveNavTo(flat, pathname, {
+        homePath: roleHomePath(r),
+        aliases: NAV_ALIASES[r] ?? [],
+      }),
+    [flat, pathname, r],
+  )
 
   // Khung chọn mùa chỉ đặt ở 3 role vận hành theo mùa; PARISH quản lý mùa ở
   // trang "Mùa Giáng sinh" nên không cần.
@@ -74,16 +85,12 @@ export function AppShell({ role }: { role?: Role }) {
         ? unreadCount
         : 0
 
-  // Crumb: mục nav khớp pathname dài nhất (prefix-match), không có → tên app.
+  // Crumb: đúng mục nav đang sáng (cùng nguồn với sidebar), không có → tên app.
   const crumb = useMemo(() => {
-    const hit = groups
-      .flatMap((g) => g.items)
-      .filter((i) => pathname === i.to || pathname.startsWith(i.to + '/'))
-      .sort((a, b) => b.to.length - a.to.length)[0]
+    const hit = flat.find((i) => i.to === activeTo)
     return hit ? t(hit.label) : t('app.name')
-  }, [groups, pathname, t])
+  }, [flat, activeTo, t])
 
-  const flat = groups.flatMap((g) => g.items)
   const delayOf = (to: string) => Math.min(flat.findIndex((i) => i.to === to), 14)
 
   // Sidebar thu gọn: nhớ lựa chọn giữa các lần mở (yêu cầu UI 05/11/2026).
@@ -160,59 +167,55 @@ export function AppShell({ role }: { role?: Role }) {
                 {g.items.map((item) => {
                   const n = item.badge ? badgeCount(item.badge) : 0
                   const Icon = item.icon ? ICONS[item.icon] : undefined
+                  const isActive = item.to === activeTo
                   return (
-                    <NavLink
+                    <Link
                       key={item.to}
                       to={item.to}
-                      end={item.to === homePath}
                       title={t(item.label)}
+                      aria-current={isActive ? 'page' : undefined}
+                      data-active={isActive ? 'true' : undefined}
                       style={{ '--d': delayOf(item.to) } as CSSProperties}
-                      className={({ isActive }) =>
-                        cn(
-                          'relative flex h-[37px] w-full shrink-0 items-center gap-[10px] rounded-[10px] transition-colors',
-                          collapsed ? 'justify-center px-0' : 'px-[11px]',
-                          isActive ? 'bg-white/[0.08]' : 'hover:bg-white/[0.04]',
-                        )
-                      }
-                    >
-                      {({ isActive }) => (
-                        <>
-                          {isActive && (
-                            <span
-                              aria-hidden
-                              className="absolute left-0 top-[10px] h-[17px] w-[3px] rounded-[2px] bg-[#E9B949]"
-                            />
-                          )}
-                          {Icon && (
-                            <Icon
-                              className={cn('size-[15px] shrink-0', isActive ? 'text-white' : 'text-[#A8C4B4]')}
-                              aria-hidden
-                            />
-                          )}
-                          {!collapsed && (
-                            <span
-                              className={cn(
-                                'flex-1 truncate text-[12.5px] leading-4',
-                                isActive ? 'font-bold text-white' : 'font-medium text-[#A8C4B4]',
-                              )}
-                            >
-                              {t(item.label)}
-                            </span>
-                          )}
-                          {n > 0 &&
-                            (collapsed ? (
-                              <span
-                                aria-hidden
-                                className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-[#E9B949]"
-                              />
-                            ) : (
-                              <span className="rounded-full bg-[#E9B949] px-1.5 py-0.5 text-[10px] font-bold text-[#06281B]">
-                                {n}
-                              </span>
-                            ))}
-                        </>
+                      className={cn(
+                        'relative flex h-[37px] w-full shrink-0 items-center gap-[10px] rounded-[10px] transition-colors',
+                        collapsed ? 'justify-center px-0' : 'px-[11px]',
+                        isActive ? 'bg-white/[0.08]' : 'hover:bg-white/[0.04]',
                       )}
-                    </NavLink>
+                    >
+                      {isActive && (
+                        <span
+                          aria-hidden
+                          className="absolute left-0 top-[10px] h-[17px] w-[3px] rounded-[2px] bg-[#E9B949]"
+                        />
+                      )}
+                      {Icon && (
+                        <Icon
+                          className={cn('size-[15px] shrink-0', isActive ? 'text-white' : 'text-[#A8C4B4]')}
+                          aria-hidden
+                        />
+                      )}
+                      {!collapsed && (
+                        <span
+                          className={cn(
+                            'flex-1 truncate text-[12.5px] leading-4',
+                            isActive ? 'font-bold text-white' : 'font-medium text-[#A8C4B4]',
+                          )}
+                        >
+                          {t(item.label)}
+                        </span>
+                      )}
+                      {n > 0 &&
+                        (collapsed ? (
+                          <span
+                            aria-hidden
+                            className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-[#E9B949]"
+                          />
+                        ) : (
+                          <span className="rounded-full bg-[#E9B949] px-1.5 py-0.5 text-[10px] font-bold text-[#06281B]">
+                            {n}
+                          </span>
+                        ))}
+                    </Link>
                   )
                 })}
               </div>

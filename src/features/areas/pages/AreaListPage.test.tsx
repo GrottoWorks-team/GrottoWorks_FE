@@ -2,7 +2,7 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { ToastProvider } from '@/components/ui/toast'
 import AreaListPage from './AreaListPage'
 import { AreaFormDialog } from './AreaFormDialog'
@@ -160,6 +160,7 @@ vi.mock('@/features/areas/api', () => ({
   useAssignWorkAreaMaterialOfficer: () => ({ mutateAsync: vi.fn().mockResolvedValue({}), isPending: false }),
   useArea: (id?: string) => ({ data: mockAreas.find((a) => a.id === id), isPending: false }),
   useAreaProgress: () => ({ data: undefined, isPending: false }),
+  useConfirmAreaNoWork: () => ({ mutateAsync: vi.fn().mockResolvedValue({ id: 'a1' }), isPending: false }),
 }))
 
 vi.mock('@/features/season/api', () => ({
@@ -499,4 +500,31 @@ test('AreaFormDialog: tạo khu vực xong thì tạo luôn phiếu sẵn sàng 
       { name: 'Đèn hoạt động', mandatory: true },
     ],
   })
+})
+
+// 03/12/2026: nút bút chì phải mở dialog sửa khu vực (kèm ước lượng vật tư), không được
+// "click xuyên" xuống `onRowClick` của DataTable — trước đây bấm bút chì là nhảy sang
+// `/community/areas/:id/tasks` nên người dùng không bao giờ thấy form sửa.
+test('bấm bút chì trong bảng mở dialog sửa khu vực và không điều hướng sang trang nhiệm vụ', async () => {
+  localStorage.setItem('grotto-token', 'demo-u2') // COMMUNITY → canEdit = true
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <ToastProvider>
+        <MemoryRouter initialEntries={['/community/areas']}>
+          <Routes>
+            <Route path="/community/areas" element={<AreaListPage />} />
+            <Route path="/community/areas/:id/tasks" element={<p>TRANG NHIỆM VỤ</p>} />
+          </Routes>
+        </MemoryRouter>
+      </ToastProvider>
+    </QueryClientProvider>,
+  )
+
+  await userEvent.click(await screen.findByRole('button', { name: /Dạng bảng/i }))
+  const editButtons = await screen.findAllByLabelText(/^Sửa$/i)
+  await userEvent.click(editButtons[0])
+
+  expect(await screen.findByRole('dialog', { name: /Sửa khu vực/i })).toBeDefined()
+  expect(screen.queryByText('TRANG NHIỆM VỤ')).toBeNull()
 })

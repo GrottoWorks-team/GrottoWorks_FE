@@ -163,6 +163,15 @@ export function ModelReviewCanvas({
     const controls = new OrbitControls(camera, canvas)
     controls.enableDamping = true
     controls.dampingFactor = 0.08
+    // Xoay được mà vẫn DỜI được khung nhìn: chuột phải / Shift+kéo = pan, 2 ngón = pan + zoom.
+    controls.enablePan = true
+    controls.screenSpacePanning = true
+    controls.mouseButtons = {
+      LEFT: THREE.MOUSE.ROTATE,
+      MIDDLE: THREE.MOUSE.DOLLY,
+      RIGHT: THREE.MOUSE.PAN,
+    }
+    controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }
 
     const markerGroup = new THREE.Group()
     scene.add(markerGroup)

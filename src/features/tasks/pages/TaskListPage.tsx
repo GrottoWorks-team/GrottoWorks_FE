@@ -284,9 +284,17 @@ export default function TaskListPage() {
                       className="flex min-w-0 flex-1 flex-col gap-[2px] text-left"
                     >
                       <span className="w-full truncate text-[12px] font-bold text-[#0B2E1F]">{task.title}</span>
-                      {(task.taskType === 'PURCHASE' || task.taskType === 'CORRECTIVE') && (
+                      {(task.taskType === 'PURCHASE' ||
+                        task.taskType === 'CORRECTIVE' ||
+                        task.taskType === 'DISMANTLE') && (
                         <span className="w-full truncate text-[10px] text-[#9AAE9F]">
-                          {t(task.taskType === 'PURCHASE' ? 'features.tasks.typePurchase' : 'features.tasks.typeCorrective')}
+                          {t(
+                            task.taskType === 'PURCHASE'
+                              ? 'features.tasks.typePurchase'
+                              : task.taskType === 'CORRECTIVE'
+                                ? 'features.tasks.typeCorrective'
+                                : 'features.tasks.typeDismantle',
+                          )}
                         </span>
                       )}
                     </button>

@@ -83,6 +83,30 @@ export async function getFileDownloadUrl(fileId: string): Promise<FileDownloadDt
   return api<FileDownloadDto>(`/api/v1/files/${fileId}/download-url`)
 }
 
+/**
+ * 03/12/2026: đường dẫn nội dung file qua gateway (`GET /api/v1/files/{id}/content`).
+ * Dùng cho `<img src>` (ảnh trong suốt nên không cần Bearer) hoặc kèm Bearer header.
+ */
+export function fileContentPath(fileId: string): string {
+  return `/api/v1/files/${fileId}/content`
+}
+
+/**
+ * 03/12/2026: tải NHỊ PHÂN file qua gateway (có Bearer) thay vì presigned URL của bucket.
+ * Lý do: bucket R2/MinIO chỉ trả `Access-Control-Allow-Origin` khi được cấu hình CORS →
+ * `fetch()` model `.glb` từ trình duyệt bị chặn dù URL presigned còn hiệu lực.
+ */
+export async function fetchFileContent(fileId: string): Promise<ArrayBuffer> {
+  const token = localStorage.getItem('grotto-token')
+  const res = await fetch(fileContentPath(fileId), {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  })
+  if (!res.ok) {
+    throw new Error(`Không tải được nội dung tệp: HTTP ${res.status} ${res.statusText}`)
+  }
+  return res.arrayBuffer()
+}
+
 /** Xoá file chưa gán vào nghiệp vụ (DELETE /api/v1/files/{fileId}) */
 export async function deleteFile(fileId: string): Promise<void> {
   await api(`/api/v1/files/${fileId}`, { method: 'DELETE' })
@@ -138,12 +162,13 @@ export async function uploadFile(
   })
 
   // 26/11/2026: nếu presigned PUT bị CORS chặn (bucket R2 chưa có CORS cho origin này) thì
-  // chuyển sang proxy-upload qua gateway; BE trả luôn FileReferenceDto đã hoàn tất.
-  const transport = await putFileObject(file, uploadReq)
+  // chuyển sang proxy-upload qua gateway; BE trả luôn FileReferenceDto đã hoàn tất — KHÔNG gọi
+  // thêm `GET /files/{id}` (endpoint này không tồn tại → 405).
+  const { transport, completed: proxied } = await putFileObject(file, uploadReq)
   const completed =
     transport === 'direct'
       ? await completeUpload(uploadReq.fileId, { checksum: checksum ?? null })
-      : await getFile(uploadReq.fileId)
+      : (proxied ?? (await getFile(uploadReq.fileId)))
 
   let downloadUrl: string | undefined
   try {

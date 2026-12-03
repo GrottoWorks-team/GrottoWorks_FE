@@ -70,6 +70,34 @@ function useMaterialReportMutation<TVars, TResult>(fn: (vars: TVars) => Promise<
   })
 }
 
+export interface ReportedLineInput {
+  materialAllocationItemId: string
+  remainingQuantity: number
+  damagedQuantity: number
+  lostQuantity: number
+  note?: string | null
+}
+
+/**
+ * POST /tasks/{taskId}/material-reports — TNV của việc, hoặc **trưởng khu** (người giữ vật tư dư) báo cáo sau khi việc xong.
+ * MO nghiệm thu thì phần dư mới nhập lại kho của khu.
+ */
+export function useSubmitMaterialReport() {
+  return useMaterialReportMutation(
+    ({ taskId, version, items, note }: {
+      taskId: string
+      version?: number
+      items: ReportedLineInput[]
+      note?: string | null
+    }) =>
+      api<TaskMaterialReportDto>(`/api/v1/tasks/${taskId}/material-reports`, {
+        method: 'POST',
+        headers: version === undefined ? {} : { 'If-Match': `"${version}"` },
+        body: JSON.stringify({ items, note: note ?? null }),
+      }),
+  )
+}
+
 export interface VerifiedLineInput {
   reportItemId: string
   remainingQuantity: number

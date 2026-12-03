@@ -20,6 +20,8 @@ import { useSeasonContext } from '@/features/season/season-context'
 import { useSeasonAreas } from '@/features/areas/api'
 import { useOperationalReport } from '@/features/reports/api'
 import { useSelfPurchases } from '@/features/materials/selfPurchaseApi'
+import { SelfPurchaseApprovalPanel } from '@/features/materials/components/SelfPurchaseApprovalPanel'
+import { FinanceStatementCard } from '../components/FinanceStatementCard'
 import { AxisBarChart, ChartCard } from '@/features/dashboards/components/Charts'
 
 const SELECT_CLS =
@@ -269,6 +271,15 @@ export default function FinancePage() {
                     ariaLabel={t('features.dashboards.chartMoneyTitle')}
                   />
                 </ChartCard>
+
+                <div className="w-full rounded-[16px] border border-[#E3EAE0] bg-white p-4 shadow-[0px_1px_2px_#06281B0A]">
+                  <p className="mb-3 text-[9.5px] font-semibold uppercase tracking-[1.1px] text-[#8C9F94]">
+                    {t('features.finance.statement.title')}
+                  </p>
+                  <FinanceStatementCard seasonId={seasonId} canManage />
+                </div>
+
+                <SelfPurchaseApprovalPanel seasonId={seasonId} />
 
                 <div className="w-full overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]">
               <div className="flex w-full items-center justify-between gap-3 px-4 py-[14px]">

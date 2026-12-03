@@ -44,11 +44,21 @@ function strArray(value: unknown, field: string): string[] {
   return value.map((v, i) => str(v, `${field}[${i}]`))
 }
 
+/** Tên model là tuỳ chọn; có thì phải 1–120 ký tự (khớp kiểm tra của server). */
+function optionalName(value: unknown, field: string): string | undefined {
+  if (value === undefined || value === null) return undefined
+  const name = str(value, field).trim()
+  if (!name) return undefined
+  if (name.length > 120) throw new SceneFormatError(`${field} tối đa 120 ký tự`)
+  return name
+}
+
 function parseItem(raw: unknown, index: number): SceneItem {
   if (!raw || typeof raw !== 'object') {
     throw new SceneFormatError(`items[${index}] không phải object`)
   }
   const it = raw as Record<string, unknown>
+  const name = optionalName(it.name, `items[${index}].name`)
   return {
     id: str(it.id, `items[${index}].id`),
     assetId: str(it.assetId, `items[${index}].assetId`),
@@ -56,6 +66,8 @@ function parseItem(raw: unknown, index: number): SceneItem {
     position: vec3(it.position, `items[${index}].position`),
     rotation: vec3(it.rotation, `items[${index}].rotation`),
     scale: vec3(it.scale, `items[${index}].scale`),
+    ...(name ? { name } : {}),
+    ...(it.locked === true ? { locked: true } : {}),
   }
 }
 

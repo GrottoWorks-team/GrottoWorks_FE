@@ -15,6 +15,14 @@ export interface NavGroup {
   items: NavItem[]
 }
 
+/** Đường dẫn KHÔNG có mục menu riêng nhưng vẫn phải làm sáng đúng một mục. */
+export interface NavAlias {
+  /** Pattern, đoạn động viết `:id` (so khớp nguyên đoạn). */
+  pattern: string
+  /** `to` của mục menu cần làm sáng. */
+  to: string
+}
+
 export const NAV: Record<Role, NavGroup[]> = {
   COMMUNITY: [
     {
@@ -43,10 +51,14 @@ export const NAV: Record<Role, NavGroup[]> = {
       items: [
         { label: 'nav.community.warehouse', to: '/community/warehouse', icon: 'boxes' },
         { label: 'nav.community.distributions', to: '/community/warehouse/distributions', icon: 'boxes' },
+        { label: 'nav.community.returns', to: '/community/warehouse/returns', icon: 'boxes' },
+        { label: 'nav.community.stocktake', to: '/community/stocktake', icon: 'checklist' },
         { label: 'nav.community.purchases', to: '/community/purchases', icon: 'cart', badge: 'purchases' },
         { label: 'nav.community.donations', to: '/community/donations', icon: 'gift' },
         // 26/11/2026: trang đối chiếu tiền (mua vật tư / quyên góp / vật tư tự mua).
         { label: 'nav.community.finance', to: '/community/finance', icon: 'reports' },
+        // 01/12/2026 (P1-5): sổ quỹ thực thu/chi có chứng từ.
+        { label: 'nav.community.fundLedger', to: '/community/fund-ledger', icon: 'wallet' },
       ],
     },
     {
@@ -75,6 +87,8 @@ export const NAV: Record<Role, NavGroup[]> = {
         { label: 'nav.leader.volunteers', to: '/leader/volunteers', icon: 'users' },
         { label: 'nav.leader.timesheets', to: '/leader/timesheets', icon: 'clock' },
         { label: 'nav.leader.checklist', to: '/leader/checklist', icon: 'checklist' },
+        { label: 'nav.leader.finance', to: '/leader/finance', icon: 'reports' },
+        { label: 'nav.leader.fundLedger', to: '/leader/fund-ledger', icon: 'wallet' },
         {
           label: 'nav.leader.notifications',
           to: '/leader/notifications',
@@ -92,8 +106,11 @@ export const NAV: Record<Role, NavGroup[]> = {
         { label: 'nav.material-officer.material-needs', to: '/material-officer/material-needs', icon: 'cart' },
         { label: 'nav.material-officer.inventory', to: '/material-officer/inventory', icon: 'boxes' },
         { label: 'nav.material-officer.distributions', to: '/material-officer/distributions', icon: 'boxes' },
+        { label: 'nav.material-officer.returns', to: '/material-officer/returns', icon: 'boxes' },
+        { label: 'nav.material-officer.stocktake', to: '/material-officer/stocktake', icon: 'checklist' },
         { label: 'nav.material-officer.material-reports', to: '/material-officer/material-reports', icon: 'checklist' },
         { label: 'nav.material-officer.support-materials', to: '/material-officer/support-materials', icon: 'lifebuoy' },
+        { label: 'nav.material-officer.support', to: '/material-officer/support', icon: 'lifebuoy' },
         { label: 'nav.material-officer.categories', to: '/material-officer/categories', icon: 'tags' },
         // Danh mục chuẩn (danh sách vật tư) — Pen không vẽ mục này trong menu
         // nhưng màn vẫn tồn tại và cần lối vào.
@@ -113,6 +130,8 @@ export const NAV: Record<Role, NavGroup[]> = {
         { label: 'nav.material-officer.donations', to: '/material-officer/donations', icon: 'gift' },
         { label: 'nav.material-officer.borrowed', to: '/material-officer/borrowed', icon: 'borrowed' },
         { label: 'nav.material-officer.allocations', to: '/material-officer/allocations', icon: 'boxes' },
+        { label: 'nav.material-officer.finance', to: '/material-officer/finance', icon: 'reports' },
+        { label: 'nav.material-officer.fundLedger', to: '/material-officer/fund-ledger', icon: 'wallet' },
         {
           label: 'nav.material-officer.notifications',
           to: '/material-officer/notifications',
@@ -139,11 +158,34 @@ export const NAV: Record<Role, NavGroup[]> = {
       section: 'nav.section.settings',
       items: [
         { label: 'nav.parish.categories', to: '/parish/categories', icon: 'tags' },
+        // 03/12/2026 (3D giai đoạn C): catalog mẫu model .glb dùng cho trình dựng — ADMIN quản lý.
+        { label: 'nav.parish.templates', to: '/parish/templates', icon: 'boxes' },
         { label: 'nav.parish.point-rules', to: '/parish/point-rules', icon: 'star' },
         { label: 'nav.parish.notifications', to: '/parish/notifications', icon: 'bell' },
         { label: 'nav.parish.activity', to: '/parish/activity', icon: 'history' },
         { label: 'nav.parish.backup', to: '/parish/backup', icon: 'backup' },
       ],
     },
+  ],
+}
+
+/**
+ * 03/12/2026: trang chi tiết / trình dựng không có mục menu riêng. Trước đây sidebar dựa vào
+ * prefix-match của `NavLink` nên hoặc sáng 2 mục (vd "Kho tổng" + "Phát hành"), hoặc không mục nào.
+ * Khai báo ở đây để `resolveActiveNavTo` luôn chọn ĐÚNG MỘT mục cho mọi URL.
+ */
+export const NAV_ALIASES: Partial<Record<Role, NavAlias[]>> = {
+  // LEADER chưa có mục "Khu vực" — trình dựng 2D/3D mở từ danh sách nhiệm vụ.
+  LEADER: [
+    { pattern: '/leader/areas/:id/builder', to: '/leader/tasks' },
+    { pattern: '/leader/areas/:id/designer', to: '/leader/tasks' },
+    { pattern: '/leader/areas/:id/design', to: '/leader/tasks' },
+  ],
+  // ADMIN không còn mục "Khu vực" riêng: khu vực nằm trong hub Giáo xứ & cộng đoàn.
+  PARISH: [
+    { pattern: '/parish/areas/:id/tasks', to: '/parish/communities' },
+    { pattern: '/parish/areas/:id/designer', to: '/parish/communities' },
+    { pattern: '/parish/areas/:id/design', to: '/parish/communities' },
+    { pattern: '/parish/areas/:id/builder', to: '/parish/communities' },
   ],
 }

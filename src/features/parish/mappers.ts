@@ -45,6 +45,7 @@ export function toSeason(dto: SeasonDto): Season {
     // tạo field `communityIds` giả ở đây (trước đây luôn [] khiến UI chặn sai).
     version: dto.version,
     createdAt: dto.createdAt,
+    settledAt: dto.settledAt ?? null,
   }
 }
 

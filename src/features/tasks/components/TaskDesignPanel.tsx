@@ -27,9 +27,15 @@ export function TaskDesignPanel({
 
   useEffect(() => {
     let live = true
-    void sceneRepository.load(workAreaId).then((loaded) => {
-      if (live) setScene(loaded ?? 'missing')
-    })
+    void sceneRepository
+      .load(workAreaId)
+      .then((loaded) => {
+        if (live) setScene(loaded ?? 'missing')
+      })
+      .catch(() => {
+        // Không đọc được bản đã lưu (mất mạng/mất quyền) → coi như chưa có, không làm sập trang.
+        if (live) setScene('missing')
+      })
     return () => {
       live = false
     }

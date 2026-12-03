@@ -7,18 +7,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { LayoutGrid, Map as MapIcon, MapPin, Table2 } from 'lucide-react'
+import { LayoutGrid, CircleSlash, Map as MapIcon, MapPin, Pencil, Table2, UserPlus } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { DataTable } from '@/components/shared/DataTable'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { StatusTag } from '@/components/shared/StatusTag'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { Button } from '@/components/ui/button'
+import { useToast } from '@/components/ui/toast'
 import { viDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/lib/auth'
 import { useSeasonContext } from '@/features/season/season-context'
 import { useSeasonDashboard } from '@/features/dashboards/api'
 import { useCommunities } from '@/features/communities/api'
-import { useAreas, useSeasons, useUsers } from '../api'
+import { useAreas, useConfirmAreaNoWork, useSeasons, useUsers } from '../api'
 import { AreaDetailDialog } from '../components/AreaDetailDialog'
 import { AreaFormDialog, SELECT_CLS } from './AreaFormDialog'
 import { AreaAssignDialog } from './AreaAssignDialog'
@@ -48,6 +51,7 @@ export default function AreaListPage() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
+  const toast = useToast()
   // Ban hành giáo (COMMUNITY) chỉ quản lý/phân bổ khu vực — không mở bản thiết kế.
   // PARISH (quản trị) vẫn xem/duyệt bản thiết kế.
   const { user } = useAuth()
@@ -67,14 +71,36 @@ export default function AreaListPage() {
 
   const { data: seasons = [], isPending: isSeasonsPending } = useSeasons()
 
+  // 03/12/2026: sau khi seed lại dữ liệu, `?season=<id>` cũ (mùa đã bị xoá) sẽ làm
+  // `GET /seasons/{id}/work-areas` trả 404 liên tục. Bỏ qua id không còn trong danh sách mùa.
+  useEffect(() => {
+    if (isSeasonsPending || selectedSeason === 'all') return
+    if (seasons.some((s) => s.id === selectedSeason)) return
+    setSelectedSeason(headerSeasonId ?? 'all')
+  }, [headerSeasonId, isSeasonsPending, seasons, selectedSeason])
+
   // BE không có /areas phẳng: chọn 1 mùa thì gọi 1 lần, "tất cả" thì gọi mỗi
   // mùa một lần rồi gộp.
   const seasonIds = useMemo(
-    () => (selectedSeason === 'all' ? seasons.map((s) => s.id) : [selectedSeason]),
-    [selectedSeason, seasons],
+    () =>
+      selectedSeason === 'all'
+        ? seasons.map((s) => s.id)
+        : [selectedSeason].filter((id) => seasons.some((s) => s.id === id) || isSeasonsPending),
+    [isSeasonsPending, selectedSeason, seasons],
   )
   const { data: rawAreas = [], isPending: isAreasPending } = useAreas(seasonIds)
   const { data: users = [] } = useUsers()
+  const confirmNoWork = useConfirmAreaNoWork()
+  const [noWorkArea, setNoWorkArea] = useState<WorkArea | null>(null)
+
+  const onConfirmNoWork = async (area: WorkArea) => {
+    try {
+      await confirmNoWork.mutateAsync({ id: area.id, version: area.version })
+      toast(t('features.areas.noWorkDone'))
+    } catch (error) {
+      toast(error instanceof Error ? error.message : t('common.error'), 'alert')
+    }
+  }
   const { data: communities = [] } = useCommunities()
   const { data: dashboard } = useSeasonDashboard(
     selectedSeason !== 'all' ? selectedSeason : undefined,
@@ -129,6 +155,8 @@ export default function AreaListPage() {
     const hit = rawAreas.find((a) => a.id === editAreaId)
     if (!hit) return
     setEditing(hit)
+    // 03/12/2026: phải mở dialog, nếu chỉ `setEditing` thì link "sửa khu này" mở ra không thấy gì.
+    setFormOpen(true)
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev)
@@ -214,8 +242,57 @@ export default function AreaListPage() {
         header: t('common.status'),
         render: (a: WorkArea) => <StatusTag status={a.status} />,
       },
+      {
+        key: 'actions',
+        header: t('common.actions'),
+        render: (a: WorkArea) =>
+          canEdit ? (
+            <div className="flex justify-end gap-1">
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={t('features.areas.assign')}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setAssigning(a)
+                }}
+              >
+                <UserPlus className="size-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={t('common.edit')}
+                onClick={(e) => {
+                  // 03/12/2026: thiếu stopPropagation → click "xuyên" xuống dòng bảng (mở trang nhiệm vụ).
+                  e.stopPropagation()
+                  setEditing(a)
+                  setFormOpen(true)
+                }}
+              >
+                <Pencil className="size-4" />
+              </Button>
+              {(a.status === 'PLANNED' || a.status === 'IN_PROGRESS') && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t('features.areas.noWork')}
+                  title={t('features.areas.noWork')}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setNoWorkArea(a)
+                  }}
+                >
+                  <CircleSlash className="size-4" />
+                </Button>
+              )}
+            </div>
+          ) : (
+            <span className="text-muted-foreground">—</span>
+          ),
+      },
     ],
-    [t, users, seasonMap],
+    [t, users, seasonMap, canEdit],
   )
 
   const isPending = isAreasPending || isSeasonsPending
@@ -376,6 +453,18 @@ export default function AreaListPage() {
                         {t(`status.${a.status}`)}
                       </span>
                     </span>
+                    {canEdit && (a.status === 'PLANNED' || a.status === 'IN_PROGRESS') && (
+                      <button
+                        type="button"
+                        aria-label={t('features.areas.noWork')}
+                        title={t('features.areas.noWork')}
+                        // P1-3: khu không phát sinh việc nào vẫn phải đi tiếp sang kiểm tra sẵn sàng.
+                        onClick={() => setNoWorkArea(a)}
+                        className="grid size-[30px] shrink-0 place-items-center rounded-[9px] border border-[#EFCFC7] bg-[#FBEDEA] text-[#A33F37] transition-colors hover:bg-[#F7DDD8]"
+                      >
+                        <CircleSlash className="size-[13px]" aria-hidden />
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => openDetail(a.id)}
@@ -504,6 +593,18 @@ export default function AreaListPage() {
         />
       )}
       {assigning && <AreaAssignDialog area={assigning} onClose={() => setAssigning(null)} />}
+      <ConfirmDialog
+        open={Boolean(noWorkArea)}
+        title={t('features.areas.noWorkTitle')}
+        description={t('features.areas.noWorkHint', {
+          name: noWorkArea ? displayName(noWorkArea) : '',
+        })}
+        confirmLabel={t('features.areas.noWork')}
+        onConfirm={() => {
+          if (noWorkArea) void onConfirmNoWork(noWorkArea)
+        }}
+        onClose={() => setNoWorkArea(null)}
+      />
       <AreaDetailDialog
         areaId={detailAreaId}
         open={Boolean(detailAreaId)}

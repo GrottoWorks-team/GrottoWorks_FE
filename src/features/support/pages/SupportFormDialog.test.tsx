@@ -10,7 +10,7 @@ const createMutate = vi.fn(async (_input: Record<string, unknown>) => ({}))
 
 vi.mock('@/features/areas/api', () => ({
   useScopedAreas: () => ({
-    data: [{ id: 'a1', seasonId: 's1', name: 'Hang đá trung tâm', leaderId: 'u1' }],
+    data: [{ id: 'a1', seasonId: 's1', name: 'Hang đá trung tâm', leaderId: 'u1', officerId: 'u1' }],
     isPending: false,
   }),
 }))
@@ -31,7 +31,7 @@ vi.mock('../api', () => ({
 }))
 
 vi.mock('@/lib/auth', () => ({
-  useAuth: () => ({ user: { id: 'u1', role: 'LEADER' } }),
+  useAuth: () => ({ user: { id: 'u1', role: 'MATERIAL_OFFICER' } }),
 }))
 
 function renderDialog() {

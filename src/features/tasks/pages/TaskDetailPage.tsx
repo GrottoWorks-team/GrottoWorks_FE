@@ -41,6 +41,7 @@ import {
   useTask,
   useTaskApplications,
   useTaskAssignments,
+  useMarkAssignmentNoShow,
   useTaskProgress,
   useTaskReviewPackage,
   useTaskStartEligibility,
@@ -54,6 +55,8 @@ import { cn } from '@/lib/utils'
 import { ApiError } from '@/lib/api'
 import { viDate, viDateTime } from '@/lib/format'
 import { TaskDesignPanel } from '../components/TaskDesignPanel'
+import { TaskMaterialReportDialog } from '../components/TaskMaterialReportDialog'
+import { useTaskMaterialReports } from '@/features/materialReports/api'
 
 const TEXTAREA_CLS =
   'mt-1 w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground transition-colors focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/30'
@@ -130,6 +133,11 @@ export default function TaskDetailPage() {
     Boolean(task?.id),
   )
   const assignVolunteer = useAssignVolunteer()
+  const { data: materialReports = [] } = useTaskMaterialReports(task?.id)
+  const [materialReportOpen, setMaterialReportOpen] = useState(false)
+  const markNoShow = useMarkAssignmentNoShow()
+  const [noShowTarget, setNoShowTarget] = useState<{ id: string; version: number; name: string } | null>(null)
+  const [noShowReason, setNoShowReason] = useState('')
   const setTeamLeader = useSetTaskTeamLeader()
   const clearTeamLeader = useClearTaskTeamLeader()
   const cancelTask = useCancelTask()
@@ -760,15 +768,51 @@ export default function TaskDetailPage() {
                         )}
                       </p>
                     </div>
+                    <div className="flex shrink-0 items-center gap-1">
                     <StatusTag status={assignment.status} />
+                    {/* P2-2: người đã nhận việc nhưng không đến → trả suất cho người đang chờ. */}
+                    {!readOnly &&
+                      isAreaLeader &&
+                      (assignment.status === 'ACCEPTED' || assignment.status === 'IN_PROGRESS') && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-destructive"
+                          onClick={() => {
+                            setNoShowReason('')
+                            setNoShowTarget({
+                              id: assignment.id,
+                              version: assignment.version,
+                              name:
+                                userNameById.get(assignment.volunteerId) ?? assignment.volunteerId,
+                            })
+                          }}
+                        >
+                          {t('features.tasks.markNoShow')}
+                        </Button>
+                      )}
+                    </div>
                   </li>
                 ))}
               </ul>
             )}
           </Card>
 
-          {/* Trưởng nhóm nhiệm vụ: BE `PUT/DELETE /tasks/{id}/team-leader` (LEADER).
-              Khi đã chỉ định, chỉ assignment này được gửi tiến độ / nộp hoàn thành. */}
+          {/* 02/12/2026: việc đã xong → leader CỦA VIỆC báo cáo vật tư dư; MO nghiệm thu thì hàng dư về lại kho của khu. */}
+          {task.backendStatus === 'COMPLETED' &&
+            !readOnly &&
+            taskAllocations.length > 0 &&
+            !materialReports.some((report) => report.status !== 'REVISION_REQUIRED') && (
+              <Card className="p-6">
+                <p className="lbl-mono">{t('features.tasks.materialReport.cardTitle')}</p>
+                <p className="mt-2 text-sm text-muted-foreground">{t('features.tasks.materialReport.cardHint')}</p>
+                <Button className="mt-3" size="sm" onClick={() => setMaterialReportOpen(true)}>
+                  {t('features.tasks.materialReport.open')}
+                </Button>
+              </Card>
+            )}
+
+          {/* Trưởng nhóm nhiệm vụ: BE `PUT/DELETE /tasks/{id}/team-leader` (LEADER).              Khi đã chỉ định, chỉ assignment này được gửi tiến độ / nộp hoàn thành. */}
           <Card className="p-6">
             <div className="flex items-center justify-between gap-3">
               <p className="lbl-mono">{t('features.tasks.teamLeaderTitle')}</p>
@@ -1174,6 +1218,57 @@ export default function TaskDetailPage() {
                 </ul>
               </div>
             )}
+          </div>
+        </Dialog>
+      )}
+
+      {materialReportOpen && task && (
+        <TaskMaterialReportDialog taskId={task.id} onClose={() => setMaterialReportOpen(false)} />
+      )}
+
+      {/* Dialog: Ghi nhận vắng mặt — POST /task-assignments/{id}/no-show (P2-2) */}      {noShowTarget && (
+        <Dialog
+          open
+          onClose={() => setNoShowTarget(null)}
+          title={t('features.tasks.markNoShowTitle', { name: noShowTarget.name })}
+          footer={
+            <>
+              <Button variant="outline" onClick={() => setNoShowTarget(null)}>
+                {t('common.cancel')}
+              </Button>
+              <Button
+                variant="destructive"
+                disabled={noShowReason.trim().length === 0 || markNoShow.isPending}
+                onClick={async () => {
+                  try {
+                    await markNoShow.mutateAsync({
+                      taskId: task.id,
+                      assignmentId: noShowTarget.id,
+                      reason: noShowReason.trim(),
+                      version: noShowTarget.version,
+                    })
+                    toast(t('features.tasks.noShowSaved'))
+                    setNoShowTarget(null)
+                  } catch (error) {
+                    toast(error instanceof ApiError ? error.message : t('common.error'), 'alert')
+                  }
+                }}
+              >
+                {t('features.tasks.markNoShow')}
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-2">
+            <p className="text-sm text-muted-foreground">{t('features.tasks.markNoShowHint')}</p>
+            <Label htmlFor="no-show-reason">{t('features.tasks.noShowReason')}</Label>
+            <textarea
+              id="no-show-reason"
+              className={TEXTAREA_CLS}
+              rows={3}
+              value={noShowReason}
+              onChange={(e) => setNoShowReason(e.target.value)}
+            />
           </div>
         </Dialog>
       )}

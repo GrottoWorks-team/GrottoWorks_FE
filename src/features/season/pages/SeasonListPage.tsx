@@ -9,10 +9,11 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { useToast } from '@/components/ui/toast'
 import { useCommunities } from '@/features/communities/api'
 import { useAreas } from '@/features/areas/api'
-import { useSeasons, useCompleteSeason, useActivateSeason, useArchiveSeason } from '../api'
+import { useSeasons, useCompleteSeason, useActivateSeason } from '../api'
 import { SeasonFormDialog } from './SeasonFormDialog'
 import { CloneSeasonDialog } from './CloneSeasonDialog'
 import { SeasonActivateDialog, validateSeasonActivation } from './SeasonActivateDialog'
+import { SeasonSettleDialog } from './SeasonSettleDialog'
 import type { Season } from '@/types'
 import { useAuth } from '@/lib/auth'
 import { ApiError } from '@/lib/api'
@@ -44,7 +45,6 @@ export default function SeasonListPage({ embedded = false }: { embedded?: boolea
   const { data: areas = [] } = useAreas()
   const completeSeason = useCompleteSeason()
   const activateSeason = useActivateSeason()
-  const archiveSeason = useArchiveSeason()
 
   const [formOpen, setFormOpen] = useState(false)
   const [cloneOpen, setCloneOpen] = useState(false)
@@ -118,16 +118,6 @@ export default function SeasonListPage({ embedded = false }: { embedded?: boolea
       await completeSeason.mutateAsync({ id: s.id, version: s.version })
       toast(t('features.season.closed', { year: s.year }))
       setClosing(null)
-    } catch (e) {
-      toast(e instanceof Error ? e.message : t('common.error'), 'alert')
-    }
-  }
-
-  const onArchiveSeason = async (s: Season) => {
-    try {
-      await archiveSeason.mutateAsync({ id: s.id, version: s.version })
-      toast(t('features.season.archived', { year: s.year }))
-      setArchiving(null)
     } catch (e) {
       toast(e instanceof Error ? e.message : t('common.error'), 'alert')
     }
@@ -433,16 +423,9 @@ export default function SeasonListPage({ embedded = false }: { embedded?: boolea
         onConfirm={() => closing && onCloseSeason(closing)}
         onClose={() => setClosing(null)}
       />
-      <ConfirmDialog
-        open={Boolean(archiving)}
-        title={t('features.season.archiveTitle')}
-        description={
-          archiving ? t('features.season.archiveConfirm', { year: archiving.year }) : undefined
-        }
-        confirmLabel={t('features.season.archive')}
-        onConfirm={() => archiving && onArchiveSeason(archiving)}
-        onClose={() => setArchiving(null)}
-      />
+      {archiving && (
+        <SeasonSettleDialog season={archiving} onClose={() => setArchiving(null)} />
+      )}
       <ConfirmDialog
         open={Boolean(activatingConfirm)}
         title={t('features.season.activateTitle', { year: activatingConfirm?.year })}

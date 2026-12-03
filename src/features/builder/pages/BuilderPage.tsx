@@ -7,27 +7,37 @@
 //   TaskExecution (`useAreaTasks`). Assignee/tiến độ/nghiệm thu CHƯA có API.
 // - Asset: repository chưa có file `.glb` → dùng primitive demo; cơ chế
 //   manifest đã sẵn sàng (xem `assets.ts`).
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
-  ArrowLeft, Box, Copy, Download, Expand, Move, RotateCw, Save, Trash2, X,
+  ArrowLeft, Box, Copy, Download, Expand, FileJson, Hand, Lock, Move, RotateCcw, RotateCw, Save, Share2, Trash2, Unlock, X,
 } from 'lucide-react'
 import { useToast } from '@/components/ui/toast'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { cn } from '@/lib/utils'
 import { ApiError } from '@/lib/api'
 import { useArea } from '@/features/areas/api'
 import { useAuth } from '@/lib/auth'
 import { useTasks } from '@/features/tasks/api'
+import { TaskFormDialog } from '@/features/tasks/pages/TaskFormDialog'
 import { useAssetCatalog } from '../assets'
 import { syncSceneDesign } from '../designLink'
 import { AssetLibrary } from '../components/AssetLibrary'
+import { ShareTemplateDialog } from '../components/ShareTemplateDialog'
+import {
+  fetchSceneTemplate,
+  useSceneTemplates,
+  type SceneTemplateDto,
+} from '@/features/sceneTemplates/api'
 import { BuilderCanvas } from '../components/BuilderCanvas'
-import type { CanvasTransform } from '../components/BuilderCanvas'
+import type { BuilderExportApi, CanvasTransform } from '../components/BuilderCanvas'
 import { LayerPanel } from '../components/LayerPanel'
 import { itemsOfLayer, sortedLayers } from '../scene'
+import { serializeScene } from '../serialize'
+import { buildLayerTaskDraft } from '../layerTaskDraft'
 import { useBuilderScene } from '../useBuilderScene'
 import type { PlaceMode, TransformMode } from '../types'
 
@@ -46,6 +56,8 @@ export default function BuilderPage() {
 
   const { data: area } = useArea(areaId)
   const { assets, byId } = useAssetCatalog()
+  // 03/12/2026: thư viện có 2 nhóm — model lẻ (catalog) và template công trình dùng chung.
+  const { data: templates = [], isPending: templatesPending } = useSceneTemplates()
   const {
     data: tasks = [],
     isPending: tasksPending,
@@ -67,12 +79,13 @@ export default function BuilderPage() {
   const {
     scene,
     isLoading,
+    loadFailed,
     dirty,
     hasSaved,
     saveState,
     save,
-    selectedItemId,
-    setSelectedItemId,
+    selectedItemIds,
+    selectItem,
     selectedItem,
     selectedItemLocked,
     activeLayerId,
@@ -87,26 +100,157 @@ export default function BuilderPage() {
     setPendingAssetId,
     explode,
     setExplode,
+    snap,
+    setSnap,
     placeAsset,
     transformItem,
     duplicate,
     remove,
+    moveToLayer,
+    setSelectionLocked,
+    renameItem,
+    toggleItemLocked,
   } = builder
+
+  // Canvas sẵn sàng → nhận hàm xuất GLB (three.js sống trong canvas, không phải React state).
+  const exportRef = useRef<BuilderExportApi | null>(null)
+  const [exportingGlb, setExportingGlb] = useState(false)
+  // Camera: chuột trái xoay quanh tâm (mặc định) hay di chuyển khung nhìn.
+  const [panMode, setPanMode] = useState(false)
 
   const [draggingAssetId, setDraggingAssetId] = useState<string | null>(null)
 
+  // ── 03/12/2026: template công trình dùng chung ────────────────────────────
+  // `pendingTemplate` = template vừa tải xong, đang chờ người dùng xác nhận thay thế bản hiện tại.
+  const [shareOpen, setShareOpen] = useState(false)
+  const [pendingTemplate, setPendingTemplate] = useState<SceneTemplateDto | null>(null)
+  const [applyingTemplateId, setApplyingTemplateId] = useState<string | null>(null)
+
+  /** Chỉ trưởng khu / ban hành giáo / ADMIN được chia sẻ (khớp policy của BE). */
+  const canShareTemplate = ['ADMIN', 'PARISH', 'LEADER'].includes((user?.rawRole ?? '').toUpperCase())
+
+  /** Tải file về máy — dùng cho xuất GLB/JSON. */
+  const downloadBlob = useCallback((blob: Blob, filename: string) => {
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = filename
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+  }, [])
+
+  const sceneFileBase = useCallback(() => {
+    const base = (area?.name ?? scene?.name ?? 'scene').trim() || 'scene'
+    return base.replace(/[\\/:*?"<>|]+/g, '-')
+  }, [area?.name, scene?.name])
+
+  const exportGlb = useCallback(async () => {
+    const api = exportRef.current
+    if (!api) {
+      toast(t('builder.exportGlbError'), 'alert')
+      return
+    }
+    setExportingGlb(true)
+    try {
+      downloadBlob(await api.exportGlb(), `${sceneFileBase()}.glb`)
+      toast(t('builder.exportGlbDone'))
+    } catch {
+      toast(t('builder.exportGlbError'), 'alert')
+    } finally {
+      setExportingGlb(false)
+    }
+  }, [downloadBlob, sceneFileBase, t, toast])
+
+  const exportJson = useCallback(() => {
+    if (!scene) return
+    downloadBlob(
+      new Blob([serializeScene(scene)], { type: 'application/json' }),
+      `${sceneFileBase()}.json`,
+    )
+    toast(t('builder.exportJsonDone'))
+  }, [downloadBlob, scene, sceneFileBase, t, toast])
+
+  // Delete/Backspace xoá model đang chọn (bỏ qua khi đang gõ trong ô nhập).
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Delete' && event.key !== 'Backspace') return
+      const target = event.target as HTMLElement | null
+      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
+      if (target?.isContentEditable) return
+      if (selectedItemIds.length === 0) return
+      event.preventDefault()
+      remove()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [remove, selectedItemIds.length])
+  // 02/12/2026: lớp đang mở form "Tạo nhiệm vụ cho lớp này" (null = đóng).
+  const [taskLayerId, setTaskLayerId] = useState<string | null>(null)
+  // 03/12/2026: tạo nhiệm vụ từ lớp cần bản thiết kế ĐÃ LƯU trên server — cảnh báo lưu trước.
+  const [pendingTaskLayerId, setPendingTaskLayerId] = useState<string | null>(null)
+  const taskDraft = useMemo(() => {
+    if (!scene || !taskLayerId) return null
+    const layer = scene.layers.find((row) => row.id === taskLayerId)
+    if (!layer) return null
+    const assetNames = Object.fromEntries(assets.map((asset) => [asset.id, asset.name]))
+    return buildLayerTaskDraft(scene, layer, assetNames)
+  }, [assets, scene, taskLayerId])
+
   // Lưu scene = lưu BẢN THIẾT KẾ của khu vực: đồng bộ thêm hồ sơ Design
   // (designType THREE_D) để trang Bản thiết kế hiển thị/duyệt được.
-  const saveAll = useCallback(async () => {
-    await save()
-    if (!scene || !user) return
+  const saveAll = useCallback(async (): Promise<boolean> => {
+    try {
+      await save()
+    } catch (error) {
+      // 409 = người khác vừa lưu (If-Match lệch): báo rõ để tải lại thay vì ghi đè.
+      const conflict = error instanceof ApiError && error.status === 409
+      toast(t(conflict ? 'builder.sceneConflict' : 'builder.saveError'), 'alert')
+      return false
+    }
+    if (!scene || !user) return false
     try {
       // Tên hồ sơ thiết kế ưu tiên tên khu vực (scene có thể tạo trước khi tải xong area).
       syncSceneDesign({ areaId, scene, userId: user.id, title: area?.name ?? scene.name })
     } catch {
       toast(t('builder.designSyncError'), 'alert')
     }
+    return true
   }, [area?.name, areaId, save, scene, t, toast, user])
+
+  // 03/12/2026: gắn/bỏ gắn nhiệm vụ lưu NGAY lên server (trước đây chỉ lưu khi bấm Lưu).
+  const onLinkTask = useCallback(
+    (layerId: string, taskId: string) => {
+      void builder.linkTask(layerId, taskId).catch((error) => {
+        const conflict = error instanceof ApiError && error.status === 409
+        toast(t(conflict ? 'builder.sceneConflict' : 'builder.saveError'), 'alert')
+      })
+    },
+    [builder, t, toast],
+  )
+
+  const onUnlinkTask = useCallback(
+    (layerId: string, taskId: string) => {
+      void builder.unlinkTask(layerId, taskId).catch((error) => {
+        const conflict = error instanceof ApiError && error.status === 409
+        toast(t(conflict ? 'builder.sceneConflict' : 'builder.saveError'), 'alert')
+      })
+    },
+    [builder, t, toast],
+  )
+
+  // Tạo nhiệm vụ từ lớp cần scene đã lên server: nếu còn thay đổi chưa lưu → hỏi lưu trước.
+  const requestCreateTask = useCallback(
+    (layerId: string) => {
+      if (builder.dirty || !builder.hasSaved) {
+        setPendingTaskLayerId(layerId)
+        return
+      }
+      setTaskLayerId(layerId)
+    },
+    [builder.dirty, builder.hasSaved],
+  )
 
   // Cảnh báo rời trang khi còn thay đổi chưa lưu.
   useEffect(() => {
@@ -145,6 +289,31 @@ export default function BuilderPage() {
     [t, toast],
   )
 
+  /**
+   * 03/12/2026: tải template rồi hỏi xác nhận trước khi thay toàn bộ lớp/item hiện tại.
+   * Không áp ngay để tránh mất bản đang dựng khi bấm nhầm.
+   */
+  const requestApplyTemplate = useCallback(
+    (templateId: string) => {
+      setApplyingTemplateId(templateId)
+      void fetchSceneTemplate(templateId)
+        .then((template) => setPendingTemplate(template))
+        .catch((error) => {
+          toast(error instanceof ApiError ? error.message : t('builder.templateLoadError'), 'alert')
+        })
+        .finally(() => setApplyingTemplateId(null))
+    },
+    [t, toast],
+  )
+
+  const confirmApplyTemplate = useCallback(() => {
+    const template = pendingTemplate
+    setPendingTemplate(null)
+    if (!template) return
+    builder.applyTemplate(template.scene)
+    toast(t('builder.templateApplied', { name: template.name }))
+  }, [builder, pendingTemplate, t, toast])
+
   const stats = useMemo(() => {
     if (!scene) return { layers: 0, items: 0 }
     return { layers: scene.layers.length, items: scene.items.length }
@@ -157,7 +326,18 @@ export default function BuilderPage() {
         ? t('builder.saved')
         : saveState === 'error'
           ? t('builder.saveError')
-          : t('builder.saveBuild', { defaultValue: 'Lưu bản dựng' })
+          : t('builder.save')
+
+  if (loadFailed) {
+    // Mất mạng/mất quyền khi đọc bản đã lưu: không mở editor trống để tránh ghi đè bản thật.
+    return (
+      <EmptyState
+        text={t('builder.loadFailed')}
+        onRetry={() => window.location.reload()}
+        retryLabel={t('common.retry')}
+      />
+    )
+  }
 
   if (isLoading || !scene) {
     return (
@@ -170,7 +350,7 @@ export default function BuilderPage() {
 
   return (
     <>
-      <div className="mb-[12px] flex w-full flex-row items-center justify-between gap-[20px]">
+      <div className="mb-[12px] flex w-full flex-col items-start justify-between gap-[12px] lg:flex-row lg:items-center">
         <div className="flex min-w-0 flex-1 items-center gap-[12px]">
           <span className="grid size-[34px] shrink-0 place-items-center rounded-[10px] border border-[#DBE5D6] bg-white">
             <Box className="size-[15px] text-[#3F7F5B]" aria-hidden />
@@ -182,7 +362,7 @@ export default function BuilderPage() {
             <p className="text-[10.5px] text-[#8AA298]">{t('builder.sub')}</p>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-[8px]">
+        <div className="flex shrink-0 flex-wrap items-center gap-[8px]">
           <Link
             to={backHref}
             className="flex h-9 items-center gap-[7px] rounded-[10px] border border-[#DBE5D6] bg-white px-3 text-[11.5px] font-semibold text-[#2C463A] transition-colors hover:bg-[#F4F8F1]"
@@ -192,20 +372,31 @@ export default function BuilderPage() {
           </Link>
           <button
             type="button"
-            onClick={() => {
-              const payload = JSON.stringify(scene)
-              const url = URL.createObjectURL(new Blob([payload], { type: 'application/json' }))
-              const link = document.createElement('a')
-              link.href = url
-              link.download = `${area?.name ?? 'grotto-scene'}.json`
-              link.click()
-              URL.revokeObjectURL(url)
-            }}
-            className="flex h-9 items-center gap-[7px] rounded-[10px] border border-[#DBE5D6] bg-white px-3 text-[11.5px] font-semibold text-[#2C463A] transition-colors hover:bg-[#F4F8F1]"
+            onClick={() => void exportGlb()}
+            disabled={exportingGlb}
+            className="flex h-9 items-center gap-[7px] rounded-[10px] border border-[#DBE5D6] bg-white px-3 text-[11.5px] font-semibold text-[#2C463A] transition-colors hover:bg-[#F4F8F1] disabled:opacity-55"
           >
             <Download className="size-[13px] text-[#3F7F5B]" aria-hidden />
-            {t('builder.saveLocal', { defaultValue: 'Lưu trên máy' })}
+            {exportingGlb ? t('builder.exportingGlb') : t('builder.exportGlb')}
           </button>
+          <button
+            type="button"
+            onClick={exportJson}
+            className="flex h-9 items-center gap-[7px] rounded-[10px] border border-[#DBE5D6] bg-white px-3 text-[11.5px] font-semibold text-[#2C463A] transition-colors hover:bg-[#F4F8F1]"
+          >
+            <FileJson className="size-[13px] text-[#3F7F5B]" aria-hidden />
+            {t('builder.exportJson')}
+          </button>
+          {canShareTemplate && (
+            <button
+              type="button"
+              onClick={() => setShareOpen(true)}
+              className="flex h-9 items-center gap-[7px] rounded-[10px] border border-[#DBE5D6] bg-white px-3 text-[11.5px] font-semibold text-[#2C463A] transition-colors hover:bg-[#F4F8F1]"
+            >
+              <Share2 className="size-[13px] text-[#3F7F5B]" aria-hidden />
+              {t('builder.shareTemplate')}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => void saveAll()}
@@ -244,7 +435,7 @@ export default function BuilderPage() {
         <button
           type="button"
           onClick={duplicate}
-          disabled={!selectedItemId || selectedItemLocked}
+          disabled={selectedItemIds.length === 0 || selectedItemLocked}
           className="flex h-[26px] items-center gap-[5px] rounded-[7px] border border-[#E7EEE3] bg-white px-2 text-[11px] font-semibold text-[#2C463A] transition-colors hover:bg-[#F4F8F1] disabled:opacity-50"
         >
           <Copy className="size-[11px]" aria-hidden />
@@ -253,11 +444,66 @@ export default function BuilderPage() {
         <button
           type="button"
           onClick={remove}
-          disabled={!selectedItemId || selectedItemLocked}
+          disabled={selectedItemIds.length === 0 || selectedItemLocked}
           className="flex h-[26px] items-center gap-[5px] rounded-[7px] border border-[#EFCFC7] bg-[#FBEDEA] px-2 text-[11px] font-semibold text-[#A33F37] transition-colors hover:bg-[#F7DDD8] disabled:opacity-50"
         >
           <Trash2 className="size-[11px]" aria-hidden />
           {t('common.delete')}
+        </button>
+        <button
+          type="button"
+          onClick={() => setSelectionLocked(!selectedItemLocked)}
+          disabled={selectedItemIds.length === 0}
+          title={selectedItemLocked ? t('builder.unlockItems') : t('builder.lockItems')}
+          className="flex h-[26px] items-center gap-[5px] rounded-[7px] border border-[#E7EEE3] bg-white px-2 text-[11px] font-semibold text-[#2C463A] transition-colors hover:bg-[#F4F8F1] disabled:opacity-50"
+        >
+          {selectedItemLocked ? <Unlock className="size-[11px]" aria-hidden /> : <Lock className="size-[11px]" aria-hidden />}
+          {selectedItemLocked ? t('builder.unlockItems') : t('builder.lockItems')}
+        </button>
+
+        <span className="mx-1 h-5 w-px bg-[#ECF1E9]" aria-hidden />
+
+        {/* Camera: xoay quanh tâm ↔ di chuyển sang chỗ khác (chuột phải / Shift+kéo vẫn pan được). */}
+        <div className="flex gap-1 rounded-[9px] bg-[#EAF0E6] p-[3px]">
+          <button
+            type="button"
+            onClick={() => setPanMode(false)}
+            aria-pressed={!panMode}
+            title={t('builder.cameraOrbitHint')}
+            className={cn(
+              'flex h-[26px] items-center gap-1.5 rounded-[7px] px-2 text-[11px] transition-colors',
+              !panMode
+                ? 'bg-white font-bold text-[#0A5C36] shadow-[0px_1px_3px_#06281B1A]'
+                : 'font-medium text-[#7C9287] hover:text-[#0B2E1F]',
+            )}
+          >
+            <RotateCw className="size-3.5" aria-hidden />
+            {t('builder.cameraOrbit')}
+          </button>
+          <button
+            type="button"
+            onClick={() => setPanMode(true)}
+            aria-pressed={panMode}
+            title={t('builder.cameraPanHint')}
+            className={cn(
+              'flex h-[26px] items-center gap-1.5 rounded-[7px] px-2 text-[11px] transition-colors',
+              panMode
+                ? 'bg-white font-bold text-[#0A5C36] shadow-[0px_1px_3px_#06281B1A]'
+                : 'font-medium text-[#7C9287] hover:text-[#0B2E1F]',
+            )}
+          >
+            <Hand className="size-3.5" aria-hidden />
+            {t('builder.cameraPan')}
+          </button>
+        </div>
+        <button
+          type="button"
+          onClick={() => exportRef.current?.resetView()}
+          title={t('builder.cameraResetHint')}
+          className="flex h-[26px] items-center gap-[5px] rounded-[7px] border border-[#E7EEE3] bg-white px-2 text-[11px] font-semibold text-[#2C463A] transition-colors hover:bg-[#F4F8F1]"
+        >
+          <RotateCcw className="size-[11px]" aria-hidden />
+          {t('builder.cameraReset')}
         </button>
 
         <span className="mx-1 h-5 w-px bg-[#ECF1E9]" aria-hidden />
@@ -285,6 +531,47 @@ export default function BuilderPage() {
 
         <span className="mx-1 h-5 w-px bg-[#ECF1E9]" aria-hidden />
 
+        <label
+          className="flex items-center gap-1.5 text-[11px] font-semibold text-[#7C9287]"
+          title={t('builder.snapGridHint')}
+        >
+          <input
+            type="checkbox"
+            checked={snap.grid}
+            onChange={(event) => setSnap({ grid: event.target.checked })}
+            className="size-3.5 accent-[#0A5C36]"
+          />
+          {t('builder.snapGrid')}
+        </label>
+        <select
+          value={snap.gridStep}
+          onChange={(event) => setSnap({ gridStep: Number(event.target.value) })}
+          disabled={!snap.grid}
+          aria-label={t('builder.gridStep')}
+          title={t('builder.gridStep')}
+          className="h-[26px] rounded-[7px] border border-[#E7EEE3] bg-white px-2 text-[11px] text-[#2C463A] focus-visible:border-[#0A5C36] focus-visible:outline-none disabled:opacity-50"
+        >
+          {[0.25, 0.5, 1].map((step) => (
+            <option key={step} value={step}>
+              {step} m
+            </option>
+          ))}
+        </select>
+        <label
+          className="flex items-center gap-1.5 text-[11px] font-semibold text-[#7C9287]"
+          title={t('builder.snapEdgeHint')}
+        >
+          <input
+            type="checkbox"
+            checked={snap.edge}
+            onChange={(event) => setSnap({ edge: event.target.checked })}
+            className="size-3.5 accent-[#0A5C36]"
+          />
+          {t('builder.snapEdge')}
+        </label>
+
+        <span className="mx-1 h-5 w-px bg-[#ECF1E9]" aria-hidden />
+
         <label className="flex items-center gap-2 text-[11px] font-semibold text-[#7C9287]">
           {t('builder.explode')}
           <input
@@ -300,36 +587,49 @@ export default function BuilderPage() {
         </label>
 
         <span className="ml-auto font-mono text-[10px] text-[#8AA298]">
-          {dirty ? t('builder.unsaved') : hasSaved ? t('builder.savedHint') : t('builder.notSaved')} ·{' '}
-          {t('builder.counts', { layers: stats.layers, items: stats.items })}
+          {dirty
+            ? t('builder.unsaved')
+            : hasSaved
+              ? t('builder.savedHint')
+              : t('builder.notSaved')}{' '}
+          · {t('builder.counts', { layers: stats.layers, items: stats.items })}
         </span>
       </div>
 
-      {/* 3 cột: asset — canvas — lớp */}
-      <div className="grid min-h-[540px] gap-3 lg:grid-cols-[220px_minmax(0,1fr)_300px]">
+      {/* 3 cột: thư viện (model + template) — canvas — lớp */}
+      <div className="grid min-h-[540px] gap-3 lg:h-[calc(100vh-210px)] lg:grid-cols-[240px_minmax(0,1fr)_300px]">
         <div className="min-h-0">
           <AssetLibrary
             assets={assets}
+            templates={templates}
+            templatesPending={templatesPending}
+            canShare={canShareTemplate}
             pendingAssetId={pendingAssetId}
+            applyingTemplateId={applyingTemplateId}
             onPick={(assetId) => setPendingAssetId(assetId)}
             onDragStart={setDraggingAssetId}
             onDragEnd={() => setDraggingAssetId(null)}
+            onApplyTemplate={requestApplyTemplate}
+            onShareTemplate={() => setShareOpen(true)}
           />
         </div>
 
-        <div className="relative min-h-[560px] overflow-hidden rounded-[18px] border border-[#DCE6D7] bg-[#0A1A13] shadow-[0px_2px_5px_#06281B12]">
+        <div className="relative min-h-[420px] overflow-hidden rounded-[18px] border border-[#DCE6D7] bg-[#0A1A13] shadow-[0px_2px_5px_#06281B12]">
           <BuilderCanvas
             scene={scene}
             assetById={byId}
-            selectedItemId={selectedItemId}
+            selectedItemIds={selectedItemIds}
             transformMode={transformMode}
             placeMode={placeMode}
             alignToSurface={alignToSurface}
+            snap={snap}
             pendingAssetId={pendingAssetId}
             draggingAssetId={draggingAssetId}
             explode={explode}
-            onSelect={(itemId) => {
-              setSelectedItemId(itemId)
+            exportRef={exportRef}
+            panMode={panMode}
+            onSelect={(itemId, additive) => {
+              selectItem(itemId, additive)
               if (itemId) {
                 const item = scene.items.find((i) => i.id === itemId)
                 if (item) setActiveLayerId(item.layerId)
@@ -356,9 +656,15 @@ export default function BuilderPage() {
 
           {selectedItem && (
             <div className="absolute bottom-3 left-3 rounded-[8px] border border-[#FFFFFF1F] bg-[#06281BCC] px-[10px] py-[5px] font-mono text-[9.5px] text-[#7FBFA0] backdrop-blur">
+              {selectedItem.name ? `${selectedItem.name} · ` : ''}
               {selectedItem.id} · {selectedItem.assetId} · x{' '}
               {selectedItem.position.map((n) => n.toFixed(2)).join(' / ')}
               {selectedItemLocked && ` · ${t('builder.lockedBadge')}`}
+            </div>
+          )}
+          {selectedItemIds.length > 1 && (
+            <div className="absolute bottom-3 left-3 rounded-[8px] border border-[#E9B94959] bg-[#06281BCC] px-[10px] py-[5px] text-[9.5px] font-semibold text-[#F2D07A] backdrop-blur">
+              {t('builder.selectedCount', { n: selectedItemIds.length })}
             </div>
           )}
         </div>
@@ -367,9 +673,12 @@ export default function BuilderPage() {
           <LayerPanel
             scene={scene}
             activeLayerId={activeLayerId}
-            selectedItemId={selectedItemId}
+            selectedItemIds={selectedItemIds}
             onSelectLayer={setActiveLayerId}
-            onSelectItem={setSelectedItemId}
+            onSelectItem={selectItem}
+            onRenameItem={renameItem}
+            onToggleItemLocked={toggleItemLocked}
+            onMoveSelectionToLayer={moveToLayer}
             onAddLayer={builder.addLayer}
             onRenameLayer={builder.renameLayer}
             onMoveLayer={builder.moveLayer}
@@ -380,13 +689,69 @@ export default function BuilderPage() {
             tasksPending={tasksPending}
             tasksError={Boolean(tasksError)}
             tasksNotFound={tasksNotFound}
-            onLinkTask={builder.linkTask}
-            onUnlinkTask={builder.unlinkTask}
+            onLinkTask={onLinkTask}
+            onUnlinkTask={onUnlinkTask}
+            onCreateTask={requestCreateTask}
           />
         </div>
       </div>
 
+      {taskLayerId && taskDraft ? (
+        <TaskFormDialog
+          fixedAreaId={areaId}
+          initialLayerId={taskLayerId}
+          initialTitle={taskDraft.title}
+          initialWorkInstructions={taskDraft.instructions}
+          onClose={() => {
+            setTaskLayerId(null)
+            // TaskFormDialog vừa gắn nhiệm vụ vào lớp (PUT scene) → đọc lại bản mới nhất.
+            builder.reload()
+          }}
+        />
+      ) : null}
+
+      <ConfirmDialog
+        open={pendingTaskLayerId !== null}
+        title={t('builder.saveBeforeTaskTitle')}
+        description={t('builder.saveBeforeTaskBody')}
+        confirmLabel={t('builder.saveBeforeTaskConfirm')}
+        onConfirm={() => {
+          const layerId = pendingTaskLayerId
+          setPendingTaskLayerId(null)
+          if (!layerId) return
+          void (async () => {
+            const saved = await saveAll()
+            if (saved) setTaskLayerId(layerId)
+          })()
+        }}
+        onClose={() => setPendingTaskLayerId(null)}
+      />
+
+      {/* 03/12/2026: áp template dùng chung = thay toàn bộ lớp/item đang có → hỏi trước. */}
+      <ConfirmDialog
+        open={pendingTemplate !== null}
+        title={t('builder.applyTemplateTitle', { name: pendingTemplate?.name ?? '' })}
+        description={t('builder.applyTemplateBody', {
+          layers: pendingTemplate?.layerCount ?? 0,
+          items: pendingTemplate?.itemCount ?? 0,
+        })}
+        confirmLabel={t('builder.applyTemplateConfirm')}
+        onConfirm={confirmApplyTemplate}
+        onClose={() => setPendingTemplate(null)}
+      />
+
+      {scene && (
+        <ShareTemplateDialog
+          open={shareOpen}
+          scene={scene}
+          defaultName={area?.name ?? scene.name}
+          onClose={() => setShareOpen(false)}
+          onShared={(message) => toast(message)}
+        />
+      )}
+
       <p className="mt-3 rounded-[10px] border border-[#E9EFE6] bg-[#F7F9F5] p-[9px_12px] text-[10px] leading-[15px] text-[#7C9287]">{t('builder.scopeNote')}</p>
+      <p className="mt-1 font-mono text-[10px] text-[#8AA298]">{t('builder.multiSelectHint')}</p>
       {activeLayer && (
         <p className="mt-1 font-mono text-[10px] text-[#8AA298]">
           {t('builder.activeLayerHint', { layer: activeLayer.name, n: activeItemCount })}

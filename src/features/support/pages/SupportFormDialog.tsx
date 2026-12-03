@@ -25,7 +25,7 @@ const SELECT_CLS =
 
 const schema = z.object({
   areaId: z.string().min(1, 'features.support.areaRequired'),
-  supportType: z.enum(['STAFFING', 'MATERIAL', 'MIXED']),
+  supportType: z.enum(['STAFFING', 'MATERIAL', 'MATERIAL_DONATION']),
   description: z.string(),
   deadline: z.string(),
   positions: z.array(
@@ -52,10 +52,20 @@ export function SupportFormDialog({ open, onClose }: { open: boolean; onClose: (
   const toast = useToast()
   const { user } = useAuth()
   const { data: scopedAreas = [] } = useScopedAreas()
-  // LEADER chỉ tạo được yêu cầu cho khu mình phụ trách (BE: WORK_AREA_ACCESS_DENIED).
-  const areas = useMemo(
-    () => (user?.role === 'LEADER' ? scopedAreas.filter((a) => a.leaderId === user.id) : scopedAreas),
-    [scopedAreas, user],
+  // LEADER chỉ tạo YC nhân lực cho khu mình; MO tạo YC vật tư cho khu mình phụ trách (BE trả WORK_AREA_ACCESS_DENIED).
+  const areas = useMemo(() => {
+    if (!user) return scopedAreas
+    if (user.role === 'LEADER') return scopedAreas.filter((a) => a.leaderId === user.id)
+    if (user.role === 'MATERIAL_OFFICER') return scopedAreas.filter((a) => a.officerId === user.id)
+    return scopedAreas
+  }, [scopedAreas, user])
+  // 02/12/2026: LEADER chỉ tạo được YC nhân lực; MO tạo 2 loại vật tư (chuyển giữa khu / kêu gọi giáo dân).
+  const typeOptions = useMemo<SupportType[]>(
+    () =>
+      user?.role === 'MATERIAL_OFFICER'
+        ? ['MATERIAL', 'MATERIAL_DONATION']
+        : ['STAFFING'],
+    [user?.role],
   )
   const create = useCreateSupportRequest()
   // Lỗi hiển thị ngay trong dialog (toast có thể bị lớp modal che).
@@ -71,7 +81,7 @@ export function SupportFormDialog({ open, onClose }: { open: boolean; onClose: (
     resolver: zodResolver(schema),
     defaultValues: {
       areaId: '',
-      supportType: 'STAFFING',
+      supportType: user?.role === 'MATERIAL_OFFICER' ? 'MATERIAL' : 'STAFFING',
       description: '',
       deadline: '',
       // 13/11/2026: KHÔNG tạo sẵn dòng vị trí. Trước đây dòng mặc định `name: ''` vẫn bị zod
@@ -86,8 +96,8 @@ export function SupportFormDialog({ open, onClose }: { open: boolean; onClose: (
   const materials = useFieldArray({ control, name: 'materials' })
   const areaId = watch('areaId')
   const supportType = watch('supportType') as SupportType
-  const needsPositions = supportType === 'STAFFING' || supportType === 'MIXED'
-  const needsMaterials = supportType === 'MATERIAL' || supportType === 'MIXED'
+  const needsPositions = supportType === 'STAFFING'
+  const needsMaterials = supportType === 'MATERIAL' || supportType === 'MATERIAL_DONATION'
   const area = areas.find((a) => a.id === areaId)
   const { data: requirements = [] } = useWorkAreaRequirements(areaId || undefined, 'ACTIVE')
   // BE bắt buộc mỗi vị trí phải gắn task trước khi công bố (SUPPORT_POSITION_TASK_REQUIRED).
@@ -211,9 +221,11 @@ export function SupportFormDialog({ open, onClose }: { open: boolean; onClose: (
           <div>
             <Label htmlFor="support-type">{t('features.support.kind')}</Label>
             <select id="support-type" className={SELECT_CLS} {...register('supportType')}>
-              <option value="STAFFING">{t('features.support.type.STAFFING')}</option>
-              <option value="MATERIAL">{t('features.support.type.MATERIAL')}</option>
-              <option value="MIXED">{t('features.support.type.MIXED')}</option>
+              {typeOptions.map((option) => (
+                <option key={option} value={option}>
+                  {t(`features.support.type.${option}`)}
+                </option>
+              ))}
             </select>
           </div>
           <div>

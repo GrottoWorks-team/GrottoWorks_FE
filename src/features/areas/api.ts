@@ -238,6 +238,23 @@ export function useAssignAreaOfficer() {
   return useUpdateArea()
 }
 
+/**
+ * P1-3 (01/12/2026): khu vực không phát sinh việc nào (chỉ quyên góp, đã gộp…) do giáo xứ xác nhận
+ * để đi tiếp sang bước kiểm tra sẵn sàng thay vì chờ việc không bao giờ có.
+ *   POST /api/v1/work-areas/{id}/confirm-no-work  (PARISH/ADMIN, If-Match)
+ */
+export function useConfirmAreaNoWork() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, version }: { id: string; version?: number }) =>
+      api<WorkAreaDto>(`/api/v1/work-areas/${id}/confirm-no-work`, {
+        method: 'POST',
+        headers: ifMatch(version),
+      }).then(toWorkArea),
+    onSuccess: () => qc.invalidateQueries({ queryKey: areaKeys.all }),
+  })
+}
+
 // BE CHƯA có `DELETE /api/v1/work-areas/{id}` → không cung cấp hook xoá khu vực.
 
 /** PUT /api/v1/work-areas/{workAreaId}/community (B7) */

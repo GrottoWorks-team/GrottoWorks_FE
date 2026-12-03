@@ -51,6 +51,8 @@ export interface Season {
   /** Dùng cho If-Match khi PATCH/activate/complete — BE chặn ghi đè bằng 412. */
   version?: number
   createdAt?: string
+  /** P1-2: mùa đã được giáo xứ xác nhận tất toán (bắt buộc trước khi lưu trữ). */
+  settledAt?: string | null
 }
 
 export type AreaType = 'GROTTO' | 'TREE' | 'LIGHTING' | 'YARD' | 'STAGE'
@@ -101,7 +103,7 @@ export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
 
 export interface Task {
   /** Loại task của TaskExecution — `WORK` | `PURCHASE` | `CORRECTIVE` (BR-66 dùng `CORRECTIVE`). */
-  taskType?: 'WORK' | 'PURCHASE' | 'CORRECTIVE'
+  taskType?: 'WORK' | 'PURCHASE' | 'CORRECTIVE' | 'DISMANTLE'
   id: string; areaId: string; title: string; description: string; skills: string[];
   /** Kỹ năng yêu cầu dạng GUID (`TaskDto.skills` của TaskExecution) — hiển thị qua danh mục `/api/v1/skills`. */
   skillIds?: string[];
@@ -117,6 +119,11 @@ export interface Task {
    */
   backendStatus?: 'OPEN' | 'NOT_STARTED' | 'IN_PROGRESS' | 'SUBMITTED' | 'REVISION_REQUIRED' | 'COMPLETED' | 'CANCELLED';
   submittedPhotos: number; submittedNotes?: string;
+  /**
+   * Hướng dẫn làm (cách làm từng bước) — BE `TaskDto.workInstructions`. Tách khỏi
+   * `submittedNotes` (điều kiện nghiệm thu). Nhiệm vụ tạo từ lớp thiết kế 3D mang hướng dẫn của lớp đó.
+   */
+  workInstructions?: string;
   /** Ưu tiên từ TaskExecution (LOW|MEDIUM|HIGH|CRITICAL) — BE trả sẵn trong TaskDto. */
   priority?: TaskPriority;
   version?: number;
@@ -197,6 +204,8 @@ export interface BorrowedItem {
   seasonId: string
   workAreaId?: string
   taskId?: string
+  /** P2-3: vật tư trong danh mục mà món đồ mượn này bù vào (không bắt buộc). */
+  materialId?: string | null
   offeredBy: string
   acceptedBy?: string
   ownerName: string
@@ -219,6 +228,8 @@ export interface BorrowedItem {
 
 /** Một dòng vật tư của phiếu cấp phát (`MaterialAllocationItemDto`). */
 export interface AllocationItem {
+  /** Id của dòng phân bổ — dùng làm `materialAllocationItemId` khi nộp báo cáo vật tư. */
+  id: string;
   materialId: string; materialCode: string; materialName: string; unit: string;
   /** Số lượng đã cấp — BE giữ nguyên lịch sử, không sửa ngược. */
   allocatedQuantity: number;
@@ -284,7 +295,7 @@ export interface Timesheet {
   hours: number; correctionRequest?: string; status: 'OPEN' | 'CLOSED' | 'PENDING_FIX';
 }
 
-export type SupportType = 'STAFFING' | 'MATERIAL' | 'MIXED'
+export type SupportType = 'STAFFING' | 'MATERIAL' | 'MATERIAL_DONATION' | 'MIXED'
 export type SupportStatus =
   | 'PLANNING' | 'PUBLISHED' | 'PARTIALLY_FULFILLED' | 'FULFILLED' | 'CLOSED' | 'CANCELLED'
 
@@ -351,6 +362,9 @@ export interface SupportResponseMaterial {
   version: number
   note?: string | null
   reviewReason?: string | null
+  /** 02/12/2026: leader khu nguồn duyệt cho chuyển tồn kho. */
+  sourceApprovedBy?: string | null
+  sourceApprovedAt?: string | null
 }
 
 export interface SupportResponse {

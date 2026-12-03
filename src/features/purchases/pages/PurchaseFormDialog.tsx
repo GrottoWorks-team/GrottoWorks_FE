@@ -288,6 +288,10 @@ export function PurchaseFormDialog({ onClose, initialData }: PurchaseFormDialogP
           {fieldError(fieldErrors, 'reason') ? (
             <p className="mt-1 text-xs text-destructive">{fieldError(fieldErrors, 'reason')}</p>
           ) : null}
+          {/* BR-27: lý do có thể nhập sau, nhưng bắt buộc phải có trước khi gửi duyệt. */}
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            {t('features.purchases.reasonSubmitHint')}
+          </p>
         </div>
 
         {/* Danh sách vật tư */}

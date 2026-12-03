@@ -75,6 +75,10 @@ const schema = z.object({
   ),
   materialIds: z.array(z.string()),
   dueDate: z.string().min(1, 'features.tasks.dueDateRequired'),
+  // Việc thu dọn cuối mùa (BE TaskType.DISMANTLE) không tính vào điều kiện hoàn thành khu.
+  taskType: z.enum(['WORK', 'DISMANTLE']),
+  // 02/12/2026: hướng dẫn làm (cách làm) — BE giới hạn 4000 ký tự.
+  workInstructions: z.string().max(4000, 'features.tasks.workInstructionsTooLong'),
 })
 
 type FormData = z.infer<typeof schema>
@@ -83,10 +87,17 @@ export function TaskFormDialog({
   onClose,
   task,
   fixedAreaId,
+  initialLayerId,
+  initialTitle,
+  initialWorkInstructions,
 }: {
   onClose: () => void
   task?: Task | null // null/undefined = create
   fixedAreaId?: string // leader: khóa khu (không hiện select khu)
+  /** 02/12/2026: tạo từ trình dựng 3D → chọn sẵn lớp và điền sẵn hướng dẫn làm. */
+  initialLayerId?: string
+  initialTitle?: string
+  initialWorkInstructions?: string
 }) {
   const { t } = useTranslation()
   const toast = useToast()
@@ -130,9 +141,11 @@ export function TaskFormDialog({
           volunteersNeeded: task.volunteersNeeded,
           materialIds: task.materialIds,
           dueDate: task.dueDate,
+          taskType: task.taskType === 'DISMANTLE' ? 'DISMANTLE' : 'WORK',
+          workInstructions: task.workInstructions ?? '',
         }
       : {
-          title: '',
+          title: initialTitle ?? '',
           description: '',
           submittedNotes: '',
           areaId: fixedAreaId ?? '',
@@ -143,6 +156,8 @@ export function TaskFormDialog({
           volunteersNeeded: 1,
           materialIds: [],
           dueDate: '',
+          taskType: 'WORK',
+          workInstructions: initialWorkInstructions ?? '',
         },
   })
 
@@ -156,16 +171,27 @@ export function TaskFormDialog({
     setDesignScene(null)
     setLinkedLayerId('')
     if (!areaId) return () => { live = false }
-    void sceneRepository.load(areaId).then((scene) => {
-      if (!live) return
-      setDesignScene(scene)
-      if (scene && task) {
-        const linked = scene.layers.find((layer) => layer.taskIds.includes(task.id))
-        setLinkedLayerId(linked?.id ?? '')
-      }
-    })
+    void sceneRepository
+      .load(areaId)
+      .then((scene) => {
+        if (!live) return
+        setDesignScene(scene)
+        if (!scene) return
+        if (task) {
+          const linked = scene.layers.find((layer) => layer.taskIds.includes(task.id))
+          setLinkedLayerId(linked?.id ?? '')
+        } else if (initialLayerId && scene.layers.some((layer) => layer.id === initialLayerId)) {
+          // Tạo việc từ builder: gắn sẵn vào đúng lớp vừa bấm.
+          setLinkedLayerId(initialLayerId)
+        }
+      })
+      .catch(() => {
+        // Không đọc được bản thiết kế (mất mạng/mất quyền) → vẫn tạo được việc, chỉ
+        // không chọn sẵn lớp (UI hiện `designLayerMissing`).
+        if (live) setDesignScene(null)
+      })
     return () => { live = false }
-  }, [areaId, task])
+  }, [areaId, task, initialLayerId])
 
   const saveTaskDesignLink = async (taskId: string) => {
     if (!designScene) return
@@ -327,6 +353,21 @@ export function TaskFormDialog({
             />
             {err(errors.submittedNotes?.message)}
           </div>
+
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="task-instructions">{t('features.tasks.workInstructions')}</Label>
+            <textarea
+              id="task-instructions"
+              rows={4}
+              className="w-full rounded-md border border-border bg-card px-3 py-2 text-sm"
+              placeholder={t('features.tasks.workInstructionsHint')}
+              {...register('workInstructions')}
+            />
+            <p className="text-xs text-muted-foreground">
+              {t('features.tasks.workInstructionsNote')}
+            </p>
+            {err(errors.workInstructions?.message)}
+          </div>
         </div>
         {fixedAreaId ? null : (
           <div>
@@ -340,6 +381,16 @@ export function TaskFormDialog({
               ))}
             </select>
             {err(errors.areaId?.message)}
+          </div>
+        )}
+        {!editing && (
+          <div>
+            <Label htmlFor="task-type">{t('features.tasks.taskType')}</Label>
+            <select id="task-type" className={SELECT_CLS} {...register('taskType')}>
+              <option value="WORK">{t('features.tasks.typeWork')}</option>
+              <option value="DISMANTLE">{t('features.tasks.typeDismantle')}</option>
+            </select>
+            <p className="mt-1 text-xs text-muted-foreground">{t('features.tasks.typeDismantleHint')}</p>
           </div>
         )}
         {areaId && (

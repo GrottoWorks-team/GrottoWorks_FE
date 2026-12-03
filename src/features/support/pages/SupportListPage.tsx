@@ -5,7 +5,6 @@
 // Bố cục/màu/cỡ chữ theo bản thiết kế Pen "Mùa — Hỗ Trợ Khẩn Cấp".
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useLocation } from 'react-router-dom'
 import { CalendarClock, ChevronRight, HandHeart, LifeBuoy, Plus, Users2 } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { StatusTag } from '@/components/shared/StatusTag'
@@ -32,6 +31,7 @@ import {
   useSupportSummary,
 } from '../api'
 import { SupportFormDialog } from './SupportFormDialog'
+import { MaterialSupportPanel } from '../components/MaterialSupportPanel'
 import type { SupportRequest } from '@/types'
 import { viDate } from '@/lib/format'
 
@@ -53,21 +53,24 @@ const TONE: Record<string, string> = {
 
 export default function SupportListPage() {
   const { t } = useTranslation()
-  const { pathname } = useLocation()
   const toast = useToast()
-  const canManage = pathname.startsWith('/leader/')
+  // 02/12/2026: LEADER quản lý YC nhân lực; MO quản lý YC vật tư của khu mình.
   const { seasonId } = useSeasonContext()
 
   const { user } = useAuth()
+  const canManage = user?.role === 'LEADER' || user?.role === 'MATERIAL_OFFICER'
   // Pen tách 2 chế độ: ban hành giáo xem cả giáo xứ (3 thẻ số liệu + cột phụ);
   // trưởng khu chỉ cần danh sách yêu cầu của khu mình.
   const isLeader = user?.role === 'LEADER'
   const { data: allAreas = [] } = useScopedAreas()
-  // BE chỉ cho LEADER tạo yêu cầu trên khu mình phụ trách (403 WORK_AREA_ACCESS_DENIED).
-  const areas = canManage && user ? allAreas.filter((a) => a.leaderId === user.id) : allAreas
+  const areas = useMemo(() => {
+    if (!canManage || !user) return allAreas
+    if (user.role === 'LEADER') return allAreas.filter((a) => a.leaderId === user.id)
+    return allAreas.filter((a) => a.officerId === user.id)
+  }, [allAreas, canManage, user])
   const { data: materials = [] } = useMaterials()
   const { data: requests = [], isPending } = useSupportRequests()
-  // support-summary chỉ BE-PARISH/ADMIN đọc được → leader không gọi (tránh 403).
+  // support-summary chỉ BE-PARISH/ADMIN đọc được → leader/MO không gọi (tránh 403).
   const { data: summary } = useSupportSummary(!canManage ? (seasonId ?? undefined) : undefined)
   const [creating, setCreating] = useState(false)
   const [detail, setDetail] = useState<SupportRequest | null>(null)
@@ -275,6 +278,10 @@ export default function SupportListPage() {
       />
 
       <div className="flex w-full flex-col gap-[16px]">
+        {/* 02/12/2026: luồng vật tư giữa các khu — MO gửi đề nghị, leader khu nguồn duyệt. */}
+        {user?.role === 'MATERIAL_OFFICER' && <MaterialSupportPanel mode="offer" />}
+        {user?.role === 'LEADER' && <MaterialSupportPanel mode="approve" />}
+
         {!isLeader && (
         <div className="grid w-full gap-[14px] md:grid-cols-3">
           {stats.map(({ key, icon: Icon, label, value, hint, warn }) => (
