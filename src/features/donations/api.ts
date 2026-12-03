@@ -113,6 +113,8 @@ function useDonationMutation<TVars>(fn: (vars: TVars) => Promise<unknown>) {
 
 export interface MaterialPledgeInput {
   workAreaId: string
+  /** 03/12/2026: đợt kêu gọi vật tư đã phát hành của MO — BE bắt buộc (`PLEDGE_APPEAL_REQUIRED`). */
+  supportRequestId: string
   materialId: string
   pledgedQuantity: number
   note?: string
@@ -147,13 +149,14 @@ export function useRecordDirectDonation() {
   })
 }
 
-/** POST /api/v1/donations/material-pledges — cam kết vật tư cho một khu vực. */
+/** POST /api/v1/donations/material-pledges — cam kết vật tư theo đợt kêu gọi đã phát hành của khu vực. */
 export function useCreateMaterialPledge() {
   return useDonationMutation((input: MaterialPledgeInput) =>
     api<DonationDto>('/api/v1/donations/material-pledges', {
       method: 'POST',
       body: JSON.stringify({
         workAreaId: input.workAreaId,
+        supportRequestId: input.supportRequestId,
         items: [{ materialId: input.materialId, pledgedQuantity: input.pledgedQuantity }],
         note: input.note || null,
       }),

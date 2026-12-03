@@ -19,6 +19,8 @@ export interface SupportQuery {
   supportType?: SupportType
   status?: string
   size?: number
+  /** `false` để hoãn gọi (ví dụ khi người dùng chưa chọn khu vực). */
+  enabled?: boolean
   /**
    * Trạng thái yêu cầu đổi ở TaskExecution sau khi MO nhận vật tư (service khác) nên client phải hỏi lại;
    * mặc định 5 giây để máy khác cũng thấy trạng thái mới mà không cần F5.
@@ -38,6 +40,7 @@ export function useSupportRequests(params?: SupportQuery) {
       const res = await apiPaged<SupportRequest>(`/api/v1/support-requests?${q.toString()}`)
       return res.data
     },
+    enabled: params?.enabled ?? true,
     refetchInterval: params?.refetchInterval ?? 5000,
   })
 }
