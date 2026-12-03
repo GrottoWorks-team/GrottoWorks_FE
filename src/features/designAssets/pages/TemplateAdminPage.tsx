@@ -18,6 +18,11 @@ import { useToast } from '@/components/ui/toast'
 import { uploadFile } from '@/features/files/api'
 import { ApiError } from '@/lib/api'
 import {
+  ModelImportError,
+  prepareModelFile,
+  type ModelWarning,
+} from '../modelImport'
+import {
   useCreateDesignAsset,
   useDeprecateDesignAsset,
   useDesignAssets,
@@ -58,23 +63,58 @@ export default function TemplateAdminPage() {
   const deprecate = useDeprecateDesignAsset()
 
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
-  const [glbFile, setGlbFile] = useState<File | null>(null)
+  // 03/12/2026: nhận cả `.obj` (+ `.mtl` + texture rời) — chuyển sang `.glb` ngay trong trình duyệt.
+  const [modelFiles, setModelFiles] = useState<File[]>([])
   const [thumbnailFile, setThumbnailFile] = useState<File | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [converting, setConverting] = useState(false)
+
+  const warningText = (warning: ModelWarning): string =>
+    warning.code === 'OBJ_MISSING_TEXTURE'
+      ? t('designAssets.objMissingTexture', { names: warning.names.join(', ') })
+      : t('designAssets.modelHeavy', { mb: warning.mb })
+
+  const importErrorText = (error: unknown): string => {
+    if (error instanceof ModelImportError) {
+      return t(`designAssets.${error.code}`, { defaultValue: t('designAssets.objFailed') })
+    }
+    return error instanceof ApiError
+      ? t(`errors.${error.code}`, { defaultValue: error.message })
+      : t('common.error')
+  }
 
   const adminOnly = error instanceof ApiError && error.status === 403
   const set = (key: keyof FormState) => (event: { target: { value: string } }) =>
     setForm((current) => ({ ...current, [key]: event.target.value }))
 
   const onSubmit = async () => {
-    if (!glbFile) {
+    if (modelFiles.length === 0) {
       toast(t('designAssets.needFile'), 'alert')
       return
     }
 
     setSubmitting(true)
+    setConverting(true)
     try {
-      const glb = await uploadFile(glbFile, 'DESIGN_ASSET')
+      // `.glb` dùng trực tiếp; `.obj` (+ `.mtl`, texture) được chuyển sang `.glb` tại đây.
+      const prepared = await prepareModelFile(modelFiles)
+      setConverting(false)
+      for (const warning of prepared.warnings) toast(warningText(warning), 'alert')
+      if (prepared.convertedFromObj && prepared.suggestedSize) {
+        const [width, height, depth] = prepared.suggestedSize
+        setForm((current) =>
+          current.realWidthM === '1' && current.realHeightM === '1' && current.realDepthM === '1'
+            ? {
+                ...current,
+                realWidthM: String(width),
+                realHeightM: String(height),
+                realDepthM: String(depth),
+              }
+            : current,
+        )
+      }
+
+      const glb = await uploadFile(prepared.file, 'DESIGN_ASSET')
       const thumbnail = thumbnailFile ? await uploadFile(thumbnailFile, 'DESIGN_ASSET') : null
       await create.mutateAsync({
         code: form.code.trim().toLowerCase(),
@@ -89,16 +129,13 @@ export default function TemplateAdminPage() {
         sourceUrl: form.sourceUrl.trim() || null,
       })
       setForm(EMPTY_FORM)
-      setGlbFile(null)
+      setModelFiles([])
       setThumbnailFile(null)
       toast(t('designAssets.created'))
     } catch (failure) {
-      const message =
-        failure instanceof ApiError
-          ? t(`errors.${failure.code}`, { defaultValue: failure.message })
-          : t('common.error')
-      toast(message, 'alert')
+      toast(importErrorText(failure), 'alert')
     } finally {
+      setConverting(false)
       setSubmitting(false)
     }
   }
@@ -167,10 +204,19 @@ export default function TemplateAdminPage() {
                 <input
                   id="asset-glb"
                   type="file"
-                  accept=".glb,.gltf,model/gltf-binary"
+                  multiple
+                  accept=".glb,.obj,.mtl,.png,.jpg,.jpeg,.webp,model/gltf-binary,image/*"
                   className={SELECT_CLS}
-                  onChange={(event) => setGlbFile(event.target.files?.[0] ?? null)}
+                  onChange={(event) => setModelFiles([...(event.target.files ?? [])])}
                 />
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {t('designAssets.modelFilesHint')}
+                </p>
+                {modelFiles.length > 0 && (
+                  <p className="mt-1 break-all text-xs text-muted-foreground">
+                    {modelFiles.map((file) => file.name).join(' · ')}
+                  </p>
+                )}
               </div>
               <div>
                 <Label htmlFor="asset-thumb">{t('designAssets.thumbnail')}</Label>
@@ -186,7 +232,11 @@ export default function TemplateAdminPage() {
 
             <div className="flex justify-end">
               <Button onClick={() => void onSubmit()} disabled={submitting || create.isPending}>
-                {submitting ? t('designAssets.creating') : t('designAssets.create')}
+                {converting
+                  ? t('designAssets.converting')
+                  : submitting
+                    ? t('designAssets.creating')
+                    : t('designAssets.create')}
               </Button>
             </div>
           </Card>
