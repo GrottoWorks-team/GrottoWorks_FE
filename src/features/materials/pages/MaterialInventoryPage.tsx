@@ -25,6 +25,7 @@ import {
 import { useSeasons } from '@/features/season/api'
 import { useSeasonContext } from '@/features/season/season-context'
 import { useAreas } from '@/features/areas/api'
+import { useCommunities } from '@/features/communities/api'
 import { useAuth } from '@/lib/auth'
 import { formatVnd } from '@/lib/format'
 import { InventoryAdjustDialog } from './InventoryAdjustDialog'
@@ -67,6 +68,10 @@ export default function MaterialInventoryPage() {
   // Master data for filters
   const { data: seasons = [] } = useSeasons()
   const { data: areas = [] } = useAreas(selectedSeason ? [selectedSeason] : undefined)
+  // 03/12/2026: MO/trưởng khu cần biết khu thuộc giáo họ/cộng đoàn nào (trước đây chỉ thấy tên khu).
+  const { data: communities = [] } = useCommunities()
+  const communityNameOf = (id?: string | null) =>
+    (id ? communities.find((c) => c.id === id)?.name : '') ?? ''
   // 26/11/2026: MO chỉ thấy vật tư của khu mình phụ trách — không lộ khu của người khác.
   const { user } = useAuth()
   const myAreas = useMemo(
@@ -226,6 +231,7 @@ export default function MaterialInventoryPage() {
                 {myAreas.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name?.trim() || t('features.areas.areaFallback', { id: a.id.slice(0, 8) })}
+                    {communityNameOf(a.communityId) ? ` · ${communityNameOf(a.communityId)}` : ''}
                   </option>
                 ))}
               </select>
@@ -329,6 +335,9 @@ export default function MaterialInventoryPage() {
                         <Layers className="size-[12px] shrink-0 text-[#A3B4A9]" aria-hidden />
                         <span className="min-w-0 truncate text-[11px] text-[#2C463A]">
                           {row.workAreaName || row.workAreaId}
+                          {communityNameOf(areas.find((a) => a.id === row.workAreaId)?.communityId)
+                            ? ` · ${communityNameOf(areas.find((a) => a.id === row.workAreaId)?.communityId)}`
+                            : ''}
                         </span>
                       </span>
                       <span className="flex min-w-0 flex-1 items-center gap-[7px]">

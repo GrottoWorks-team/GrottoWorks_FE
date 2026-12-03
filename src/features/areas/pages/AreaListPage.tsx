@@ -219,6 +219,14 @@ export default function AreaListPage() {
         },
       },
       {
+        key: 'communityId',
+        header: t('features.areas.community'),
+        // 03/12/2026: MO/trưởng khu cần thấy ngay khu này thuộc giáo họ/cộng đoàn nào (không chỉ tên khu).
+        render: (a: WorkArea) => (
+          <span className="text-xs font-medium text-muted-foreground">{communityNameOf(a.communityId)}</span>
+        ),
+      },
+      {
         key: 'leaderId',
         header: t('features.areas.leader'),
         render: (a: WorkArea) => nameOf(a.leaderId),
