@@ -270,7 +270,7 @@ describe('khoá riêng và thao tác nhiều model', () => {
 
 describe('applySceneDocument (template công trình dùng chung)', () => {
   test('thay toàn bộ lớp + model, sinh id mới và không copy taskIds', () => {
-    const scene = withItem()
+    const { scene } = withItem()
     const next = applySceneDocument(scene, {
       layers: [
         { id: 'tpl-fnd', name: 'Nền móng', order: 0 },
@@ -290,7 +290,7 @@ describe('applySceneDocument (template công trình dùng chung)', () => {
   })
 
   test('bỏ model trỏ tới lớp không tồn tại và giữ nguyên scene khi template rỗng', () => {
-    const scene = withItem()
+    const { scene } = withItem()
     const next = applySceneDocument(scene, {
       layers: [{ id: 'tpl-fnd', name: 'Nền móng', order: 0 }],
       items: [
