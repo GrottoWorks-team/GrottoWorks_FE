@@ -885,11 +885,18 @@ export interface ReadinessItemResultRequest {
 export interface CorrectiveTaskLinkRequest {
   version?: number;
   taskId?: string | null;
+  /** 03/12/2026: Readiness tự tạo task CORRECTIVE — TaskExecution không nhận `CORRECTIVE` ở
+   * `POST /work-areas/{id}/tasks` nữa (`TASK_TYPE_INVALID`). */
   create?: {
+    requestId: string;
     name: string;
-    description?: string;
-    priority?: string;
-    deadline?: string;
+    description?: string | null;
+    completionCriteria?: string | null;
+    priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+    estimatedMinutes: number;
+    requiredVolunteerCount: number;
+    startAt?: string | null;
+    deadline: string;
   } | null;
 }
 

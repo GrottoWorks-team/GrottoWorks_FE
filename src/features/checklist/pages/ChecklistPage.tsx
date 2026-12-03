@@ -17,7 +17,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
 import { useScopedAreas } from '@/features/areas/api'
-import { useTasks, useCreateTask } from '@/features/tasks/api'
+import { useTasks } from '@/features/tasks/api'
 import { ReadinessItemsEditor } from '@/features/checklist/components/ReadinessItemsEditor'
 import { uploadFile } from '@/lib/files'
 import { ApiError } from '@/lib/api'
@@ -134,7 +134,6 @@ export default function ChecklistPage() {
   const [reopenError, setReopenError] = useState(false)
   const attachEvidence = useAttachReadinessEvidence()
   const linkCorrective = useLinkCorrectiveTask()
-  const createCorrectiveTask = useCreateTask()
   const { data: areaTasks = [] } = useTasks(selected?.id)
   // BR-66: chỉ task loại `CORRECTIVE` còn mở mới gắn được vào hạng mục bắt buộc bị fail.
   const correctiveTasks = useMemo(
@@ -197,31 +196,28 @@ export default function ChecklistPage() {
     }
   }
 
-  // BR-66: khu chưa có task CORRECTIVE → tạo mới rồi gắn luôn vào hạng mục đang fail.
+  // BR-66: khu chưa có task CORRECTIVE → nhờ Readiness tạo luôn task khắc phục rồi gắn vào hạng mục đang fail.
+  // 03/12/2026: KHÔNG tạo qua `POST /work-areas/{id}/tasks` — BE chỉ nhận WORK/DISMANTLE ở đó (TASK_TYPE_INVALID).
   const createAndLinkCorrective = async () => {
     if (!check || !correctiveTarget) return
     setCreatingCorrective(true)
     try {
-      const task = await createCorrectiveTask.mutateAsync({
-        areaId: check.workAreaId,
-        title: `${t('features.checklist.correctivePrefix')}: ${correctiveTarget.name}`.slice(0, 160),
-        description: correctiveTarget.description ?? '',
-        skills: [],
-        skillIds: [],
-        materialIds: [],
-        assignees: [],
-        estimateHours: 2,
-        volunteersNeeded: 1,
-        status: 'TODO',
-        dueDate: new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10),
-        submittedPhotos: 0,
-        taskType: 'CORRECTIVE',
-      })
       await linkCorrective.mutateAsync({
         checkId: check.id,
         itemId: correctiveTarget.id,
         version: check.version,
-        taskId: task.id,
+        taskId: null,
+        create: {
+          requestId: crypto.randomUUID(),
+          name: `${t('features.checklist.correctivePrefix')}: ${correctiveTarget.name}`.slice(0, 160),
+          description: correctiveTarget.description ?? null,
+          completionCriteria: null,
+          priority: 'MEDIUM',
+          estimatedMinutes: 120,
+          requiredVolunteerCount: 1,
+          startAt: null,
+          deadline: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+        },
       })
       toast(t('features.checklist.correctiveLinked'))
       setCorrectiveTarget(null)
@@ -676,7 +672,7 @@ export default function ChecklistPage() {
                 <Button
                   type="button"
                   size="sm"
-                  disabled={createCorrectiveTask.isPending || creatingCorrective}
+                  disabled={creatingCorrective}
                   onClick={() => void createAndLinkCorrective()}
                 >
                   <Plus className="size-4" />

@@ -147,7 +147,21 @@ export function useAttachReadinessEvidence() {
   )
 }
 
-/** PUT /readiness-checks/{id}/items/{itemId}/corrective-task — gắn việc khắc phục. */
+/** PUT /readiness-checks/{id}/items/{itemId}/corrective-task — gắn việc khắc phục.
+ * `taskId` = gắn task CORRECTIVE đang mở sẵn có; `create` = nhờ Readiness tạo task khắc phục
+ * (TaskExecution không cho tạo `CORRECTIVE` qua `POST /work-areas/{id}/tasks`). */
+export interface CorrectiveTaskDefinitionInput {
+  requestId: string
+  name: string
+  description?: string | null
+  completionCriteria?: string | null
+  priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL'
+  estimatedMinutes: number
+  requiredVolunteerCount: number
+  startAt?: string | null
+  deadline: string
+}
+
 export function useLinkCorrectiveTask() {
   return useReadinessMutation(
     ({
@@ -155,18 +169,20 @@ export function useLinkCorrectiveTask() {
       itemId,
       version,
       taskId,
+      create,
     }: {
       checkId: string
       itemId: string
       version: number
-      taskId: string | null
+      taskId?: string | null
+      create?: CorrectiveTaskDefinitionInput | null
     }) =>
       api<ReadinessItem>(
         `/api/v1/readiness-checks/${checkId}/items/${itemId}/corrective-task`,
         {
           method: 'PUT',
           headers: { 'If-Match': `"${version}"` },
-          body: JSON.stringify({ version, taskId }),
+          body: JSON.stringify({ version, taskId: taskId ?? null, create: create ?? null }),
         },
       ),
   )
