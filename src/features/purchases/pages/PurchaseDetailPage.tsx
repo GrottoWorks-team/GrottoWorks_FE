@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { ArrowLeft, Clock, History, Send, CheckCircle2, XCircle, FileText, Package, AlertTriangle, Edit } from 'lucide-react'
 import { PurchaseFormDialog } from './PurchaseFormDialog'
 import { RecordPurchaseDialog } from './RecordPurchaseDialog'
+import { PurchaseSubmitDialog } from './PurchaseSubmitDialog'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { StatusTag } from '@/components/shared/StatusTag'
 import { Button } from '@/components/ui/button'
@@ -18,7 +19,6 @@ import { viDateTime, viDate } from '@/lib/format'
 import {
   usePurchaseRequest,
   usePurchaseRequestHistory,
-  useSendForApproval,
   useApproveRequest,
   useRejectRequest,
   useApproveCostOverrun,
@@ -38,7 +38,6 @@ export default function PurchaseDetailPage() {
   const { data: request, isLoading, isError } = usePurchaseRequest(id)
   const { data: history = [], isLoading: historyLoading } = usePurchaseRequestHistory(id)
 
-  const send = useSendForApproval()
   const approve = useApproveRequest()
   const reject = useRejectRequest()
   const approveOverrun = useApproveCostOverrun()
@@ -58,6 +57,8 @@ export default function PurchaseDetailPage() {
   const [rejectReason, setRejectReason] = useState('')
   const [editOpen, setEditOpen] = useState(false)
   const [recordOpen, setRecordOpen] = useState(false)
+  // BR-27: gửi duyệt cần lý do → mở dialog nhập/xác nhận lý do trước khi submit.
+  const [submitOpen, setSubmitOpen] = useState(false)
 
   if (isLoading) {
     return <p className="lbl-mono p-6">{t('common.loading')}</p>
@@ -78,15 +79,6 @@ export default function PurchaseDetailPage() {
   // 02/12/2026: leader khu không còn tạo nhiệm vụ đi mua; PARISH duyệt đơn, MO ghi nhận lần mua của giáo xứ.
   const isParish = user?.role === 'COMMUNITY'
   const isOfficer = user?.role === 'MATERIAL_OFFICER'
-
-  const handleSend = async () => {
-    try {
-      await send.mutateAsync({ requestId: request.id, version: request.version })
-      toast(t('features.purchases.sent', { code: request.id.slice(0, 8) }))
-    } catch {
-      toast(t('common.error'), 'alert')
-    }
-  }
 
   const handleApprove = async () => {
     try {
@@ -145,8 +137,7 @@ export default function PurchaseDetailPage() {
                 </Button>
                 <Button
                   id="btn-submit-purchase-request"
-                  disabled={send.isPending}
-                  onClick={() => void handleSend()}
+                  onClick={() => setSubmitOpen(true)}
                 >
                   <Send className="size-4" />
                   <span>{t('features.purchases.actions.submit')}</span>
@@ -421,6 +412,11 @@ export default function PurchaseDetailPage() {
 
 {/* Dialog Ghi nhận mua (MO) */}
       {recordOpen && <RecordPurchaseDialog request={request} onClose={() => setRecordOpen(false)} />}
+
+      {/* Dialog Gửi duyệt F5 — BR-27 bắt buộc có lý do */}
+      {submitOpen && (
+        <PurchaseSubmitDialog request={request} onClose={() => setSubmitOpen(false)} />
+      )}
 
       {/* Dialog Chỉnh sửa F4 */}
       {editOpen && (

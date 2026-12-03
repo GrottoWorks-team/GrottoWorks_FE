@@ -45,6 +45,12 @@ const request: PurchaseRequestDto = {
 
 const sendMutate = vi.fn().mockResolvedValue(undefined)
 const listFilter = vi.fn()
+const seasonCtx = { seasonId: 'season-9', season: null, seasons: [], selectSeason: vi.fn(), isPending: false }
+
+vi.mock('@/features/season/season-context', () => ({
+  useSeasonContext: () => seasonCtx,
+  SeasonSelect: () => null,
+}))
 
 vi.mock('@/lib/auth', () => ({
   useAuth: () => ({ user: { id: 'mo-1', role: 'MATERIAL_OFFICER' }, isPending: false }),
@@ -92,7 +98,13 @@ describe('purchase request status PLANNING', () => {
     const submit = await screen.findByRole('button', { name: /Gửi duyệt/i })
     expect(submit.hasAttribute('disabled')).toBe(false)
 
+    // BR-27: bấm Gửi duyệt mở dialog xác nhận lý do; lý do đã có sẵn nên không PATCH.
     await userEvent.click(submit)
+    const confirm = document.getElementById('btn-confirm-submit-purchase-request')
+    expect(confirm).not.toBeNull()
+    expect((confirm as HTMLButtonElement).hasAttribute('disabled')).toBe(false)
+
+    await userEvent.click(confirm as HTMLElement)
     await waitFor(() => expect(sendMutate).toHaveBeenCalledWith({ requestId: request.id, version: 6186 }))
   })
 
@@ -108,5 +120,7 @@ describe('purchase request status PLANNING', () => {
 
     expect(screen.getAllByRole('button', { name: /Gửi duyệt/i }).length).toBeGreaterThan(0)
     expect(listFilter).toHaveBeenCalled()
+    // 03/12/2026: danh sách phải gửi mùa đang chọn lên BE (trước đây thiếu ⇒ lọt mùa cũ).
+    expect(listFilter).toHaveBeenCalledWith(expect.objectContaining({ seasonId: 'season-9' }))
   })
 })

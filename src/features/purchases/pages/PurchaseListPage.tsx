@@ -1,7 +1,7 @@
 // Yêu cầu mua của khu officer phụ trách (route /material-officer/purchases):
 // DataTable đề nghị mua kết nối GET /api/v1/purchase-requests (F1),
 // hỗ trợ tạo yêu cầu (F2), xem chi tiết (F3+F8), sửa khi còn PLANNING (F4), gửi duyệt (F5).
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { Eye, Plus, Send } from 'lucide-react'
@@ -11,28 +11,32 @@ import { StatCard } from '@/components/shared/StatCard'
 import { StatusTag } from '@/components/shared/StatusTag'
 import { Button } from '@/components/ui/button'
 import { ButtonLink } from '@/components/ui/button-link'
-import { useToast } from '@/components/ui/toast'
+import { useSeasonContext } from '@/features/season/season-context'
 import { viDateTime } from '@/lib/format'
-import {
-  usePurchaseRequests,
-  useSendForApproval,
-  type PurchaseRequestDto,
-} from '../api'
+import { usePurchaseRequests, type PurchaseRequestDto } from '../api'
 import { PurchaseFormDialog } from './PurchaseFormDialog'
+import { PurchaseSubmitDialog } from './PurchaseSubmitDialog'
 
 export default function PurchaseListPage() {
   const { t } = useTranslation()
-  const toast = useToast()
+  // 03/12/2026: danh sách phải theo mùa đang chọn trên header; trước đây thiếu `seasonId`
+  // nên BE trả mọi khu vực của giáo xứ ⇒ dữ liệu mùa cũ lọt vào mùa đang xem.
+  const { seasonId } = useSeasonContext()
   const [selectedAreaId, setSelectedAreaId] = useState<string>('')
   const [selectedStatus, setSelectedStatus] = useState<string>('')
   const [formOpen, setFormOpen] = useState(false)
+  const [submitTarget, setSubmitTarget] = useState<PurchaseRequestDto | null>(null)
 
   const { data: requests = [], isPending } = usePurchaseRequests({
+    seasonId,
     workAreaId: selectedAreaId || undefined,
-    status: (selectedStatus as any) || undefined,
+    status: (selectedStatus as PurchaseRequestDto['status']) || undefined,
   })
 
-  const send = useSendForApproval()
+  // Đổi mùa thì bỏ lọc khu vực cũ (khu của mùa trước không còn trong danh sách).
+  useEffect(() => {
+    setSelectedAreaId('')
+  }, [seasonId])
 
   const workAreas = useMemo(() => {
     const map = new Map<string, string>()
@@ -126,13 +130,7 @@ export default function PurchaseListPage() {
               <Button
                 size="sm"
                 aria-label={t('features.purchases.send')}
-                disabled={send.isPending}
-                onClick={() => {
-                  void send
-                    .mutateAsync({ requestId: r.id, version: r.version })
-                    .then(() => toast(t('features.purchases.sent', { code: r.id.slice(0, 8) })))
-                    .catch(() => toast(t('common.error'), 'alert'))
-                }}
+                onClick={() => setSubmitTarget(r)}
               >
                 <Send className="size-3.5" />
                 <span className="hidden sm:inline">{t('features.purchases.send')}</span>
@@ -142,7 +140,7 @@ export default function PurchaseListPage() {
         ),
       },
     ],
-    [t, send, toast],
+    [t],
   )
 
   return (
@@ -211,6 +209,13 @@ export default function PurchaseListPage() {
       )}
 
       {formOpen && <PurchaseFormDialog onClose={() => setFormOpen(false)} />}
+
+      {submitTarget && (
+        <PurchaseSubmitDialog
+          request={submitTarget}
+          onClose={() => setSubmitTarget(null)}
+        />
+      )}
     </div>
   )
 }
