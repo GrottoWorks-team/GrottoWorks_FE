@@ -1,4 +1,4 @@
-import type { ParishStatus, SeasonStatus, WorkAreaStatus } from './parish'
+import type { ParishStatus, SeasonPhase, SeasonStatus, WorkAreaStatus } from './parish'
 
 export type Role = 'PARISH' | 'COMMUNITY' | 'LEADER' | 'MATERIAL_OFFICER'
 
@@ -46,6 +46,8 @@ export interface Season {
   startDate: string
   endDate: string
   status: SeasonStatus
+  /** 03/12/2026: CLEANUP khi mùa đã sẵn sàng nhưng còn việc thu dọn cuối mùa chưa xong. */
+  phase?: SeasonPhase
   budget: number
   description?: string
   /** Dùng cho If-Match khi PATCH/activate/complete — BE chặn ghi đè bằng 412. */

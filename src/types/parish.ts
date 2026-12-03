@@ -3,6 +3,9 @@
 export type ParishStatus = 'ACTIVE' | 'INACTIVE'
 export type CommunityStatus = 'ACTIVE' | 'INACTIVE'
 export type SeasonStatus = 'PLANNING' | 'ACTIVE' | 'READY' | 'COMPLETED' | 'ARCHIVED'
+
+/** 03/12/2026: pha phụ của mùa — CLEANUP khi mùa đã READY nhưng còn việc thu dọn chưa xong. */
+export type SeasonPhase = 'EXECUTION' | 'CLEANUP'
 export type WorkAreaStatus =
   | 'PLANNED'
   | 'IN_PROGRESS'
@@ -43,6 +46,8 @@ export interface SeasonDto {
   startDate: string
   endDate: string
   status: SeasonStatus
+  /** 03/12/2026: BE trả pha hiện tại; CLEANUP = đang dọn dẹp cuối mùa, status vẫn READY. */
+  phase?: SeasonPhase
   description: string | null
   estimatedBudget: number | null
   createdAt: string

@@ -314,7 +314,7 @@ export default function SeasonListPage({ embedded = false }: { embedded?: boolea
                   <span className="w-[110px] shrink-0 text-right font-mono text-[10.5px] font-bold text-[#0B2E1F]">
                     {s.budget.toLocaleString(locale)} ₫
                   </span>
-                  <span className="w-[104px] shrink-0">
+                  <span className="flex w-[104px] shrink-0 flex-col items-start gap-[3px]">
                     <span
                       className={cn(
                         'inline-flex items-center gap-[6px] rounded-full border px-[9px] py-1',
@@ -326,6 +326,15 @@ export default function SeasonListPage({ embedded = false }: { embedded?: boolea
                         {t(`status.${s.status}`)}
                       </span>
                     </span>
+                    {/* 03/12/2026: mùa READY vẫn có thể đang thu dọn — BE trả phase CLEANUP. */}
+                    {s.phase === 'CLEANUP' && (
+                      <span className="inline-flex items-center gap-[5px] rounded-full border border-[#EDD9A6] bg-[#FCF3DE] px-[7px] py-[2px]">
+                        <span className="size-[4px] rounded-full bg-[#C98A12]" aria-hidden />
+                        <span className="text-[9px] font-semibold text-[#9A6A0C]">
+                          {t('features.season.phaseCleanup')}
+                        </span>
+                      </span>
+                    )}
                   </span>
                   <span
                     className="w-[180px] shrink-0 truncate text-[10.5px] text-[#9AAE9F]"
