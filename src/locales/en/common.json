@@ -161,6 +161,8 @@
   "status.TASK_READY": "Recruitment closed",
   "status.PASSED": "Passed",
   "status.FAILED": "Failed",
+  "status.CORRECTIVE_ACTION": "Corrective action",
+  "status.RECHECK": "Awaiting recheck",
   "status.COMPLETED": "Completed",
   "status.ARCHIVED": "Archived",
   "status.READINESS_REVIEW": "Readiness review",

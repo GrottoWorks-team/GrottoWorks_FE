@@ -337,6 +337,27 @@ export default function ChecklistPage() {
         key: 'actions',
         header: t('common.actions'),
         render: (i: ReadinessItem) => {
+          // 03/12/2026 (BR-66): mục Không đạt do ban hành giáo ghi nhận, nhưng việc khắc phục
+          // thuộc trưởng khu — LEADER tạo/gắn nhiệm vụ CORRECTIVE của khu mình.
+          if (isLeader) {
+            if (i.status === 'FAILED') {
+              return (
+                <div className="flex justify-end">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setCorrectiveTaskId(i.correctiveTaskId ?? '')
+                      setCorrectiveTarget(i)
+                    }}
+                  >
+                    <Link2 className="size-4" /> {t('features.checklist.correctiveTask')}
+                  </Button>
+                </div>
+              )
+            }
+            return <span className="text-muted-foreground">—</span>
+          }
           if (!canDecide) return <span className="text-muted-foreground">—</span>
           if (i.status === 'PENDING') {
             // Bắt buộc có minh chứng trước khi đánh Đạt (BE trả 422 READINESS_EVIDENCE_REQUIRED).
@@ -363,22 +384,6 @@ export default function ChecklistPage() {
               <div className="flex justify-end gap-1">
                 <Button size="sm" variant="outline" onClick={() => runRecheck(i, 'PASSED')}>
                   <Check className="size-4" /> {t('features.checklist.recheck')}
-                </Button>
-              </div>
-            )
-          }
-          if (i.status === 'FAILED') {
-            return (
-              <div className="flex justify-end">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    setCorrectiveTaskId(i.correctiveTaskId ?? '')
-                    setCorrectiveTarget(i)
-                  }}
-                >
-                  <Link2 className="size-4" /> {t('features.checklist.correctiveTask')}
                 </Button>
               </div>
             )
@@ -621,7 +626,7 @@ export default function ChecklistPage() {
               {t('features.checklist.flowHead', { defaultValue: 'Quy trình duyệt' })}
             </span>
             <p className="relative z-[2] w-full text-[10.5px] leading-[16px] text-[#A9D7BF]">
-              {t('features.checklist.flowBody', { defaultValue: 'Trưởng khu tải minh chứng rồi gửi duyệt; ban hành giáo ghi Đạt/Không Đạt và duyệt sẵn sàng khu vực, mở lại phiếu khi cần.' })}
+              {t('features.checklist.flowBody', { defaultValue: 'Trưởng khu tải minh chứng rồi gửi duyệt; ban hành giáo ghi Đạt/Không Đạt; mục Không đạt do trưởng khu tạo việc khắc phục và gửi duyệt lại; ban hành giáo kiểm tra lại, duyệt sẵn sàng và mở lại phiếu khi cần.' })}
             </p>
           </section>
         </div>

@@ -161,6 +161,8 @@
   "status.TASK_READY": "Đã chốt tuyển",
   "status.PASSED": "Đạt",
   "status.FAILED": "Không đạt",
+  "status.CORRECTIVE_ACTION": "Đang khắc phục",
+  "status.RECHECK": "Chờ kiểm tra lại",
   "status.COMPLETED": "Đã hoàn thành",
   "status.ARCHIVED": "Đã lưu trữ",
   "status.READINESS_REVIEW": "Chờ nghiệm thu",
