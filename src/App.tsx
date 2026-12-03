@@ -87,7 +87,6 @@ const PAGES: Record<string, ComponentType> = {
   '/material-officer/inventory': MaterialInventoryPage,
   '/material-officer/distributions': DistributionListPage,
   '/material-officer/returns': ParishReturnPage,
-  '/material-officer/stocktake': StocktakePage,
   '/community/warehouse': ParishInventoryPage,
   '/community/warehouse/distributions': DistributionListPage,
   '/community/warehouse/returns': ParishReturnPage,
