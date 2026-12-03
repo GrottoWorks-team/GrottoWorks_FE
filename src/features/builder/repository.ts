@@ -59,7 +59,7 @@ export class LocalSceneRepository implements SceneRepository {
 
 // ── Giai đoạn B: lưu trên server ────────────────────────────────────────────
 
-interface SceneDocumentDto {
+export interface SceneDocumentDto {
   schemaVersion: number
   layers: {
     id: string

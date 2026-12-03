@@ -114,6 +114,26 @@ npm run seed:templates -- --template=cay-thong-noel --area=<workAreaId> --force
 - Sau khi áp: mở trình dựng của khu vực → thấy đúng 4 lớp, ẩn/hiện từng lớp, và gán nhiệm vụ cho lớp.
 - Template cũ (bản gộp 1 khối `hang-da-belem`/`cay-thong-noel` trong catalog) đã được **deprecate**.
 
+### 4.1 Thư viện trong trình dựng: **Model** ↔ **Template** (03/12/2026)
+
+Cột trái của trình dựng có hai tab, mỗi tab có ô tìm nhanh và **vùng cuộn riêng** (panel cao cố định
+`lg:h-[calc(100vh-210px)]` nên danh sách 37 model vẫn cuộn trong khung, không kéo dài cả trang):
+
+| Tab | Nội dung | Thao tác |
+| --- | --- | --- |
+| **Model** | Từng mẫu `.glb` trong catalog, nhóm theo `category` | kéo vào canvas hoặc bấm để chọn rồi click vị trí |
+| **Template** | Cả một công trình nhiều lớp (`/api/v1/scene-templates`) | bấm **Áp dụng** → hộp thoại xác nhận → thay toàn bộ lớp + model của khu vực |
+
+**Người dựng chia sẻ template lên hệ thống:** nút *Chia sẻ template* (header hoặc đầu tab Template,
+chỉ LEADER/PARISH/ADMIN) → nhập tên + mô tả, chọn *Chia sẻ cho mọi giáo xứ* (hoặc bỏ chọn để lưu nháp)
+→ `POST /api/v1/scene-templates` với scene hiện tại (`sceneToDto`). BE kiểm lại tài liệu bằng đúng bộ
+quy tắc của `PUT design-scene` nên template hỏng không vào được hệ thống; chia sẻ trùng nội dung bị chặn
+(409 `SCENE_TEMPLATE_DUPLICATE`).
+
+**Áp template** (`applySceneDocument` trong `builder/scene.ts`): thay toàn bộ `layers` + `items`, sinh lại
+id (`ly1..`, `it1..`) để không đụng id đang có, **không** copy `taskIds` (nhiệm vụ gắn theo khu vực, không
+đi theo mẫu). Scene chỉ ghi lên server khi người dùng bấm **Lưu bản thiết kế**.
+
 ## 5. Việc còn lại
 
 1. **41 asset thiếu**: nhóm điện/đèn/dây đèn/dụng cụ (kit không có) — cần bộ model khác (Kenney

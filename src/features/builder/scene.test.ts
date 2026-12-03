@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 import {
   addItem,
   addLayer,
+  applySceneDocument,
   createScene,
   duplicateItem,
   duplicateItems,
@@ -264,5 +265,41 @@ describe('khoá riêng và thao tác nhiều model', () => {
     const { scene, a } = twoItems()
     const locked = setItemLocked(scene, a, true)
     expect(renameItem(locked, a, 'X')).toBe(locked)
+  })
+})
+
+describe('applySceneDocument (template công trình dùng chung)', () => {
+  test('thay toàn bộ lớp + model, sinh id mới và không copy taskIds', () => {
+    const scene = withItem()
+    const next = applySceneDocument(scene, {
+      layers: [
+        { id: 'tpl-fnd', name: 'Nền móng', order: 0 },
+        { id: 'tpl-dec', name: 'Trang trí', order: 1 },
+      ],
+      items: [
+        { assetId: 'stone-block', layerId: 'tpl-fnd', position: [0, 0, 0] },
+        { assetId: 'baby-jesus', layerId: 'tpl-dec', position: [0, 0.4, 0], rotation: [0, 0.1, 0], scale: [0.5, 0.5, 0.5] },
+      ],
+    })
+
+    expect(next.layers.map((l) => l.id)).toEqual(['ly1', 'ly2'])
+    expect(next.layers.every((l) => l.taskIds.length === 0)).toBe(true)
+    expect(next.items).toHaveLength(2)
+    expect(next.items.map((i) => i.layerId)).toEqual(['ly1', 'ly2'])
+    expect(next.items[1].scale).toEqual([0.5, 0.5, 0.5])
+  })
+
+  test('bỏ model trỏ tới lớp không tồn tại và giữ nguyên scene khi template rỗng', () => {
+    const scene = withItem()
+    const next = applySceneDocument(scene, {
+      layers: [{ id: 'tpl-fnd', name: 'Nền móng', order: 0 }],
+      items: [
+        { assetId: 'stone-block', layerId: 'tpl-fnd', position: [0, 0, 0] },
+        { assetId: 'ghost', layerId: 'khong-ton-tai', position: [0, 0, 0] },
+      ],
+    })
+
+    expect(next.items).toHaveLength(1)
+    expect(applySceneDocument(scene, { layers: [], items: [] })).toBe(scene)
   })
 })

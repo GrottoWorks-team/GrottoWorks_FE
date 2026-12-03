@@ -12,7 +12,7 @@ import { useLocation, useParams } from 'react-router-dom'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
-  ArrowLeft, Copy, Download, Expand, FileJson, Hand, Lock, Move, RotateCcw, RotateCw, Save, Trash2, Unlock, X,
+  ArrowLeft, Copy, Download, Expand, FileJson, Hand, Lock, Move, RotateCcw, RotateCw, Save, Share2, Trash2, Unlock, X,
 } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import {
@@ -33,6 +33,12 @@ import { TaskFormDialog } from '@/features/tasks/pages/TaskFormDialog'
 import { useAssetCatalog } from '../assets'
 import { syncSceneDesign } from '../designLink'
 import { AssetLibrary } from '../components/AssetLibrary'
+import { ShareTemplateDialog } from '../components/ShareTemplateDialog'
+import {
+  fetchSceneTemplate,
+  useSceneTemplates,
+  type SceneTemplateDto,
+} from '@/features/sceneTemplates/api'
 import { BuilderCanvas } from '../components/BuilderCanvas'
 import type { BuilderExportApi, CanvasTransform } from '../components/BuilderCanvas'
 import { LayerPanel } from '../components/LayerPanel'
@@ -57,6 +63,8 @@ export default function BuilderPage() {
 
   const { data: area } = useArea(areaId)
   const { assets, byId } = useAssetCatalog()
+  // 03/12/2026: thư viện có 2 nhóm — model lẻ (catalog) và template công trình dùng chung.
+  const { data: templates = [], isPending: templatesPending } = useSceneTemplates()
   const {
     data: tasks = [],
     isPending: tasksPending,
@@ -118,6 +126,15 @@ export default function BuilderPage() {
   const [panMode, setPanMode] = useState(false)
 
   const [draggingAssetId, setDraggingAssetId] = useState<string | null>(null)
+
+  // ── 03/12/2026: template công trình dùng chung ────────────────────────────
+  // `pendingTemplate` = template vừa tải xong, đang chờ người dùng xác nhận thay thế bản hiện tại.
+  const [shareOpen, setShareOpen] = useState(false)
+  const [pendingTemplate, setPendingTemplate] = useState<SceneTemplateDto | null>(null)
+  const [applyingTemplateId, setApplyingTemplateId] = useState<string | null>(null)
+
+  /** Chỉ trưởng khu / ban hành giáo / ADMIN được chia sẻ (khớp policy của BE). */
+  const canShareTemplate = ['ADMIN', 'PARISH', 'LEADER'].includes((user?.rawRole ?? '').toUpperCase())
 
   /** Tải file về máy — dùng cho xuất GLB/JSON. */
   const downloadBlob = useCallback((blob: Blob, filename: string) => {
@@ -279,6 +296,31 @@ export default function BuilderPage() {
     [t, toast],
   )
 
+  /**
+   * 03/12/2026: tải template rồi hỏi xác nhận trước khi thay toàn bộ lớp/item hiện tại.
+   * Không áp ngay để tránh mất bản đang dựng khi bấm nhầm.
+   */
+  const requestApplyTemplate = useCallback(
+    (templateId: string) => {
+      setApplyingTemplateId(templateId)
+      void fetchSceneTemplate(templateId)
+        .then((template) => setPendingTemplate(template))
+        .catch((error) => {
+          toast(error instanceof ApiError ? error.message : t('builder.templateLoadError'), 'alert')
+        })
+        .finally(() => setApplyingTemplateId(null))
+    },
+    [t, toast],
+  )
+
+  const confirmApplyTemplate = useCallback(() => {
+    const template = pendingTemplate
+    setPendingTemplate(null)
+    if (!template) return
+    builder.applyTemplate(template.scene)
+    toast(t('builder.templateApplied', { name: template.name }))
+  }, [builder, pendingTemplate, t, toast])
+
   const stats = useMemo(() => {
     if (!scene) return { layers: 0, items: 0 }
     return { layers: scene.layers.length, items: scene.items.length }
@@ -340,6 +382,12 @@ export default function BuilderPage() {
               <FileJson aria-hidden />
               {t('builder.exportJson')}
             </Button>
+            {canShareTemplate && (
+              <Button size="sm" variant="secondary" onClick={() => setShareOpen(true)}>
+                <Share2 aria-hidden />
+                {t('builder.shareTemplate')}
+              </Button>
+            )}
             <Button size="sm" onClick={() => void saveAll()} disabled={saveState === 'saving'}>
               <Save aria-hidden />
               {saveLabel}
@@ -531,15 +579,21 @@ export default function BuilderPage() {
         </span>
       </div>
 
-      {/* 3 cột: asset — canvas — lớp */}
-      <div className="grid min-h-[540px] gap-3 lg:grid-cols-[220px_minmax(0,1fr)_300px]">
+      {/* 3 cột: thư viện (model + template) — canvas — lớp */}
+      <div className="grid min-h-[540px] gap-3 lg:h-[calc(100vh-210px)] lg:grid-cols-[240px_minmax(0,1fr)_300px]">
         <div className="min-h-0">
           <AssetLibrary
             assets={assets}
+            templates={templates}
+            templatesPending={templatesPending}
+            canShare={canShareTemplate}
             pendingAssetId={pendingAssetId}
+            applyingTemplateId={applyingTemplateId}
             onPick={(assetId) => setPendingAssetId(assetId)}
             onDragStart={setDraggingAssetId}
             onDragEnd={() => setDraggingAssetId(null)}
+            onApplyTemplate={requestApplyTemplate}
+            onShareTemplate={() => setShareOpen(true)}
           />
         </div>
 
@@ -655,6 +709,29 @@ export default function BuilderPage() {
         }}
         onClose={() => setPendingTaskLayerId(null)}
       />
+
+      {/* 03/12/2026: áp template dùng chung = thay toàn bộ lớp/item đang có → hỏi trước. */}
+      <ConfirmDialog
+        open={pendingTemplate !== null}
+        title={t('builder.applyTemplateTitle', { name: pendingTemplate?.name ?? '' })}
+        description={t('builder.applyTemplateBody', {
+          layers: pendingTemplate?.layerCount ?? 0,
+          items: pendingTemplate?.itemCount ?? 0,
+        })}
+        confirmLabel={t('builder.applyTemplateConfirm')}
+        onConfirm={confirmApplyTemplate}
+        onClose={() => setPendingTemplate(null)}
+      />
+
+      {scene && (
+        <ShareTemplateDialog
+          open={shareOpen}
+          scene={scene}
+          defaultName={area?.name ?? scene.name}
+          onClose={() => setShareOpen(false)}
+          onShared={(message) => toast(message)}
+        />
+      )}
 
       <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{t('builder.scopeNote')}</p>
       <p className="mt-1 text-[11px] text-muted-foreground">{t('builder.multiSelectHint')}</p>

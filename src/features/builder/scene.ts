@@ -343,6 +343,77 @@ export function unlinkTask(
   })
 }
 
+// ── Áp template ─────────────────────────────────────────────────────────────
+
+/**
+ * 03/12/2026: áp một **template công trình** (scene nhiều lớp chia sẻ từ hệ thống) vào khu vực hiện tại.
+ *
+ * - Thay toàn bộ lớp + item của scene bằng nội dung template (template là "một model hoàn chỉnh",
+ *   không trộn nửa cũ nửa mới).
+ * - Sinh lại id (`ly1..`, `it1..`) để không đụng id đang có và để server không thấy id trùng.
+ * - `taskIds` của lớp **không** copy từ template: nhiệm vụ gắn theo khu vực, không đi theo mẫu.
+ * - Model trỏ tới asset trong catalog (`assetId`); thiếu asset thì canvas bỏ qua item đó.
+ */
+export function applySceneDocument(
+  scene: ConstructionScene,
+  document: {
+    layers: {
+      id: string
+      name: string
+      order: number
+      visible?: boolean
+      locked?: boolean
+    }[]
+    items: {
+      assetId: string
+      layerId: string
+      position: number[]
+      rotation?: number[]
+      scale?: number[]
+      name?: string | null
+      locked?: boolean | null
+    }[]
+  },
+): ConstructionScene {
+  if (document.layers.length === 0) return scene
+
+  const layerIdMap = new Map<string, string>()
+  const layers: ConstructionLayer[] = [...document.layers]
+    .sort((a, b) => a.order - b.order)
+    .map((layer, index) => {
+      const id = `ly${index + 1}`
+      layerIdMap.set(layer.id, id)
+      return {
+        id,
+        name: layer.name,
+        order: index,
+        visible: layer.visible ?? true,
+        locked: false,
+        taskIds: [],
+      }
+    })
+
+  const toVec = (value: number[] | undefined, fallback: Vec3): Vec3 =>
+    value && value.length === 3
+      ? [Number(value[0]), Number(value[1]), Number(value[2])]
+      : fallback
+
+  const items: SceneItem[] = document.items
+    .filter((item) => Boolean(item.assetId) && layerIdMap.has(item.layerId))
+    .map((item, index) => ({
+      id: `it${index + 1}`,
+      assetId: item.assetId,
+      layerId: layerIdMap.get(item.layerId) as string,
+      position: toVec(item.position, [0, 0, 0]),
+      rotation: toVec(item.rotation, [0, 0, 0]),
+      scale: toVec(item.scale, [1, 1, 1]),
+      ...(item.name ? { name: item.name } : {}),
+      ...(item.locked ? { locked: true } : {}),
+    }))
+
+  return touch(scene, { layers, items })
+}
+
 // ── Exploded view ───────────────────────────────────────────────────────────
 //
 // Offset chỉ phục vụ HIỂN THỊ: tính từ order của layer, không ghi vào

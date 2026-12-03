@@ -8,6 +8,7 @@ import { serializeScene } from './serialize'
 import {
   addItem,
   addLayer,
+  applySceneDocument,
   createScene,
   duplicateItems,
   isItemLocked,
@@ -224,6 +225,19 @@ export function useBuilderScene({
     [update],
   )
 
+  /**
+   * 03/12/2026: áp template công trình (scene nhiều lớp chia sẻ từ hệ thống) vào khu vực này.
+   * Thay toàn bộ lớp + item bằng nội dung mẫu; người dùng vẫn phải bấm Lưu để ghi lên server.
+   */
+  const applyTemplate = useCallback(
+    (document: Parameters<typeof applySceneDocument>[1]) => {
+      update((current) => applySceneDocument(current, document))
+      setSelectedItemIds([])
+      setActiveLayerId('ly1')
+    },
+    [update],
+  )
+
   /** Khoá/mở khoá một model (bị chặn khi lớp đang khoá). */
   const toggleItemLocked = useCallback(
     (itemId: string) =>
@@ -335,6 +349,7 @@ export function useBuilderScene({
     setSelectionLocked,
     renameItem,
     toggleItemLocked,
+    applyTemplate,
     addLayer: (name: string) => update((s) => addLayer(s, name)),
     renameLayer: (layerId: string, name: string) => update((s) => renameLayer(s, layerId, name)),
     moveLayer: (layerId: string, delta: -1 | 1) => update((s) => moveLayer(s, layerId, delta)),
