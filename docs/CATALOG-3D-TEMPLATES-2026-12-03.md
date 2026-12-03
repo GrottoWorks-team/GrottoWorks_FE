@@ -27,9 +27,14 @@ Bê-lem, cây thông Noel) và cách nạp lại chúng.
 - `OBJ format/`, `STL format/`, `DAE format/`, `FBX format/` — cùng bộ 329 file ở định dạng khác.
 - Tượng Thánh Gia (binary STL, đơn vị **mm**): `Jesus` (6,7 MB), `Marie` (35 MB), `Joseph` (30 MB),
   `King01..03` (25–28 MB), `Mouton` (31 MB); mái `RoofA`/`RoofB` (tấm phẳng ~1,74 × 2,18 m).
-- `star-tree-topper-v1-lod2.glb` — **KHÔNG dùng được**: dùng `EXT_meshopt_compression` +
-  `KHR_texture_basisu` + `KHR_mesh_quantization` (loader hệ thống không có decoder). Chóp sao trong
-  template được sinh bằng hình học đơn giản (2 thanh vàng bắt chéo).
+- `star-tree-topper-v1-lod2.glb` — **ngôi sao lắp chóp cây**: file dùng `EXT_meshopt_compression` + `KHR_texture_basisu`
+  (required). Chỉ đọc được hình học qua buffer fallback, nhưng **hình ngôi sao nằm ở texture KTX2 alpha trên 2 mặt
+  phẳng bắt chéo** → bỏ texture thì chỉ còn 2 tấm đặc mầu đen. Hệ thống không có decoder KTX2 → **cần export lại**
+  kèm texture PNG/JPEG (hoặc `.glb` không nén) để dùng được.
+- `edison-bulb-string-lights.glb` — **dùng được ngay** (không extension, không texture, 6.970 tam giác):
+  dây bóng Edison 2,82 × 0,57 × 0,06 m → asset `string-lights`.
+- `glass-christmas-bauble-v1-lod2.glb`, `glitter-christmas-bauble-v1-lod2.glb` — quả cầu Giáng sinh, cùng vấn đề
+  meshopt + KTX2 → xử lý như ngôi sao.
 
 ## 3. Danh mục 76 asset — tình trạng
 
@@ -39,12 +44,12 @@ Bê-lem, cây thông Noel) và cách nạp lại chúng.
 | Mái & vật liệu phủ (`cover`) | 6 | 5 | 1 | thiếu `tarpaulin`; `RoofA/RoofB` phải xoay nằm ngang + quy mm→m |
 | Hệ thống điện (`electrical`) | 8 | 0 | 8 | kit thiên nhiên không có |
 | Đèn chiếu sáng (`lighting`) | 8 | 0 | 8 | kit thiên nhiên không có |
-| Dây đèn Giáng sinh (`christmas-light`) | 8 | 0 | 8 | file sao có sẵn bị nén meshopt/KTX2 |
+| Dây đèn Giáng sinh (`christmas-light`) | 8 | 1 | 7 | `string-lights` OK; `lighted-star` cần export lại (KTX2) |
 | Tượng Công giáo (`religious-statue`) | 12 | 8 | 4 | 8 tượng đến từ STL nặng (chỉ nạp khi `--heavy`) |
 | Động vật hang đá (`nativity-animal`) | 5 | 1 | 4 | chỉ có `Mouton` (cừu) |
 | Vật dụng trang trí (`decor`) | 9 | 7 | 2 | thiếu `wooden-crate`, `christmas-wreath` |
 | Dụng cụ thi công (`tools`) | 8 | 0 | 8 | kit thiên nhiên không có |
-| **Tổng** | **76** | **32** | **44** | 23 asset nhẹ nạp mặc định, 9 tượng nặng nạp khi `--heavy` |
+| **Tổng** | **76** | **33** | **43** | 23 asset nhẹ nạp mặc định, 8 tượng nặng nạp khi `--heavy` |
 
 Ánh xạ chi tiết (code → file nguồn, chiều cao chuẩn hoá, ghi chú) nằm trong
 `SeedingData/templates/asset-catalog.mjs` — mỗi dòng có `file`, `targetHeight`, `rotate`, `color`
@@ -54,8 +59,8 @@ hoặc `missing` kèm lý do.
 
 | Code (assetId) | Tên | Kích thước | Nội dung | Dung lượng |
 | --- | --- | --- | --- | ---: |
-| `hang-da-belem` | Template hang đá Bê-lem | 4,82 × 3,20 × 3,28 m | nền đá 2×2, 2 trụ + vách sau + dầm ngang (khối cliff của kit), mái tranh `RoofA`, đá lớn/vừa/nhỏ, bó rơm, 2 cây thông nhỏ, sao vàng | 260 KB |
-| `cay-thong-noel` | Template cây thông Noel | 2,40 × 2,90 × 2,06 m | cây thông `tree_pineTallA_detailed` + sao vàng + đá nhỏ + bó rơm quanh gốc | 65 KB |
+| `hang-da-belem` | Template hang đá Bê-lem | 5,79 × 3,20 × 3,94 m | nền đá 2×2, 2 trụ + vách sau + dầm ngang (khối cliff của kit), mái tranh `RoofA`, đá lớn/vừa/nhỏ, bó rơm, Chúa Hài Đồng trên rơm, 2 cây thông nhỏ, **dây đèn bóng Edison** vắt qua miệng hang | 3,6 MB |
+| `cay-thong-noel` | Template cây thông Noel | 2,58 × 2,90 × 2,21 m | cây thông `tree_pineTallA_detailed` + đá nhỏ + bó rơm quanh gốc + **dây đèn bóng** quấn gốc | 230 KB |
 
 Cả hai đều là **một** file `.glb` gộp từ chính các model trong `Models/` (giữ màu gốc của kit), đã
 chuẩn hoá về mét + gốc tâm đáy, đăng ký catalog rồi phát hành → kéo vào trình dựng là dùng được.
@@ -78,8 +83,11 @@ npm run seed                  # toàn bộ demo (data → scope → mẫu test �
 
 ## 5. Việc còn lại (đề xuất)
 
-1. **44 asset thiếu**: cần bổ sung model cho nhóm điện/đèn/dây đèn/dụng cụ (có thể lấy từ Kenney
-   "Furniture/Electronic Kit" hoặc Sketchfab — nhớ chuyển sang `.glb` không nén).
+1. **43 asset thiếu**: cần bổ sung model cho nhóm điện/đèn/dây đèn/dụng cụ (có thể lấy từ Kenney
+   "Furniture/Electronic Kit" hoặc Sketchfab — nhớ chuyển sang `.glb` **không nén**).
+2. **Export lại 3 file đang bị chặn** (ngôi sao + 2 quả cầu): mở trong Blender → Export glTF 2.0 →
+   *Format: glTF Binary (.glb)*, **không** tick Draco/Meshopt, texture để PNG/JPEG → thả vào `Models/OBJ format/`
+   rồi chạy `npm run seed:catalog` + `npm run seed:templates`.
 2. **Tượng nặng**: `Marie/Joseph/King01-03/Mouton` 24–35 MB → nên decimate (Blender "Decimate 0.3")
    trước khi đưa vào catalog để app TNV tải nhanh (< 12 MB).
 3. **Thumbnail**: catalog chưa có ảnh xem trước (`thumbnailFileId = null`) → thư viện trình dựng
