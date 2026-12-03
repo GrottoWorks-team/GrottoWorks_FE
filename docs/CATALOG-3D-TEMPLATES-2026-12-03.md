@@ -75,11 +75,29 @@ nằm gọn trong một lớp và mất ý nghĩa chia lớp / gán nhiệm vụ
 
 | Template | Lớp | Item | Nội dung |
 | --- | --- | ---: | --- |
-| `hang-da-belem` (Hang đá Bê-lem) | Nền móng (6) · Kết cấu (3) · Vật liệu bao phủ (4) · Trang trí (18) | **31** | Nền 6 phiến đá; 2 vách đá + vòm; mái tranh + tấm mái + rêu phủ; máng cỏ + Hài Đồng, Đức Mẹ & Thánh Giuse hai bên, thiên thần trên vòm, Ba Vua một phía, lừa + 2 cừu phía kia, dây đèn bóng, đá, 2 cây thông nhỏ |
+| `hang-da-belem` (Hang đá Bê-lem) | Nền móng (4) · Kết cấu (3) · Vật liệu bao phủ (2) · Trang trí (13) | **22** | Bệ đá 4 phiến ghép liền; vách đá tự nhiên phía sau (có ô cửa) + 2 vách đá thấp hai bên; mái tranh **2 dốc** (2 tấm `RoofA` nghiêng ±25°); máng cỏ + Hài Đồng ở giữa, Đức Mẹ/Thánh Giuse hai bên quay vào, thiên thần bên trái, Ba Vua bên phải, lừa + 2 cừu phía trước, đá trang trí hai bên |
 | `cay-thong-noel` (Cụm cây thông) | Nền móng (2) · Kết cấu (1) · Vật liệu bao phủ (1) · Trang trí (6) | **10** | 2 phiến nền; cây thông chính; lớp phủ rơm; dây đèn, cừu, bó rơm, đá |
 
-Bố cục hang đá theo **truyền thống giáo xứ Việt Nam**: máng cỏ + Hài Đồng ở giữa, Đức Mẹ/Thánh Giuse
-hai bên, thiên thần phía trên, Ba Vua một phía, lừa/cừu phía kia, đèn và cây thông trang trí.
+Bố cục hang đá **dựng theo ảnh tham chiếu của khách** (bộ tượng hang đá thật, không tự bịa hình khối):
+
+- **Bệ đá sẫm màu** ở dưới cùng — 4 phiến `stone-block` ghép sát, không xoay, thành một mặt nền liền.
+- **Vách đá sau** (`rock-wall` ← `WallsB.stl`, có ô cửa hình chữ nhật) đặt lùi sau mái; **2 vách đá thấp**
+  (`stone-wall` ← `WallsA.stl`) xoay ±90° làm vai hang hai bên.
+- **Mái tranh 2 dốc**: hai tấm `thatch-roof` (← `RoofA.stl`, vốn là tấm phẳng nên phải xoay nằm ngang rồi
+  nghiêng ±25°) ghép thành sống mái cao 2,55 m, diềm mái 1,80 m — cao gấp ~2 lần tượng, đúng tỉ lệ ảnh.
+- **Thứ tự tượng trái → phải** theo ảnh: Ba Vua 1 (vàng) → thiên thần → Đức Mẹ → máng cỏ + Hài Đồng
+  (giữa) → Thánh Giuse → cừu → Ba Vua 2 (quỳ) → cừu → Ba Vua 3; lừa nằm phía trước bên trái máng cỏ.
+- Tỉ lệ: tượng ≈ 0,85 m (scale 0,5–0,6), vách đá 1,7–2,0 m, sống mái 2,55 m.
+
+**Giới hạn của kit hiện có** (nói rõ để không hứa quá):
+
+- Kit **không có mục đồng** (`shepherd` đang `missing`) → nhân vật mục đồng + chiên con ở mép trái ảnh
+  **không dựng được**; dùng thiên thần + Ba Vua thay thế.
+- Tượng là **file STL tĩnh** (1 tư thế/tượng): lừa và cừu không "nằm" được như ảnh, chỉ xoay hướng.
+- `RoofA/RoofB` là **tấm tranh phẳng** (không phải mái đúc có đầu hồi) → đầu hồi chỉ là 2 tấm nghiêng ghép,
+  nhìn gần sẽ thấy mép tấm.
+- Màu: kit dùng palette stylized nên đá/tượng còn sáng; muốn sẫm như ảnh phải thêm `color` override trong
+  catalog rồi seed lại asset (asset đã publish là **bất biến** — phải tạo asset mới cùng code).
 
 ### Áp template vào một khu vực
 
