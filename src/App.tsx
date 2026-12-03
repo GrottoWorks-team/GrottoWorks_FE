@@ -120,6 +120,9 @@ const PAGES: Record<string, ComponentType> = {
   '/parish/accounts': AccountsPage,
   '/parish/communities': CommunitiesPage,
   '/parish/categories': CategoriesPage,
+  // 03/12/2026: mục nav "Catalog mẫu 3D" — phải khai ở PAGES, nếu chỉ khai trong DYNAMIC thì
+  // route tĩnh sinh từ nav-config (map trước) sẽ thắng và hiển thị Placeholder "Đang xây dựng".
+  '/parish/templates': TemplateAdminPage,
   '/parish/point-rules': PointRulesPage,
   '/parish/notifications': NotificationsPage,
   '/community/notifications': RoleNotificationsPage,
@@ -155,8 +158,6 @@ const DYNAMIC: Partial<Record<Role, { path: string; Page: ComponentType }[]>> = 
   ],
   PARISH: [
     { path: 'purchases/:id', Page: PurchaseDetailPage },
-    // 02/12/2026 (3D giai đoạn C): catalog mẫu model 3D — BE chỉ cho ADMIN sửa.
-    { path: 'templates', Page: TemplateAdminPage },
     // Bản đồ giáo xứ đã gộp vào tab Khu vực (26/11/2026).
     { path: 'communities/map', Page: LegacyParishMapRedirect },
     // URL cũ vẫn mở được → chuyển về hub đúng tab/trang con.
