@@ -1,96 +1,108 @@
-# Catalog 3D & template demo (03/12/2026)
+# Catalog 3D & template công trình (03/12/2026)
 
-Tài liệu này ghi lại: (1) chuẩn model 3D mà hệ thống chấp nhận, (2) danh mục **76 asset** mục tiêu và
-tình trạng ánh xạ sang bộ model đã chuẩn bị trong `Models/`, (3) hai **template dựng sẵn** (hang đá
-Bê-lem, cây thông Noel) và cách nạp lại chúng.
+Ghi lại: (1) chuẩn model 3D của hệ thống, (2) kết quả **rà soát toàn bộ** bộ model trong `Models/`
+(mọi định dạng), (3) danh mục **76 asset** và tình trạng ánh xạ, (4) **template công trình nhiều lớp**
+(hang đá, cây thông) và cách áp vào khu vực.
 
 > Công cụ: `SeedingData/seed-asset-catalog.mjs`, `SeedingData/seed-demo-templates.mjs`,
-> `SeedingData/templates/asset-catalog.mjs`, `SeedingData/templates/build-templates.mjs`,
-> `SeedingData/tools/{merge-glb,prepare-asset-glb,asset-seed}.mjs`.
+> `SeedingData/templates/{asset-catalog,scenes}.mjs`, `SeedingData/tools/{merge-glb,prepare-asset-glb,asset-seed}.mjs`.
 
 ## 1. Chuẩn model của hệ thống
 
 | Quy tắc | Chi tiết |
 | --- | --- |
-| Định dạng | **chỉ `.glb`** (glTF 2.0 binary). Admin có thể upload `.obj` (kèm `.mtl` + texture) và trình duyệt tự chuyển sang `.glb`; **STL không nhận** ở form → phải chuyển trước (script seed làm việc này). |
+| Định dạng | catalog chỉ nhận **`.glb`**; form admin còn nhận `.obj` (+`.mtl`+texture) rồi tự chuyển sang `.glb`. **STL/DAE/FBX phải chuyển trước** (script seed làm việc này). |
 | Nén | **Không** Draco / Meshopt / KTX2 — loader web + mobile không có decoder. |
-| Đơn vị | mét, trục **Y hướng lên**. |
-| Gốc toạ độ | **tâm đáy** (đáy model nằm trên Y = 0, cân giữa theo X/Z) để `anchorBottom` của trình dựng không phải bù. |
-| Kích thước thật | khai `realWidthM/HeightM/DepthM` trong catalog; trình dựng **scale model về đúng** các số này. Vì vậy số khai phải khớp hình học → script **đo lại từ file GLB**. |
-| Kích thước file | ≤ 100 MB (file service); > 12 MB thì app TNV tải chậm (cảnh báo `MODEL_HEAVY`). |
-| Màu | ưu tiên `baseColorFactor` (không texture) để nhẹ; bỏ `KHR_materials_unlit` để model có đổ sáng. |
+| Đơn vị | mét, trục Y hướng lên. |
+| Gốc toạ độ | **tâm đáy** (đáy trên Y = 0, cân X/Z) để `anchorBottom` không phải bù. |
+| Kích thước | khai `realWidthM/HeightM/DepthM`; trình dựng **scale về đúng** số này → script **đo lại từ file**. |
+| Dung lượng | ≤ 100 MB (file service); > 12 MB cảnh báo nặng cho app TNV. |
 
-## 2. Bộ model đã chuẩn bị (`Models/`)
+## 2. Rà soát toàn bộ `Models/` (mọi định dạng)
 
-- `GLTF format/` — **329 file `.glb`** (Kenney Nature Kit): đá/cliff, cây, bụi, đường, hàng rào, log, platform…
-  → dùng trực tiếp.
-- `OBJ format/`, `STL format/`, `DAE format/`, `FBX format/` — cùng bộ 329 file ở định dạng khác.
-- Tượng Thánh Gia (binary STL, đơn vị **mm**): `Jesus` (6,7 MB), `Marie` (35 MB), `Joseph` (30 MB),
-  `King01..03` (25–28 MB), `Mouton` (31 MB); mái `RoofA`/`RoofB` (tấm phẳng ~1,74 × 2,18 m).
-- `star-tree-topper-v1-lod2.glb` — **ngôi sao lắp chóp cây**: file dùng `EXT_meshopt_compression` + `KHR_texture_basisu`
-  (required). Chỉ đọc được hình học qua buffer fallback, nhưng **hình ngôi sao nằm ở texture KTX2 alpha trên 2 mặt
-  phẳng bắt chéo** → bỏ texture thì chỉ còn 2 tấm đặc mầu đen. Hệ thống không có decoder KTX2 → **cần export lại**
-  kèm texture PNG/JPEG (hoặc `.glb` không nén) để dùng được.
-- `edison-bulb-string-lights.glb` — **dùng được ngay** (không extension, không texture, 6.970 tam giác):
-  dây bóng Edison 2,82 × 0,57 × 0,06 m → asset `string-lights`.
-- `glass-christmas-bauble-v1-lod2.glb`, `glitter-christmas-bauble-v1-lod2.glb` — quả cầu Giáng sinh, cùng vấn đề
-  meshopt + KTX2 → xử lý như ngôi sao.
+| Thư mục | Số model | Ghi chú |
+| --- | ---: | --- |
+| `GLTF format/` | 329 `.glb` | Kenney Nature Kit — dùng trực tiếp |
+| `DAE format/` | 329 `.dae` | **cùng bộ tên** với GLTF → chuyển định dạng không thêm nội dung |
+| `FBX format/` | 329 `.fbx` | cùng bộ tên |
+| `STL format/` | 329 `.stl` | cùng bộ tên (STL không có màu) |
+| `OBJ format/` | 329 `.obj` + 329 `.mtl` + **17 file riêng** | 17 file này **chỉ có ở đây**, quan trọng nhất |
+
+**17 file riêng của `OBJ format/`** (đã dùng):
+
+| File | Loại | Dùng cho |
+| --- | --- | --- |
+| `WallsA.stl` (12,1 MB) | STL | `stone-wall` — tường đá (giảm còn 22.772 tam giác / 386 KB) |
+| `WallsB.stl` (13,6 MB) | STL | `rock-wall` — vách đá (28.068 tam giác / 475 KB) |
+| `Ane.stl` (3,5 MB) | STL | `nativity-donkey` — lừa |
+| `Gabriel.stl` (31,9 MB) | STL | `angel-statue` — thiên thần |
+| `Jesus.stl`, `Marie.stl`, `Joseph.stl`, `King01-03.stl`, `Mouton.stl` | STL | Chúa Hài Đồng, Đức Mẹ, Thánh Giuse, Ba Vua, cừu |
+| `RoofA.stl`, `RoofB.stl` | STL | `thatch-roof`, `wooden-roof-panel` (tấm phẳng, đơn vị mm) |
+| `edison-bulb-string-lights.glb` | **glb, không nén, không texture** | `string-lights` (2,82 m, 6.970 tam giác) |
+| `star-tree-topper-v1-lod2.glb` | glb **meshopt + KTX2** | `lighted-star` — **bị chặn** (xem §5) |
+| `glass-/glitter-christmas-bauble-v1-lod2.glb` | glb **meshopt + KTX2** | quả cầu — chưa dùng được |
+
+Chuyển đổi đã làm (thuần Node, không thêm thư viện): đọc GLB (kể cả file nén meshopt **có fallback**),
+đọc binary STL, **weld đỉnh + normal mượt**, **giảm tam giác theo lưới 1,2–2 % cạnh lớn nhất**,
+quy mm → m, chuẩn hoá tâm đáy, xuất `.glb` PBR không nén.
 
 ## 3. Danh mục 76 asset — tình trạng
 
-| Nhóm | Tổng | Có model | Thiếu | Ghi chú |
-| --- | ---: | ---: | ---: | --- |
-| Kết cấu xây dựng (`structure`) | 12 | 11 | 1 | thiếu `wooden-pillar` (kit chỉ có trụ đá `statue_column`) |
-| Mái & vật liệu phủ (`cover`) | 6 | 5 | 1 | thiếu `tarpaulin`; `RoofA/RoofB` phải xoay nằm ngang + quy mm→m |
-| Hệ thống điện (`electrical`) | 8 | 0 | 8 | kit thiên nhiên không có |
-| Đèn chiếu sáng (`lighting`) | 8 | 0 | 8 | kit thiên nhiên không có |
-| Dây đèn Giáng sinh (`christmas-light`) | 8 | 1 | 7 | `string-lights` OK; `lighted-star` cần export lại (KTX2) |
-| Tượng Công giáo (`religious-statue`) | 12 | 8 | 4 | 8 tượng đến từ STL nặng (chỉ nạp khi `--heavy`) |
-| Động vật hang đá (`nativity-animal`) | 5 | 1 | 4 | chỉ có `Mouton` (cừu) |
-| Vật dụng trang trí (`decor`) | 9 | 7 | 2 | thiếu `wooden-crate`, `christmas-wreath` |
-| Dụng cụ thi công (`tools`) | 8 | 0 | 8 | kit thiên nhiên không có |
-| **Tổng** | **76** | **33** | **43** | 23 asset nhẹ nạp mặc định, 8 tượng nặng nạp khi `--heavy` |
+| Nhóm | Tổng | Có model | Thiếu |
+| --- | ---: | ---: | ---: |
+| Kết cấu xây dựng (`structure`) | 12 | 11 | 1 (`wooden-pillar`) |
+| Mái & vật liệu phủ (`cover`) | 6 | 5 | 1 (`tarpaulin`) |
+| Hệ thống điện (`electrical`) | 8 | 0 | 8 |
+| Đèn chiếu sáng (`lighting`) | 8 | 0 | 8 |
+| Dây đèn Giáng sinh (`christmas-light`) | 8 | 1 | 7 (`lighted-star` cần export lại) |
+| Tượng Công giáo (`religious-statue`) | 12 | 9 | 3 |
+| Động vật hang đá (`nativity-animal`) | 5 | 2 | 3 |
+| Vật dụng trang trí (`decor`) | 9 | 7 | 2 |
+| Dụng cụ thi công (`tools`) | 8 | 0 | 8 |
+| **Tổng** | **76** | **35** | **41** |
 
-Ánh xạ chi tiết (code → file nguồn, chiều cao chuẩn hoá, ghi chú) nằm trong
-`SeedingData/templates/asset-catalog.mjs` — mỗi dòng có `file`, `targetHeight`, `rotate`, `color`
-hoặc `missing` kèm lý do.
+Ánh xạ chi tiết: `SeedingData/templates/asset-catalog.mjs` (mỗi dòng: `file`, `targetHeight`,
+`decimateRatio`, `rotate`, `color`, hoặc `missing` + lý do).
 
-## 4. Hai template dựng sẵn
+## 4. Template công trình = **scene nhiều lớp** (không phải 1 file .glb)
 
-| Code (assetId) | Tên | Kích thước | Nội dung | Dung lượng |
-| --- | --- | --- | --- | ---: |
-| `hang-da-belem` | Template hang đá Bê-lem | 5,79 × 3,20 × 3,94 m | nền đá 2×2, 2 trụ + vách sau + dầm ngang (khối cliff của kit), mái tranh `RoofA`, đá lớn/vừa/nhỏ, bó rơm, Chúa Hài Đồng trên rơm, 2 cây thông nhỏ, **dây đèn bóng Edison** vắt qua miệng hang | 3,6 MB |
-| `cay-thong-noel` | Template cây thông Noel | 2,58 × 2,90 × 2,21 m | cây thông `tree_pineTallA_detailed` + đá nhỏ + bó rơm quanh gốc + **dây đèn bóng** quấn gốc | 230 KB |
+Hệ thống định nghĩa "model công trình của khu vực" là **scene JSON** (`ConstructionScene`: `layers[]` +
+`items[]`, lưu qua `PUT /api/v1/work-areas/{id}/design-scene`). Vì vậy template ở đây là **scene nhiều
+lớp**, mỗi lớp là một bước thi công (đúng ví dụ nghiệp vụ trong
+`grottoworks-3d-layer-builder-task-management.md`: *Nền móng → Kết cấu → Vật liệu bao phủ → Trang trí*),
+mỗi item tham chiếu một asset trong catalog. **Không** gộp thành 1 khối — gộp lại thì cả công trình sẽ
+nằm gọn trong một lớp và mất ý nghĩa chia lớp / gán nhiệm vụ.
 
-Cả hai đều là **một** file `.glb` gộp từ chính các model trong `Models/` (giữ màu gốc của kit), đã
-chuẩn hoá về mét + gốc tâm đáy, đăng ký catalog rồi phát hành → kéo vào trình dựng là dùng được.
+| Template | Lớp | Item | Nội dung |
+| --- | --- | ---: | --- |
+| `hang-da-belem` (Hang đá Bê-lem) | Nền móng (6) · Kết cấu (3) · Vật liệu bao phủ (4) · Trang trí (18) | **31** | Nền 6 phiến đá; 2 vách đá + vòm; mái tranh + tấm mái + rêu phủ; máng cỏ + Hài Đồng, Đức Mẹ & Thánh Giuse hai bên, thiên thần trên vòm, Ba Vua một phía, lừa + 2 cừu phía kia, dây đèn bóng, đá, 2 cây thông nhỏ |
+| `cay-thong-noel` (Cụm cây thông) | Nền móng (2) · Kết cấu (1) · Vật liệu bao phủ (1) · Trang trí (6) | **10** | 2 phiến nền; cây thông chính; lớp phủ rơm; dây đèn, cừu, bó rơm, đá |
 
-### Nạp lại
+Bố cục hang đá theo **truyền thống giáo xứ Việt Nam**: máng cỏ + Hài Đồng ở giữa, Đức Mẹ/Thánh Giuse
+hai bên, thiên thần phía trên, Ba Vua một phía, lừa/cừu phía kia, đèn và cây thông trang trí.
+
+### Áp template vào một khu vực
 
 ```bash
 cd SeedingData
-npm run seed:catalog          # 23 asset nhẹ theo danh mục 76 (bỏ tượng STL nặng)
-npm run seed:catalog:heavy    # thêm 9 tượng nặng (Marie/Giuse/Ba Vua/Cừu/Mary-Joseph đứng)
-npm run seed:templates        # tạo 2 template
-npm run seed:templates:scene  # + đẩy bố cục mẫu vào khu vực đầu tiên của mùa đang mở
-npm run seed                  # toàn bộ demo (data → scope → mẫu test → catalog → template)
+npm run seed:catalog                       # 35 asset (đã gồm tường đá + tượng, tất cả < 0,5 MB)
+npm run seed:templates:list                # xem template: mấy lớp, item nào, cần asset nào
+npm run seed:templates                     # áp "hang-da-belem" vào khu đầu tiên của mùa đang mở
+npm run seed:templates -- --template=cay-thong-noel --area=<workAreaId> --force
 ```
 
-- Idempotent theo `code`: đã `PUBLISHED` thì bỏ qua, `DRAFT` thì phát hành.
-- `SEED_SCENE_AREA_ID=<workAreaId>` để chỉ định khu vực nhận bố cục; `SEED_SCENE_FORCE=1` để ghi đè.
-- `SEED_MODELS_DIR` để trỏ tới thư mục model khác (mặc định `../Models`).
-- Script tự thử lại khi gateway trả 429 (chặn tần suất) — seed 30+ asset vẫn chạy được.
+- Script **kiểm trước** mọi `assetId` phải có trong catalog (published) — thiếu thì báo rõ, không ghi scene rỗng.
+- `SEED_SCENE_AREA_ID`, `SEED_SCENE_FORCE=1`, `SEED_TEMPLATE` là biến môi trường tương đương.
+- Sau khi áp: mở trình dựng của khu vực → thấy đúng 4 lớp, ẩn/hiện từng lớp, và gán nhiệm vụ cho lớp.
+- Template cũ (bản gộp 1 khối `hang-da-belem`/`cay-thong-noel` trong catalog) đã được **deprecate**.
 
-## 5. Việc còn lại (đề xuất)
+## 5. Việc còn lại
 
-1. **43 asset thiếu**: cần bổ sung model cho nhóm điện/đèn/dây đèn/dụng cụ (có thể lấy từ Kenney
-   "Furniture/Electronic Kit" hoặc Sketchfab — nhớ chuyển sang `.glb` **không nén**).
-2. **Export lại 3 file đang bị chặn** (ngôi sao + 2 quả cầu): mở trong Blender → Export glTF 2.0 →
-   *Format: glTF Binary (.glb)*, **không** tick Draco/Meshopt, texture để PNG/JPEG → thả vào `Models/OBJ format/`
-   rồi chạy `npm run seed:catalog` + `npm run seed:templates`.
-2. **Tượng nặng**: `Marie/Joseph/King01-03/Mouton` 24–35 MB → nên decimate (Blender "Decimate 0.3")
-   trước khi đưa vào catalog để app TNV tải nhanh (< 12 MB).
-3. **Thumbnail**: catalog chưa có ảnh xem trước (`thumbnailFileId = null`) → thư viện trình dựng
-   chỉ hiện tên; có thể render thumbnail bằng `gltf-transform`/Blender.
-4. **Màu kit**: Kenney dùng bảng màu stylized (đất nâu, cỏ xanh ngọc). Nếu muốn hang đá "thực" hơn,
-   thêm `color` override cho từng entry trong `asset-catalog.mjs` (đã hỗ trợ sẵn).
+1. **41 asset thiếu**: nhóm điện/đèn/dây đèn/dụng cụ (kit không có) — cần bộ model khác (Kenney
+   Furniture/Electronic Kit hoặc Sketchfab), nhớ export `.glb` **không nén**.
+2. **Ngôi sao + 2 quả cầu**: file dùng `EXT_meshopt_compression` + `KHR_texture_basisu`; hình ngôi sao là
+   **2 mặt phẳng + texture KTX2 alpha** → thiếu decoder KTX2 thì chỉ còn 2 tấm đặc. Cần export lại kèm
+   texture PNG/JPEG (Blender: glTF Binary, bỏ Draco/Meshopt) → thả vào `Models/OBJ format/` rồi chạy lại
+   `npm run seed:catalog` + `npm run seed:templates`.
+3. **Thumbnail** catalog đang trống — nên render ảnh xem trước cho 35 asset.
+4. **Màu kit**: Kenney dùng palette stylized; muốn hang đá "thật" hơn thì thêm `color` override theo entry.
