@@ -63,6 +63,31 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Sidebar nav (nền #06281B): thanh cuộn mảnh 4px, thumb trắng mờ, track trong suốt
+   — thanh mặc định của Windows quá dày và sáng, làm rối cột menu. */
+.sidebar-scroll {
+  scrollbar-width: thin; /* Firefox */
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.22);
+  border-radius: 9999px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(255, 255, 255, 0.35);
+}
+
 .lbl-mono {
   @apply font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground;
 }
