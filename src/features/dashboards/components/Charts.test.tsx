@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { expect, it } from 'vitest'
-import { BarRows, ColumnChart, PercentRing, StockBars } from './Charts'
+import { AxisBarChart, BarRows, ColumnChart, PercentRing, StockBars, niceAxisMax } from './Charts'
 
 // Hai lỗi từng gặp khi gắn số thật vào chart của Pen, khoá lại bằng test:
 //   1. Thanh tồn kho của mặt hàng 0/20 vẫn vẽ một vạch ~2% (trông như "đã có hàng").
@@ -45,6 +45,27 @@ it('cột dọc vẽ nhãn riêng khi cần thay cho giá trị', () => {
   expect(screen.getByText('0.00')).toBeDefined()
   expect(screen.getByText('6.00')).toBeDefined()
   expect(screen.queryByText('6')).toBeNull()
+})
+
+it('trần trục làm tròn lên bội số đẹp và chia hết cho số vạch', () => {
+  expect(niceAxisMax(80)).toBe(80)
+  expect(niceAxisMax(31.72)).toBe(40)
+  expect(niceAxisMax(0)).toBe(1)
+})
+
+it('cột vượt trần cũ (8 triệu) không tràn ra ngoài khung chart', () => {
+  // 04/12/2026: trang Tài chính mùa có 80 triệu nhưng trục để 8 ⇒ cột cao gấp 10 lần khung,
+  // tràn lên che tiêu đề/legend của thẻ. Cột phải bị kẹp trong plot.
+  const { container } = render(
+    <AxisBarChart
+      ariaLabel="money"
+      axisMax={8}
+      plotHeight={196}
+      data={[{ label: 'Quyên góp', value: 80, display: '80.00' }]}
+    />,
+  )
+  const bar = container.querySelector('span[style*="height"]') as HTMLSpanElement
+  expect(parseInt(bar.style.height, 10)).toBeLessThanOrEqual(196 - 18)
 })
 
 it('thanh ngang dùng thang cố định để so sánh được giữa các dòng', () => {

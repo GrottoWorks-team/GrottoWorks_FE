@@ -22,7 +22,7 @@ import { useOperationalReport } from '@/features/reports/api'
 import { useSelfPurchases } from '@/features/materials/selfPurchaseApi'
 import { SelfPurchaseApprovalPanel } from '@/features/materials/components/SelfPurchaseApprovalPanel'
 import { FinanceStatementCard } from '../components/FinanceStatementCard'
-import { AxisBarChart, ChartCard } from '@/features/dashboards/components/Charts'
+import { AxisBarChart, ChartCard, niceAxisMax } from '@/features/dashboards/components/Charts'
 
 const SELECT_CLS =
   'h-8 rounded-[9px] border border-[#DBE5D6] bg-[#F7F9F5] px-2.5 text-[10.5px] text-[#2C463A] focus-visible:outline-none focus-visible:border-[#0A5C36]'
@@ -83,6 +83,8 @@ export default function FinancePage() {
     const million = column.value / 1_000_000
     return { ...column, value: million, display: million.toFixed(2) }
   })
+  // Trục phải theo số liệu thật (Pen ghi 0–8 triệu, nhưng dữ liệu mùa có thể 80 triệu).
+  const chartAxisMax = niceAxisMax(Math.max(0, ...moneyColumns.map((column) => column.value)))
   const isLoading = purchases.isPending || contributions.isPending || selfPurchases.isPending
   const isError = purchases.isError || contributions.isError || selfPurchases.isError
 
@@ -252,7 +254,7 @@ export default function FinancePage() {
                   id="finance-chart-channels"
                   title={t('features.dashboards.chartMoneyTitle')}
                   sub={t('features.dashboards.chartMoneyScale', {
-                    max: 8,
+                    max: Number.isInteger(chartAxisMax) ? chartAxisMax : chartAxisMax.toFixed(1),
                     defaultValue: 'Đơn vị: triệu ₫ · thang 0–{{max}}',
                   })}
                   legend={[
@@ -263,7 +265,7 @@ export default function FinancePage() {
                 >
                   <AxisBarChart
                     data={moneyColumns}
-                    axisMax={8}
+                    axisMax={chartAxisMax}
                     plotHeight={196}
                     barWidth={46}
                     ticks={4}

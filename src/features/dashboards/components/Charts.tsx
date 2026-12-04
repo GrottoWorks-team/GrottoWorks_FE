@@ -18,6 +18,20 @@ export const CHART_RED = '#A33F37'
 const BAR_EMPTY = '#E7EEE2'
 const TRACK_BG = '#F1F5EE'
 
+/**
+ * Trần trục Y "đẹp" cho chart cột: bội số của 1/2/2,5/5 × 10^k, chia hết cho `ticks`.
+ * Dùng khi số liệu thật lớn hơn trần cố định (04/12/2026: trang Tài chính mùa có 80 triệu
+ * nhưng trục để 8 triệu ⇒ cột cao gấp 10 lần khung, tràn lên che cả tiêu đề thẻ).
+ */
+export function niceAxisMax(value: number, ticks = 4): number {
+  if (!Number.isFinite(value) || value <= 0) return 1
+  const rough = value / ticks
+  const magnitude = Math.pow(10, Math.floor(Math.log10(rough)))
+  const normalized = rough / magnitude
+  const step = (normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 2.5 ? 2.5 : normalized <= 5 ? 5 : 10) * magnitude
+  return step * ticks
+}
+
 export interface ColumnDatum {
   label: string
   value: number
@@ -134,7 +148,7 @@ export function ChartCard({
         (className ? ` ${className}` : '')
       }
     >
-      <div className="flex w-full items-center justify-between gap-[10px] px-[15px] py-[13px]">
+      <div className="flex w-full flex-wrap items-center justify-between gap-x-[10px] gap-y-[6px] px-[15px] py-[13px]">
         <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
           <span className="w-full font-mono text-[9px] font-semibold uppercase leading-none tracking-[1.1px] text-[#8C9F94]">
             {title}
@@ -278,7 +292,9 @@ export function AxisBarChart({
   if (data.length === 0) {
     return <p className="py-6 text-center text-[10.5px] text-[#A3B4A9]">{emptyLabel}</p>
   }
-  const max = Math.max(1, axisMax ?? Math.max(...data.map((datum) => datum.value)))
+  const max = axisMax && axisMax > 0
+    ? axisMax
+    : niceAxisMax(Math.max(0, ...data.map((datum) => datum.value)), ticks)
   const gridlines = Array.from({ length: ticks + 1 }, (_, i) => i)
   const tickText = (ratio: number) => {
     const value = max * ratio
@@ -299,7 +315,7 @@ export function AxisBarChart({
               <span key={i}>{tickText(i / ticks)}</span>
             ))}
         </div>
-        <div className="relative min-w-0 flex-1" style={{ height: plotHeight }}>
+        <div className="relative min-w-0 flex-1 overflow-hidden" style={{ height: plotHeight }}>
           {gridlines.map((i) => (
             <div
               key={i}
@@ -312,8 +328,11 @@ export function AxisBarChart({
             />
           ))}
           {data.map((datum, index) => {
+            // Chừa 18px cho nhãn số trên đỉnh cột; kẹp ≤ khung để số liệu vượt trần không tràn ra ngoài.
             const height =
-              datum.value <= 0 ? 4 : Math.max(6, Math.round((datum.value / max) * (plotHeight - 6)))
+              datum.value <= 0
+                ? 4
+                : Math.min(plotHeight - 18, Math.max(6, Math.round((datum.value / max) * (plotHeight - 18))))
             return (
               <div
                 key={`${datum.label}-${index}`}
