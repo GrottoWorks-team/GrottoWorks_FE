@@ -96,6 +96,11 @@ export default function FinancePage() {
   const balance =
     seasonBudget + donationMoney - purchaseActual - selfPurchaseApproved - parishPurchaseTotal
 
+  // 06/12/2026: phiếu mua kho tổng không gắn khu nên chỉ tính vào số dư khi xem CẢ MÙA.
+  const parishPurchaseInBalance = workAreaId ? 0 : parishPurchaseTotal
+  const balanceByScope =
+    seasonBudget + donationMoney - purchaseActual - selfPurchaseApproved - parishPurchaseInBalance
+
   // Chart "Ba kênh tiền trong mùa" (Pen: đơn vị triệu ₫).
   // Bốn cột = bốn con số đang hiện ở 4 thẻ phía trên, cùng nguồn, không thêm dữ liệu.
   const moneyColumns = [
@@ -137,17 +142,19 @@ export default function FinancePage() {
       icon: Receipt,
       hint: t('features.finance.selfPurchaseHint', {
         count: selfPurchasePendingCount,
-        parish: formatVnd(parishPurchaseTotal),
+        parish: workAreaId
+          ? t('features.finance.parishPurchaseSeasonWide', { amount: formatVnd(parishPurchaseTotal) })
+          : formatVnd(parishPurchaseTotal),
       }),
       warn: false,
     },
     {
       key: 'balance',
       label: t('features.finance.balance'),
-      value: balance,
+      value: balanceByScope,
       icon: ArrowLeftRight,
       hint: t('features.finance.balanceHint', { budget: formatVnd(seasonBudget) }),
-      warn: balance < 0,
+      warn: balanceByScope < 0,
     },
   ]
 

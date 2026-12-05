@@ -124,6 +124,7 @@
   "features.finance.purchaseHint": "Approved estimate: {{estimate}}",
   "features.finance.selfPurchase": "Materials someone bought on their own",
   "features.finance.selfPurchaseHint": "Approved — {{count}} receipt(s) awaiting approval. Parish purchases: {{parish}}.",
+  "features.finance.parishPurchaseSeasonWide": "{{amount}} (whole season — parish warehouse receipts are not tied to an area)",
   "features.finance.balance": "Difference",
   "features.finance.balanceHint": "Allocated money ({{budget}}) + donations − purchased − self-purchased.",
   "features.finance.lines": "Lines",

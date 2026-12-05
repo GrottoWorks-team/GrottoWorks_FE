@@ -124,6 +124,7 @@
   "features.finance.purchaseHint": "Dự toán đã duyệt: {{estimate}}",
   "features.finance.selfPurchase": "Vật tư người khác tự mua",
   "features.finance.selfPurchaseHint": "Đã duyệt — còn {{count}} phiếu chờ duyệt. Parish mua bổ sung: {{parish}}.",
+  "features.finance.parishPurchaseSeasonWide": "{{amount}} (toàn mùa — phiếu mua kho tổng không gắn khu)",
   "features.finance.balance": "Chênh lệch",
   "features.finance.balanceHint": "Tiền được cấp ({{budget}}) + quyên góp − tiền mua − tiền tự mua.",
   "features.finance.lines": "Số dòng",
