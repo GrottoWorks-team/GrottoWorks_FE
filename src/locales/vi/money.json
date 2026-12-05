@@ -170,7 +170,6 @@
   "features.finance.statement.loadError": "Không thể tải quyết toán mùa.",
   "features.finance.statement.moneyIn": "Tổng tiền vào (được cấp + quyên góp)",
   "features.finance.statement.allocatedBudget": "Tiền được cấp cho mùa",
-  "features.finance.statement.purchaseCost": "Chi mua theo yêu cầu bổ sung",
   "features.finance.statement.selfPurchaseCost": "Vật tư tự mua",
   "features.finance.statement.parishPurchaseCost": "Ban phụ trách mua trực tiếp cho kho tổng",
   "features.finance.statement.netAmount": "Còn lại",

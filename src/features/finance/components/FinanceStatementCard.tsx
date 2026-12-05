@@ -95,7 +95,7 @@ function StatementBody({ statement, canManage }: { statement: FinanceStatementDt
           ) : null
         })()}
         <MoneyRow label={t('features.finance.statement.moneyIn')} value={statement.moneyIn} tone="in" />
-        <MoneyRow label={t('features.finance.statement.purchaseCost')} value={statement.purchaseCost} tone="out" />
+        {/* 06/12/2026: yêu cầu bổ sung không gắn tiền — chi thực tế chỉ còn phiếu Ban phụ trách mua và vật tư tự mua. */}
         <MoneyRow label={t('features.finance.statement.selfPurchaseCost')} value={statement.selfPurchaseCost} tone="out" />
         <MoneyRow
           label={t('features.finance.statement.parishPurchaseCost')}
