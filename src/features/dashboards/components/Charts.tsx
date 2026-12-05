@@ -93,9 +93,10 @@ export function KpiStrip({ items, columns = 6 }: { items: KpiDatum[]; columns?: 
           </div>
           <span
             className={
-              'font-mono text-[21px] font-extrabold leading-[21px] tracking-[-0.7px] ' +
+              'tabular truncate font-mono text-[21px] font-extrabold leading-[21px] tracking-[-0.7px] ' +
               (item.tone === 'warn' || item.tone === 'danger' ? 'text-[#A33F37]' : 'text-[#0B2E1F]')
             }
+            title={item.value}
           >
             {item.value}
           </span>
@@ -476,7 +477,7 @@ export function BarRows({
             )}
           </div>
           <span
-            className={'block truncate text-right font-mono font-bold text-[#0B2E1F] ' + valueClass}
+            className={'tabular block truncate text-right font-mono font-bold text-[#0B2E1F] ' + valueClass}
             title={String(row.display ?? row.value)}
           >
             {row.display ?? row.value}
@@ -711,7 +712,7 @@ export function PercentRing({
                     />
                     <span className="truncate text-[9.5px] text-[#8AA298]">{item.label}</span>
                   </span>
-                  <span className="font-mono text-[11px] font-bold text-[#0B2E1F]">{item.value}</span>
+                  <span className="tabular font-mono text-[11px] font-bold text-[#0B2E1F]">{item.value}</span>
                 </div>
               ))
             : legend.map((item, index) => (
@@ -724,7 +725,7 @@ export function PercentRing({
                     />
                     <span className="truncate text-[9.5px] text-[#8AA298]">{item.label}</span>
                   </span>
-                  <span className="shrink-0 font-mono text-[9.5px] font-bold text-[#0B2E1F]">{item.value}</span>
+                  <span className="tabular shrink-0 font-mono text-[9.5px] font-bold text-[#0B2E1F]">{item.value}</span>
                 </div>
               ))}
         </div>

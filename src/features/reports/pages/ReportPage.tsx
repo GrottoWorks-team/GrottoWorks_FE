@@ -15,24 +15,432 @@ import { useSeasons } from '@/features/season/api'
 import { exportCsv } from '@/lib/csv'
 import { ApiError } from '@/lib/api'
 import i18n from '@/lib/i18n'
-import { viDateTime } from '@/lib/format'
+import { formatVnd, viDateTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import {
   downloadReportExport,
   useCreateReportExport,
   useReportData,
   useReportExportJob,
+  type ReportData,
   type ReportType,
 } from '../api'
 import { useSeasonRecognition } from '@/features/recognition/api'
-import { BarRows, ChartCard, KpiStrip, PercentRing } from '@/features/dashboards/components/Charts'
+import { BarRows, ChartCard, KpiStrip, PercentRing, type KpiDatum, type RowDatum } from '@/features/dashboards/components/Charts'
 
 const TYPES: ReportType[] = ['TASKS', 'MATERIALS', 'PURCHASES', 'CONTRIBUTIONS', 'ATTENDANCE', 'READINESS']
 
 function formatValue(value: unknown): string {
   if (value === null || value === undefined) return '—'
+  if (typeof value === 'boolean') return i18n.t(value ? 'features.reports.boolYes' : 'features.reports.boolNo')
   if (typeof value === 'number') return value.toLocaleString(i18n.language === 'en' ? 'en-US' : 'vi-VN')
   return String(value)
+}
+
+function toNonNegNum(value: unknown): number {
+  const num = Number(value ?? 0)
+  return Number.isFinite(num) && num > 0 ? num : 0
+}
+
+function formatNumber(value: number): string {
+  return value.toLocaleString(i18n.language === 'en' ? 'en-US' : 'vi-VN')
+}
+
+function formatHours(value: number): string {
+  return value.toLocaleString(i18n.language === 'en' ? 'en-US' : 'vi-VN', {
+    maximumFractionDigits: 1,
+  })
+}
+
+function compactVnd(value: number, t: (key: string, opts?: Record<string, unknown>) => string): string {
+  if (value >= 1_000_000_000) {
+    return t('features.dashboards.compactBillion', { n: Math.round(value / 1_000_000_000) })
+  }
+  if (value >= 1_000_000) {
+    return t('features.dashboards.compactMillion', { n: Math.round(value / 1_000_000) })
+  }
+  if (value >= 1_000) {
+    return t('features.dashboards.compactThousand', { n: Math.round(value / 1_000) })
+  }
+  return String(Math.round(value))
+}
+
+function aggregateTopVolunteers(rows: Record<string, unknown>[]) {
+  const byVolunteer = new Map<string, { label: string; hours: number; sessions: number }>()
+  for (const row of rows) {
+    const rawId = typeof row.volunteerUserId === 'string' ? row.volunteerUserId.trim() : ''
+    const rawName = typeof row.volunteer === 'string' ? row.volunteer.trim() : ''
+    const key = rawId || rawName
+    if (!key) continue
+    const label = rawName || rawId.slice(0, 8)
+    const current = byVolunteer.get(key) ?? { label, hours: 0, sessions: 0 }
+    current.hours += toNonNegNum(row.approvedHours)
+    current.sessions += toNonNegNum(row.sessions)
+    byVolunteer.set(key, current)
+  }
+  return [...byVolunteer.values()]
+    .sort((a, b) => b.hours - a.hours || a.label.localeCompare(b.label))
+    .slice(0, 5)
+}
+
+interface ReportChartConfig {
+  sectionId: string
+  kpiId: string
+  kpiColumns: number
+  kpis: KpiDatum[]
+  mainCard?: {
+    id: string
+    title: string
+    sub?: string
+    legend?: { label: string; color: string }[]
+    rows: RowDatum[]
+    max?: number
+    ariaLabel: string
+  }
+  sideCard?: {
+    id: string
+    title: string
+    sub?: string
+    percent: number
+    ringLabel: string
+    legendLayout: 'stack' | 'rows'
+    legend: { label: string; value: string; tone: 'dark' | 'light' | 'gold' }[]
+    ariaLabel: string
+  }
+}
+
+function buildReportChartConfig(
+  data: ReportData,
+  seasonName: string,
+  t: (key: string, opts?: Record<string, unknown>) => string,
+): ReportChartConfig {
+  const totals = data.totals as Record<string, unknown> | undefined
+
+  switch (data.reportType) {
+    case 'TASKS': {
+      const totalTasks = toNonNegNum(totals?.tasks)
+      const doneTasks = toNonNegNum(totals?.completed)
+      const overdueTasks = toNonNegNum(totals?.overdue)
+      const openTasks = Math.max(0, totalTasks - doneTasks)
+      const completionPercent = totalTasks ? (doneTasks / totalTasks) * 100 : 0
+      return {
+        sectionId: 'report-charts-tasks',
+        kpiId: 'report-chart-tasks-kpi',
+        kpiColumns: 4,
+        kpis: [
+          {
+            label: t('features.dashboards.kpiTasksInSeason'),
+            value: formatNumber(totalTasks),
+            hint: t('features.dashboards.kpiAllAreas'),
+          },
+          {
+            label: t('features.dashboards.kpiTasksDone'),
+            value: formatNumber(doneTasks),
+            hint: t('features.dashboards.kpiProgressSeason', { n: Math.round(completionPercent) }),
+          },
+          {
+            label: t('features.dashboards.kpiTasksOpen'),
+            value: formatNumber(openTasks),
+            hint: t('features.dashboards.kpiWaiting'),
+          },
+          {
+            label: t('features.dashboards.kpiTasksOverdue'),
+            value: formatNumber(overdueTasks),
+            hint: overdueTasks ? t('features.dashboards.kpiNeedHandle') : t('features.dashboards.kpiNoLate'),
+            tone: overdueTasks ? 'danger' : undefined,
+          },
+        ],
+        mainCard: {
+          id: 'report-chart-task-status',
+          title: t('features.dashboards.chartTaskStatusCardTitle'),
+          sub: t('features.dashboards.chartTaskStatusCardSub', {
+            n: totalTasks,
+            done: doneTasks,
+            season: seasonName,
+          }),
+          legend: [
+            { label: t('status.COMPLETED'), color: '#1B6B45' },
+            { label: t('status.OPEN'), color: '#E9B949' },
+            { label: t('status.OVERDUE'), color: '#A33F37' },
+          ],
+          max: totalTasks,
+          ariaLabel: t('features.dashboards.chartTaskStatusCardTitle'),
+          rows: [
+            {
+              label: t('features.dashboards.rowOpenStatus'),
+              sub: t('features.dashboards.remainingOf', { left: openTasks, total: totalTasks }),
+              value: openTasks,
+              tone: 'gold',
+            },
+            {
+              label: t('features.dashboards.rowDoneStatus'),
+              sub: t('features.reports.doneOfTotal', { done: doneTasks, total: totalTasks }),
+              value: doneTasks,
+              tone: 'accent',
+            },
+            {
+              label: t('features.dashboards.rowOverdueStatus'),
+              sub: t('features.dashboards.remainingOf', {
+                left: Math.max(0, totalTasks - overdueTasks),
+                total: totalTasks,
+              }),
+              value: overdueTasks,
+              tone: 'muted',
+            },
+          ],
+        },
+        sideCard: {
+          id: 'report-chart-completion',
+          title: t('features.dashboards.chartCompletionTitle'),
+          sub: t('features.dashboards.chartTaskCountSub', { n: totalTasks }),
+          percent: completionPercent,
+          ringLabel: t('features.dashboards.ringCompleted'),
+          legendLayout: 'rows',
+          ariaLabel: t('features.dashboards.chartCompletionTitle'),
+          legend: [
+            { label: t('status.COMPLETED'), value: formatNumber(doneTasks), tone: 'dark' },
+            { label: t('status.OPEN'), value: formatNumber(openTasks), tone: 'light' },
+            { label: t('status.OVERDUE'), value: formatNumber(overdueTasks), tone: 'gold' },
+          ],
+        },
+      }
+    }
+
+    case 'MATERIALS': {
+      const lines = toNonNegNum(totals?.lines)
+      const linesWithShortage = toNonNegNum(totals?.linesWithShortage)
+      const parishLines = toNonNegNum(totals?.parishLines)
+      const sufficientLines = Math.max(0, lines - linesWithShortage)
+      const sufficiencyPercent = lines > 0 ? (sufficientLines / lines) * 100 : 0
+      return {
+        sectionId: 'report-charts-materials',
+        kpiId: 'report-chart-materials-kpi',
+        kpiColumns: 3,
+        kpis: [
+          {
+            label: t('features.reports.kpiMaterialsLines'),
+            value: formatNumber(lines),
+            hint: t('features.reports.kpiMaterialsLinesHint'),
+          },
+          {
+            label: t('features.reports.kpiMaterialsShort'),
+            value: formatNumber(linesWithShortage),
+            hint: linesWithShortage
+              ? t('features.reports.kpiMaterialsShortHint')
+              : t('features.reports.kpiMaterialsEnoughHint'),
+            tone: linesWithShortage ? 'danger' : undefined,
+          },
+          {
+            label: t('features.reports.kpiMaterialsParish'),
+            value: formatNumber(parishLines),
+            hint: t('features.reports.kpiMaterialsParishHint'),
+          },
+        ],
+        sideCard: {
+          id: 'report-chart-materials-sufficiency',
+          title: t('features.reports.chartMaterialsSufficiencyTitle'),
+          sub: t('features.reports.chartMaterialsSufficiencySub', {
+            sufficient: sufficientLines,
+            total: lines,
+          }),
+          percent: sufficiencyPercent,
+          ringLabel: t('features.reports.ringSufficient'),
+          legendLayout: 'rows',
+          ariaLabel: t('features.reports.chartMaterialsSufficiencyTitle'),
+          legend: [
+            { label: t('features.reports.legendSufficient'), value: formatNumber(sufficientLines), tone: 'dark' },
+            { label: t('features.reports.legendShortage'), value: formatNumber(linesWithShortage), tone: 'gold' },
+          ],
+        },
+      }
+    }
+
+    case 'PURCHASES': {
+      const requests = toNonNegNum(totals?.requests)
+      const pendingApproval = toNonNegNum(totals?.pendingApproval)
+      const rejected = toNonNegNum(totals?.rejected)
+      const estimatedApproved = toNonNegNum(totals?.estimatedApproved)
+      const actualCost = toNonNegNum(totals?.actualCost)
+      const spendPercent = estimatedApproved > 0 ? (actualCost / estimatedApproved) * 100 : 0
+      return {
+        sectionId: 'report-charts-purchases',
+        kpiId: 'report-chart-purchases-kpi',
+        kpiColumns: 4,
+        kpis: [
+          {
+            label: t('features.reports.kpiPurchasesRequests'),
+            value: formatNumber(requests),
+            hint: t('features.reports.kpiPurchasesRequestsHint'),
+          },
+          {
+            label: t('features.reports.kpiPurchasesPending'),
+            value: formatNumber(pendingApproval),
+            hint: pendingApproval
+              ? t('features.reports.kpiPurchasesPendingHint')
+              : t('features.reports.kpiPurchasesNoPendingHint'),
+            tone: pendingApproval ? 'warn' : undefined,
+          },
+          {
+            label: t('features.reports.kpiPurchasesRejected'),
+            value: formatNumber(rejected),
+            hint: t('features.reports.kpiPurchasesRejectedHint'),
+            tone: rejected ? 'danger' : undefined,
+          },
+          {
+            label: t('features.reports.kpiPurchasesActual'),
+            value: compactVnd(actualCost, t),
+            hint: formatVnd(actualCost),
+          },
+        ],
+        sideCard: {
+          id: 'report-chart-purchases-budget',
+          title: t('features.reports.chartPurchasesTitle'),
+          sub:
+            estimatedApproved > 0
+              ? t('features.reports.chartPurchasesSub', { estimate: formatVnd(estimatedApproved) })
+              : t('features.reports.chartPurchasesNoEstimate'),
+          percent: spendPercent,
+          ringLabel: t('features.reports.ringSpent'),
+          legendLayout: 'stack',
+          ariaLabel: t('features.reports.chartPurchasesTitle'),
+          legend: [
+            { label: t('features.reports.legendActualCost'), value: formatVnd(actualCost), tone: 'dark' },
+            { label: t('features.reports.legendEstimatedApproved'), value: formatVnd(estimatedApproved), tone: 'light' },
+          ],
+        },
+      }
+    }
+
+    case 'CONTRIBUTIONS': {
+      const donations = toNonNegNum(totals?.donations)
+      const openPledges = toNonNegNum(totals?.openPledges)
+      const receivedMoney = toNonNegNum(totals?.receivedMoney)
+      const receivedUsableQuantity = toNonNegNum(totals?.receivedUsableQuantity)
+      return {
+        sectionId: 'report-charts-contributions',
+        kpiId: 'report-chart-contributions-kpi',
+        kpiColumns: 4,
+        kpis: [
+          {
+            label: t('features.reports.kpiContributionsDonations'),
+            value: formatNumber(donations),
+            hint: t('features.reports.kpiContributionsDonationsHint'),
+          },
+          {
+            label: t('features.reports.kpiContributionsOpenPledges'),
+            value: formatNumber(openPledges),
+            hint: openPledges
+              ? t('features.reports.kpiContributionsOpenPledgesHint')
+              : t('features.reports.kpiContributionsNoPledgesHint'),
+            tone: openPledges ? 'warn' : undefined,
+          },
+          {
+            label: t('features.reports.kpiContributionsMoney'),
+            value: compactVnd(receivedMoney, t),
+            hint: formatVnd(receivedMoney),
+          },
+          {
+            label: t('features.reports.kpiContributionsUsableQty'),
+            value: formatNumber(receivedUsableQuantity),
+            hint: t('features.reports.kpiContributionsQtyHint'),
+          },
+        ],
+      }
+    }
+
+    case 'ATTENDANCE': {
+      const volunteers = toNonNegNum(totals?.volunteers)
+      const sessions = toNonNegNum(totals?.sessions)
+      const approvedHours = toNonNegNum(totals?.approvedHours)
+      const topVolunteers = aggregateTopVolunteers(data.rows)
+      return {
+        sectionId: 'report-charts-attendance',
+        kpiId: 'report-chart-attendance-kpi',
+        kpiColumns: 3,
+        kpis: [
+          {
+            label: t('features.reports.kpiAttendanceVolunteers'),
+            value: formatNumber(volunteers),
+            hint: t('features.reports.kpiAttendanceVolunteersHint'),
+          },
+          {
+            label: t('features.reports.kpiAttendanceSessions'),
+            value: formatNumber(sessions),
+            hint: t('features.reports.kpiAttendanceSessionsHint'),
+          },
+          {
+            label: t('features.reports.kpiAttendanceHours'),
+            value: t('features.reports.hoursValue', { n: formatHours(approvedHours) }),
+            hint: t('features.reports.kpiAttendanceHoursHint'),
+          },
+        ],
+        mainCard: {
+          id: 'report-chart-attendance-top',
+          title: t('features.reports.chartAttendanceTopTitle'),
+          sub: t('features.reports.chartAttendanceTopSub', {
+            shown: topVolunteers.length,
+            total: volunteers,
+          }),
+          ariaLabel: t('features.reports.chartAttendanceTopTitle'),
+          rows: topVolunteers.map((item, index) => ({
+            label: item.label,
+            sub: t('features.reports.attendanceSessionsSub', { count: item.sessions }),
+            value: item.hours,
+            display: t('features.reports.hoursValue', { n: formatHours(item.hours) }),
+            tone: index === 0 ? 'accent' : 'base',
+          })),
+        },
+      }
+    }
+
+    case 'READINESS': {
+      const workAreas = toNonNegNum(totals?.workAreas)
+      const ready = toNonNegNum(totals?.ready)
+      const needsCorrection = toNonNegNum(totals?.needsCorrection)
+      const failedMandatoryItems = toNonNegNum(totals?.failedMandatoryItems)
+      const pendingAreas = Math.max(0, workAreas - ready - needsCorrection)
+      const readinessPercent = workAreas > 0 ? (ready / workAreas) * 100 : 0
+      return {
+        sectionId: 'report-charts-readiness',
+        kpiId: 'report-chart-readiness-kpi',
+        kpiColumns: 3,
+        kpis: [
+          {
+            label: t('features.reports.kpiReadinessAreas'),
+            value: formatNumber(workAreas),
+            hint: t('features.reports.kpiReadinessAreasHint'),
+          },
+          {
+            label: t('features.reports.kpiReadinessReady'),
+            value: formatNumber(ready),
+            hint: t('features.reports.kpiReadinessReadyHint', { n: Math.round(readinessPercent) }),
+          },
+          {
+            label: t('features.reports.kpiReadinessCorrection'),
+            value: formatNumber(needsCorrection),
+            hint: failedMandatoryItems
+              ? t('features.reports.kpiReadinessFailedHint', { n: failedMandatoryItems })
+              : t('features.reports.kpiReadinessNoFailedHint'),
+            tone: needsCorrection || failedMandatoryItems ? 'danger' : undefined,
+          },
+        ],
+        sideCard: {
+          id: 'report-chart-readiness-ratio',
+          title: t('features.reports.chartReadinessTitle'),
+          sub: t('features.reports.chartReadinessSub', { ready, total: workAreas }),
+          percent: readinessPercent,
+          ringLabel: t('features.reports.ringReady'),
+          legendLayout: 'rows',
+          ariaLabel: t('features.reports.chartReadinessTitle'),
+          legend: [
+            { label: t('features.reports.legendReady'), value: formatNumber(ready), tone: 'dark' },
+            { label: t('features.reports.legendNeedsCorrection'), value: formatNumber(needsCorrection), tone: 'gold' },
+            { label: t('features.reports.legendOtherAreas'), value: formatNumber(pendingAreas), tone: 'light' },
+          ],
+        },
+      }
+    }
+  }
 }
 
 export default function ReportPage() {
@@ -54,44 +462,11 @@ export default function ReportPage() {
 
   const rows = useMemo(() => data?.rows ?? [], [data])
 
-  // Chart tổng kết chỉ dùng cho báo cáo nhiệm vụ: `/reports/tasks` trả
-  // totals.tasks / totals.completed / totals.overdue — ba con số này cũng là
-  // các dòng "Tổng" của bảng bên dưới, không tính thêm gì khác.
-  const totals = data?.totals as Record<string, unknown> | undefined
-  const totalTasks = Number(totals?.tasks ?? 0) || 0
-  const doneTasks = Number(totals?.completed ?? 0) || 0
-  const overdueTasks = Number(totals?.overdue ?? 0) || 0
-  const completionPercent = totalTasks ? (doneTasks / totalTasks) * 100 : 0
-  // Ba dòng của Pen, đúng thứ tự trong frame: Đang mở (OPEN) → Hoàn thành (DONE) → Quá hạn.
-  const taskStatusRows = [
-    {
-      label: t('features.dashboards.rowOpenStatus'),
-      sub: t('features.dashboards.remainingOf', {
-        left: Math.max(0, totalTasks - doneTasks),
-        total: totalTasks,
-      }),
-      value: Math.max(0, totalTasks - doneTasks),
-      tone: 'gold' as const,
-    },
-    {
-      label: t('features.dashboards.rowDoneStatus'),
-      sub: t('features.dashboards.remainingOf', {
-        left: totalTasks - doneTasks,
-        total: totalTasks,
-      }),
-      value: doneTasks,
-      tone: 'accent' as const,
-    },
-    {
-      label: t('features.dashboards.rowOverdueStatus'),
-      sub: t('features.dashboards.remainingOf', {
-        left: totalTasks - overdueTasks,
-        total: totalTasks,
-      }),
-      value: overdueTasks,
-      tone: 'muted' as const,
-    },
-  ]
+  const selectedSeasonName = seasons.find((s) => s.id === selectedSeason)?.name ?? '—'
+  const chartConfig = useMemo(
+    () => (data ? buildReportChartConfig(data, selectedSeasonName, t) : null),
+    [data, selectedSeasonName, t],
+  )
 
   const [jobId, setJobId] = useState<string | undefined>(() => {
     try {
@@ -169,7 +544,7 @@ export default function ReportPage() {
   }
 
   return (
-    <div>
+    <div className="w-full min-w-0">
       <PageHeader
         title={t('features.reports.title')}
         sub={`${t('features.reports.sub')}.`}
@@ -235,7 +610,7 @@ export default function ReportPage() {
 
       <div className="mb-[16px] flex w-full flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 rounded-[12px] bg-[#EAF0E6] p-1">
+          <div className="flex max-w-full flex-wrap items-center gap-1 rounded-[12px] bg-[#EAF0E6] p-1">
             {TYPES.map((item) => (
               <button
                 key={item}
@@ -286,97 +661,6 @@ export default function ReportPage() {
         )}
       </div>
 
-      {/* Frame "Kết Mùa — Báo Cáo Tổng Kết (có Chart)": Body Row =
-          Main Column (KPI 4 + Task Status Chart 440×18 + bảng) | Side Column 320 (donut 104). */}
-      {type === 'TASKS' && data && !isPending && !isError ? (
-        <div className="mb-[16px] flex w-full flex-col items-start gap-[14px] xl:flex-row">
-          <div className="flex w-full min-w-0 flex-1 flex-col gap-[14px]">
-            <KpiStrip
-              columns={4}
-              items={[
-                {
-                  label: t('features.dashboards.kpiTasksInSeason'),
-                  value: String(totalTasks),
-                  hint: t('features.dashboards.kpiAllAreas'),
-                },
-                {
-                  label: t('features.dashboards.kpiTasksDone'),
-                  value: String(doneTasks),
-                  hint: t('features.dashboards.kpiProgressSeason', { n: Math.round(completionPercent) }),
-                },
-                {
-                  label: t('features.dashboards.kpiTasksOpen'),
-                  value: String(Math.max(0, totalTasks - doneTasks)),
-                  hint: t('features.dashboards.kpiWaiting'),
-                },
-                {
-                  label: t('features.dashboards.kpiTasksOverdue'),
-                  value: String(overdueTasks),
-                  hint: overdueTasks ? t('features.dashboards.kpiNeedHandle') : t('features.dashboards.kpiNoLate'),
-                  tone: overdueTasks ? ('danger' as const) : undefined,
-                },
-              ]}
-            />
-
-            <ChartCard
-              id="report-chart-task-status"
-              title={t('features.dashboards.chartTaskStatusCardTitle')}
-              sub={t('features.dashboards.chartTaskStatusCardSub', {
-                n: totalTasks,
-                done: doneTasks,
-                season: seasons.find((s) => s.id === selectedSeason)?.name ?? '—',
-              })}
-              legend={[
-                { label: t('status.COMPLETED'), color: '#1B6B45' },
-                { label: t('status.OPEN'), color: '#E9B949' },
-                { label: t('status.OVERDUE'), color: '#A33F37' },
-              ]}
-            >
-              <BarRows
-                rows={taskStatusRows}
-                max={totalTasks}
-                trackWidth={440}
-                trackHeight={18}
-                radius={5}
-                labelWidth={170}
-                valueWidth={60}
-                valueClass="text-[11px]"
-                emptyLabel={t('features.reports.noRows')}
-                ariaLabel={t('features.dashboards.chartTaskStatusCardTitle')}
-              />
-            </ChartCard>
-          </div>
-
-          <aside className="flex w-full shrink-0 flex-col gap-[14px] xl:w-[320px]">
-            <ChartCard
-              id="report-chart-completion"
-              title={t('features.dashboards.chartCompletionTitle')}
-              sub={t('features.dashboards.chartTaskCountSub', {
-                n: totalTasks,
-                defaultValue: '{{n}} nhiệm vụ',
-              })}
-            >
-              <PercentRing
-                percent={completionPercent}
-                label={t('features.dashboards.ringCompleted')}
-                size={104}
-                legendLayout="rows"
-                ariaLabel={t('features.dashboards.chartCompletionTitle')}
-                legend={[
-                  { label: t('status.COMPLETED'), value: String(doneTasks), tone: 'dark' as const },
-                  {
-                    label: t('status.OPEN'),
-                    value: String(Math.max(0, totalTasks - doneTasks)),
-                    tone: 'light' as const,
-                  },
-                  { label: t('status.OVERDUE'), value: String(overdueTasks), tone: 'gold' as const },
-                ]}
-              />
-            </ChartCard>
-          </aside>
-        </div>
-      ) : null}
-
       {isPending ? (
         <p className="py-10 text-center font-mono text-xs text-[#8AA298]">{t('common.loading')}</p>
       ) : isError ? (
@@ -385,6 +669,60 @@ export default function ReportPage() {
         <EmptyState text={t('features.reports.empty')} hint={t('features.reports.emptyHint')} />
       ) : (
         <>
+          {chartConfig && (
+            <div
+              id={chartConfig.sectionId}
+              className="mb-[16px] flex w-full flex-col items-start gap-[14px] xl:flex-row"
+            >
+              <div className="flex w-full min-w-0 flex-1 flex-col gap-[14px]">
+                <div id={chartConfig.kpiId} className="w-full min-w-0">
+                  <KpiStrip columns={chartConfig.kpiColumns} items={chartConfig.kpis} />
+                </div>
+
+                {chartConfig.mainCard && (
+                  <ChartCard
+                    id={chartConfig.mainCard.id}
+                    title={chartConfig.mainCard.title}
+                    sub={chartConfig.mainCard.sub}
+                    legend={chartConfig.mainCard.legend}
+                  >
+                    <BarRows
+                      rows={chartConfig.mainCard.rows}
+                      max={chartConfig.mainCard.max}
+                      trackWidth={440}
+                      trackHeight={18}
+                      radius={5}
+                      labelWidth={170}
+                      valueWidth={68}
+                      valueClass="text-[11px]"
+                      emptyLabel={t('features.reports.noRows')}
+                      ariaLabel={chartConfig.mainCard.ariaLabel}
+                    />
+                  </ChartCard>
+                )}
+              </div>
+
+              {chartConfig.sideCard && (
+                <aside className="flex w-full shrink-0 flex-col gap-[14px] xl:w-[320px]">
+                  <ChartCard
+                    id={chartConfig.sideCard.id}
+                    title={chartConfig.sideCard.title}
+                    sub={chartConfig.sideCard.sub}
+                  >
+                    <PercentRing
+                      percent={chartConfig.sideCard.percent}
+                      label={chartConfig.sideCard.ringLabel}
+                      size={104}
+                      legendLayout={chartConfig.sideCard.legendLayout}
+                      ariaLabel={chartConfig.sideCard.ariaLabel}
+                      legend={chartConfig.sideCard.legend}
+                    />
+                  </ChartCard>
+                </aside>
+              )}
+            </div>
+          )}
+
           {data.notes.length > 0 && (
             <ul className="mb-3 flex w-full flex-col gap-1 rounded-[12px] border border-[#E9EFE6] bg-[#F7F9F5] p-[9px_12px]">
               {data.notes.map((note, index) => (
@@ -395,7 +733,7 @@ export default function ReportPage() {
             </ul>
           )}
 
-          <div className="w-full overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]">
+          <div className="w-full min-w-0 overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]">
             <div className="flex w-full items-center justify-between gap-3 px-4 py-[13px]">
               <span className="text-[9.5px] font-semibold uppercase tracking-[1.1px] text-[#8C9F94]">
                 {t(`features.reports.type.${type}`)}
@@ -431,7 +769,13 @@ export default function ReportPage() {
                     rows.map((row, index) => (
                       <tr key={index} className="border-t border-[#F0F4EC]">
                         {data.columns.map((column) => (
-                          <td key={column.key} className="whitespace-nowrap px-4 py-[10px] text-[10.5px] text-[#233A2E]">
+                          <td
+                            key={column.key}
+                            className={cn(
+                              'whitespace-nowrap px-4 py-[10px] text-[10.5px] text-[#233A2E]',
+                              typeof row[column.key] === 'number' && 'tabular',
+                            )}
+                          >
                             {formatValue(row[column.key])}
                           </td>
                         ))}
@@ -443,7 +787,13 @@ export default function ReportPage() {
                   <tfoot className="border-t border-[#ECF1E9] bg-[#FBFAF6]">
                     <tr>
                       {data.columns.map((column, index) => (
-                        <td key={column.key} className="px-4 py-[10px] font-mono text-[10.5px] font-bold text-[#0B2E1F]">
+                        <td
+                          key={column.key}
+                          className={cn(
+                            'whitespace-nowrap px-4 py-[10px] font-mono text-[10.5px] font-bold text-[#0B2E1F]',
+                            index > 0 && 'tabular',
+                          )}
+                        >
                           {index === 0
                             ? t('features.reports.totals')
                             : formatValue((data.totals as Record<string, unknown>)[column.key])}
@@ -458,13 +808,13 @@ export default function ReportPage() {
         </>
       )}
 
-      {recognition && recognition.ranking.length > 0 && (
+      {recognition && (recognition.ranking?.length ?? 0) > 0 && (
         <div className="mt-4 w-full overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]">
           <div className="flex w-full items-center justify-between gap-3 px-4 py-[13px]">
             <span className="text-[9.5px] font-semibold uppercase tracking-[1.1px] text-[#8C9F94]">
               {t('features.reports.recognitionRanking')}
             </span>
-            <span className="font-mono text-[9.5px] text-[#96AAA0]">
+            <span className="tabular font-mono text-[9.5px] text-[#96AAA0]">
               {t('features.reports.recognitionTotals', {
                 points: recognition.totalPoints,
                 contributors: recognition.contributors,
@@ -478,12 +828,12 @@ export default function ReportPage() {
                 className="flex w-full items-center justify-between gap-3 border-t border-[#F0F4EC] px-4 py-[10px]"
               >
                 <span className="flex min-w-0 items-center gap-2">
-                  <span className="w-6 shrink-0 font-mono text-[10px] font-bold text-[#C98A12]">#{row.rank}</span>
+                  <span className="tabular w-6 shrink-0 font-mono text-[10px] font-bold text-[#C98A12]">#{row.rank}</span>
                   <span className="truncate text-[11px] font-semibold text-[#0B2E1F]">
                     {row.displayName ?? row.userId.slice(0, 8)}
                   </span>
                 </span>
-                <span className="shrink-0 font-mono text-[9.5px] text-[#8AA298]">
+                <span className="tabular shrink-0 font-mono text-[9.5px] text-[#8AA298]">
                   {t('features.reports.recognitionRow', {
                     points: row.totalPoints,
                     contributions: row.contributions,
