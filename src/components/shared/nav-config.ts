@@ -125,7 +125,6 @@ export const NAV: Record<Role, NavGroup[]> = {
           icon: 'cart',
           badge: 'purchases',
         },
-        { label: 'nav.material-officer.purchases-confirm', to: '/material-officer/purchases-confirm', icon: 'confirm' },
         { label: 'nav.material-officer.donations', to: '/material-officer/donations', icon: 'gift' },
         { label: 'nav.material-officer.borrowed', to: '/material-officer/borrowed', icon: 'borrowed' },
         { label: 'nav.material-officer.allocations', to: '/material-officer/allocations', icon: 'boxes' },

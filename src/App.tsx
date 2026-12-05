@@ -38,7 +38,6 @@ const DistributionListPage = lazy(() => import('@/features/warehouse/pages/Distr
 const SeasonMaterialNeedsPage = lazy(() => import('@/features/materials/pages/SeasonMaterialNeedsPage'))
 const PurchaseDetailPage = lazy(() => import('@/features/purchases/pages/PurchaseDetailPage'))
 const PurchaseListPage = lazy(() => import('@/features/purchases/pages/PurchaseListPage'))
-const PurchaseConfirmPage = lazy(() => import('@/features/purchases/pages/PurchaseConfirmPage'))
 const CommitteeApprovalPage = lazy(() => import('@/features/purchases/pages/CommitteeApprovalPage'))
 const DonationListPage = lazy(() => import('@/features/donations/pages/DonationListPage'))
 const BorrowedListPage = lazy(() => import('@/features/borrowed/pages/BorrowedListPage'))
@@ -101,7 +100,6 @@ const PAGES: Record<string, ComponentType> = {
   '/material-officer/material-needs': SeasonMaterialNeedsPage,
   '/material-officer/purchases': PurchaseListPage,
   '/material-officer/finance': FinanceStatementPage,
-  '/material-officer/purchases-confirm': PurchaseConfirmPage,
   // BE: POST /purchase-requests/{id}/approve|reject chỉ cho LEADER, và ADMIN
   // không đọc được danh sách (403) → trang duyệt đặt ở nhánh /leader.
   '/leader/purchases': CommitteeApprovalPage,

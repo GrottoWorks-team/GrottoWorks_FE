@@ -6,7 +6,7 @@
 // Nguồn số (tất cả đều là API thật):
 //   GET /dashboards/season       → nhiệm vụ/khu, readiness, volunteers
 //   GET /reports/materials       → tiến độ vật tư theo khu
-//   GET /reports/purchases       → đã chi (totals.actualCost)
+//   GET /seasons/{id}/finance-statement → đã chi (tự mua + Ban phụ trách mua)
 //   GET /seasons                 → ngân sách mùa
 //   GET /users, /communities     → nhân sự theo cộng đoàn
 // Chart "Nhịp hoạt động 7 ngày" chưa có nguồn → thẻ "chưa có API", không vẽ số ước lượng.
@@ -17,6 +17,7 @@ import { CalendarRange, CircleCheck, Layers, MapPin, TrendingUp, Users } from 'l
 import { PageHeader } from '@/components/shared/PageHeader'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { useSeasonContext } from '@/features/season/season-context'
+import { useFinanceStatement } from '@/features/finance/statementApi'
 import { useOperationalReport } from '@/features/reports/api'
 import { useUsers } from '@/features/users/api'
 import { formatVnd } from '@/lib/format'
@@ -56,12 +57,13 @@ export default function CommitteeOverview() {
   // Nhân sự theo cộng đoàn: đếm tài khoản thật theo `communityId` của /users.
   const { data: users = [] } = useUsers({ withSkills: false })
   const materialsReport = useOperationalReport('materials', season?.id)
-  const purchasesReport = useOperationalReport('purchases', season?.id)
+  // 06/12/2026: yêu cầu bổ sung không gắn tiền — "đã chi" lấy từ quyết toán mùa.
+  const { data: statement } = useFinanceStatement(season?.id)
 
   const summary = dashboard?.summary
   const compactVnd = useCompactVnd()
   const budget = season?.budget ?? 0
-  const spent = Number(purchasesReport.data?.totals?.actualCost ?? 0) || 0
+  const spent = (statement?.selfPurchaseCost ?? 0) + (statement?.parishPurchaseCost ?? 0)
   const budgetPercent = budget > 0 ? (spent / budget) * 100 : 0
 
   // ── Tiến độ vật tư theo khu: mỗi khu một thanh, xanh = mặt hàng đã đủ ────────

@@ -3,9 +3,8 @@
 import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { AlertTriangle, ArrowLeft, CheckCircle2, Clock, Edit, Package, Send, XCircle } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, CheckCircle2, Clock, Edit, Send, XCircle } from 'lucide-react'
 import { PurchaseFormDialog } from './PurchaseFormDialog'
-import { RecordPurchaseDialog } from './RecordPurchaseDialog'
 import { PurchaseSubmitDialog } from './PurchaseSubmitDialog'
 import { StatusTag } from '@/components/shared/StatusTag'
 import { Button } from '@/components/ui/button'
@@ -13,17 +12,15 @@ import { Dialog } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
 import { useAuth } from '@/lib/auth'
-import { viDateTime, viDate, formatVnd } from '@/lib/format'
+import { viDateTime, formatVnd } from '@/lib/format'
 import { useSeasonLocked } from '@/features/season/season-context'
 import {
   usePurchaseRequest,
   usePurchaseRequestHistory,
   useApproveRequest,
   useRejectRequest,
-  useApproveCostOverrun,
   type StateChangeDto,
 } from '../api'
-import { isOverrunPending } from '../overrun'
 
 const TEXTAREA_CLS =
   'mt-1 w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground transition-colors focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/30'
@@ -42,23 +39,12 @@ export default function PurchaseDetailPage() {
 
   const approve = useApproveRequest()
   const reject = useRejectRequest()
-  const approveOverrun = useApproveCostOverrun()
-
-  const onApproveOverrun = async (purchaseId: string, version: number) => {
-    try {
-      await approveOverrun.mutateAsync({ purchaseId, version })
-      toast(t('features.purchases.overrunApproved'))
-    } catch {
-      toast(t('common.error'), 'alert')
-    }
-  }
 
   const [approveOpen, setApproveOpen] = useState(false)
   const [rejectOpen, setRejectOpen] = useState(false)
   const [decisionNote, setDecisionNote] = useState('')
   const [rejectReason, setRejectReason] = useState('')
   const [editOpen, setEditOpen] = useState(false)
-  const [recordOpen, setRecordOpen] = useState(false)
   // BR-27: gửi duyệt cần lý do → mở dialog nhập/xác nhận lý do trước khi submit.
   const [submitOpen, setSubmitOpen] = useState(false)
 
@@ -179,14 +165,9 @@ export default function PurchaseDetailPage() {
           )}
 
           {isOfficer && !seasonLocked && (request.status === 'APPROVED' || request.status === 'BUYER_ASSIGNED') && (
-            <button
-              type="button"
-              onClick={() => setRecordOpen(true)}
-              className="flex h-[38px] items-center gap-[7px] rounded-[11px] bg-[#0A5C36] px-3 text-[12px] font-bold text-white shadow-[0px_6px_14px_#0A5C362E] transition-colors hover:bg-[#0D7344]"
-            >
-              <Package className="size-[13px] text-[#F2D07A]" aria-hidden />
-              {t('features.purchases.recordAction')}
-            </button>
+            <p className="max-w-[280px] text-[10.5px] leading-[15px] text-[#7C9287]">
+              {t('features.purchases.recordHint')}
+            </p>
           )}
         </div>
       </header>
@@ -337,59 +318,6 @@ export default function PurchaseDetailPage() {
         </div>
 
         <aside className="flex w-full shrink-0 flex-col gap-[14px] xl:w-[300px]">
-          {request.purchases && request.purchases.length > 0 && (
-            <section
-              id="purchase-purchases-card"
-              className="w-full overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]"
-            >
-              <div className="flex w-full items-center justify-between gap-3 px-4 py-[14px]">
-                <span className="font-mono text-[9px] font-semibold uppercase tracking-[1.1px] text-[#8C9F94]">
-                  {t('features.purchases.purchasesTitle')}
-                </span>
-                <span className="flex w-fit items-center rounded-full bg-[#F1F6EE] px-[9px] py-1 text-[10px] font-bold text-[#4F7A61]">
-                  {request.purchases.length}
-                </span>
-              </div>
-              <div className="h-px w-full bg-[#ECF1E9]" />
-              <ul className="flex w-full flex-col px-4 pb-2 pt-1">
-                {request.purchases.map((purchase) => (
-                  <li
-                    key={purchase.id}
-                    className="flex w-full flex-col gap-[3px] border-b border-[#F0F4EC] py-[9px] last:border-0"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[10px] font-bold text-[#52705F]">
-                        #{purchase.id.slice(0, 8)}
-                      </span>
-                      <StatusTag status={purchase.status} />
-                    </div>
-                    <span className="font-mono text-[9px] text-[#A3B4A9]">
-                      {purchase.supplierName || '—'} · {viDate(purchase.purchaseDate)}
-                    </span>
-                    <span className="font-mono text-[10.5px] font-bold text-[#0B2E1F]">
-                      {formatVnd(purchase.totalCost.amount)}
-                    </span>
-                    {isOverrunPending(request, purchase) && (
-                      <div className="mt-[3px] flex items-center justify-between gap-2">
-                        <span className="text-[9.5px] font-bold text-[#A33F37]">{t('features.purchases.overrun')}</span>
-                        {isParish && (
-                          <button
-                            type="button"
-                            onClick={() => onApproveOverrun(purchase.id, purchase.version)}
-                            disabled={approveOverrun.isPending}
-                            className="flex h-6 items-center rounded-[7px] bg-[#0A5C36] px-2 text-[9.5px] font-bold text-white disabled:opacity-55"
-                          >
-                            {t('features.purchases.approveOverrun')}
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
           <section
             id="purchase-history-timeline-card"
             className="w-full overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]"
@@ -482,9 +410,6 @@ export default function PurchaseDetailPage() {
           </div>
         </Dialog>
       )}
-
-{/* Dialog Ghi nhận mua (MO) */}
-      {recordOpen && <RecordPurchaseDialog request={request} onClose={() => setRecordOpen(false)} />}
 
       {/* Dialog Chỉnh sửa F4 */}
       {editOpen && (

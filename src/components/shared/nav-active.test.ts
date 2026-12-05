@@ -48,9 +48,6 @@ describe('resolveActiveNavTo — sidebar chỉ sáng MỘT mục', () => {
 
   it('trang chi tiết sáng mục danh sách tương ứng', () => {
     expect(activeOf('COMMUNITY', '/community/purchases/p1')).toBe('/community/purchases')
-    expect(activeOf('MATERIAL_OFFICER', '/material-officer/purchases-confirm')).toBe(
-      '/material-officer/purchases-confirm',
-    )
     expect(activeOf('MATERIAL_OFFICER', '/material-officer/purchases/p1')).toBe(
       '/material-officer/purchases',
     )
