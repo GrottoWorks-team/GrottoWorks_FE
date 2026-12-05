@@ -20,6 +20,7 @@ import { useSeasonContext } from '@/features/season/season-context'
 import { useSeasonAreas } from '@/features/areas/api'
 import { useOperationalReport } from '@/features/reports/api'
 import { useSelfPurchases } from '@/features/materials/selfPurchaseApi'
+import { useParishPurchases } from '@/features/warehouse/api'
 import { SelfPurchaseApprovalPanel } from '@/features/materials/components/SelfPurchaseApprovalPanel'
 import { FinanceStatementCard } from '../components/FinanceStatementCard'
 import { AxisBarChart, ChartCard, niceAxisMax } from '@/features/dashboards/components/Charts'
@@ -62,22 +63,45 @@ export default function FinancePage() {
     { seasonId: seasonId || undefined, workAreaId: workAreaId || undefined, size: 500 },
     { enabled: Boolean(seasonId) },
   )
+  // 05/12/2026: tiền parish mua bổ sung cho kho tổng là CHI PHÍ ĐÃ XÁC THỰC (parish giữ tiền).
+  const parishPurchases = useParishPurchases(seasonId || undefined, { enabled: Boolean(seasonId) })
 
   const purchaseActual = amount(purchases.data?.totals, 'actualCost')
   const purchaseEstimate = amount(purchases.data?.totals, 'estimatedApproved')
   const donationMoney = amount(contributions.data?.totals, 'receivedMoney')
-  const selfPurchaseTotal = useMemo(
-    () => (selfPurchases.data ?? []).reduce((sum, receipt) => sum + receipt.totalCost, 0),
+  // 05/12/2026: tách tiền tự mua đã duyệt (chi phí xác thực) khỏi phiếu đang chờ duyệt (chưa xác thực).
+  const selfPurchaseApproved = useMemo(
+    () =>
+      (selfPurchases.data ?? [])
+        .filter((receipt) => (receipt.status ?? 'APPROVED') === 'APPROVED')
+        .reduce((sum, receipt) => sum + receipt.totalCost, 0),
     [selfPurchases.data],
   )
-  const balance = donationMoney - purchaseActual - selfPurchaseTotal
+  const selfPurchasePendingCount = useMemo(
+    () =>
+      (selfPurchases.data ?? []).filter(
+        (receipt) => (receipt.status ?? 'APPROVED') === 'PENDING_APPROVAL',
+      ).length,
+    [selfPurchases.data],
+  )
+  const parishPurchaseTotal = useMemo(
+    () => (parishPurchases.data ?? []).reduce((sum, receipt) => sum + receipt.totalCost, 0),
+    [parishPurchases.data],
+  )
+  // 05/12/2026: ngân sách mùa = TIỀN ĐƯỢC CẤP cho mùa (parish giữ tiền), tính vào tổng tiền vào.
+  const seasonBudget = useMemo(
+    () => seasons.find((season) => season.id === seasonId)?.budget ?? 0,
+    [seasons, seasonId],
+  )
+  const balance =
+    seasonBudget + donationMoney - purchaseActual - selfPurchaseApproved - parishPurchaseTotal
 
   // Chart "Ba kênh tiền trong mùa" (Pen: đơn vị triệu ₫).
   // Bốn cột = bốn con số đang hiện ở 4 thẻ phía trên, cùng nguồn, không thêm dữ liệu.
   const moneyColumns = [
     { label: t('features.dashboards.chartMoneyDonation'), value: donationMoney, tone: 'base' as const },
     { label: t('features.dashboards.chartMoneyPurchase'), value: purchaseActual, tone: 'accent' as const },
-    { label: t('features.dashboards.chartMoneySelf'), value: selfPurchaseTotal, tone: 'base' as const },
+    { label: t('features.dashboards.chartMoneySelf'), value: selfPurchaseApproved, tone: 'base' as const },
     { label: t('features.dashboards.chartMoneyEstimate'), value: purchaseEstimate, tone: 'gold' as const },
   ].map((column) => {
     const million = column.value / 1_000_000
@@ -85,8 +109,9 @@ export default function FinancePage() {
   })
   // Trục phải theo số liệu thật (Pen ghi 0–8 triệu, nhưng dữ liệu mùa có thể 80 triệu).
   const chartAxisMax = niceAxisMax(Math.max(0, ...moneyColumns.map((column) => column.value)))
-  const isLoading = purchases.isPending || contributions.isPending || selfPurchases.isPending
-  const isError = purchases.isError || contributions.isError || selfPurchases.isError
+  const isLoading =
+    purchases.isPending || contributions.isPending || selfPurchases.isPending || parishPurchases.isPending
+  const isError = purchases.isError || contributions.isError || selfPurchases.isError || parishPurchases.isError
 
   const stats = [
     {
@@ -108,9 +133,12 @@ export default function FinancePage() {
     {
       key: 'self',
       label: t('features.finance.selfPurchase'),
-      value: selfPurchaseTotal,
+      value: selfPurchaseApproved,
       icon: Receipt,
-      hint: t('features.finance.selfPurchaseHint', { count: selfPurchases.data?.length ?? 0 }),
+      hint: t('features.finance.selfPurchaseHint', {
+        count: selfPurchasePendingCount,
+        parish: formatVnd(parishPurchaseTotal),
+      }),
       warn: false,
     },
     {
@@ -118,7 +146,7 @@ export default function FinancePage() {
       label: t('features.finance.balance'),
       value: balance,
       icon: ArrowLeftRight,
-      hint: t('features.finance.balanceHint'),
+      hint: t('features.finance.balanceHint', { budget: formatVnd(seasonBudget) }),
       warn: balance < 0,
     },
   ]
@@ -357,7 +385,7 @@ export default function FinancePage() {
                       {
                         key: 'self',
                         label: t('features.dashboards.ledgerSelf'),
-                        value: -selfPurchaseTotal,
+                        value: -selfPurchaseApproved,
                         tone: 'text-[#0B2E1F]',
                       },
                     ].map((row) => (

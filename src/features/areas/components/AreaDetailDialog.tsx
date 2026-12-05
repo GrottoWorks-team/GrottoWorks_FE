@@ -264,9 +264,7 @@ export function AreaDetailDialog({ areaId, open, onClose }: AreaDetailDialogProp
 
         {/* Chân */}
         <div className="flex w-full items-center justify-between gap-[10px] border-t border-[#ECF1E9] px-5 py-3">
-          <span className="min-w-0 flex-1 text-[10px] leading-[14px] text-[#A3B4A9]">
-            {t('features.areas.backendNote', { defaultValue: 'Dữ liệu xác thực từ backend ParishCoordination' })}
-          </span>
+          <span className="min-w-0 flex-1 text-[10px] leading-[14px] text-[#A3B4A9]" />
           <button
             type="button"
             onClick={onClose}

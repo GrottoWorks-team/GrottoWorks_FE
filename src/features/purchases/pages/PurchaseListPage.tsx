@@ -8,7 +8,7 @@ import { Link } from 'react-router-dom'
 import { CheckCircle2, Clock3, FileText, Plus, Send } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { EmptyState } from '@/components/shared/EmptyState'
-import { useSeasonContext } from '@/features/season/season-context'
+import { useSeasonContext, useSeasonLocked } from '@/features/season/season-context'
 import { viDateTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { usePurchaseRequests, type PurchaseRequestDto } from '../api'
@@ -35,6 +35,8 @@ export default function PurchaseListPage() {
   // 03/12/2026: danh sách phải theo mùa đang chọn trên header; trước đây thiếu `seasonId`
   // nên BE trả mọi khu vực của giáo xứ ⇒ dữ liệu mùa cũ lọt vào mùa đang xem.
   const { seasonId } = useSeasonContext()
+  // 05/12/2026: mùa đã chốt/lưu trữ → BE chặn tạo/gửi yêu cầu mua (SEASON_CLOSED).
+  const seasonLocked = useSeasonLocked()
   const [selectedAreaId, setSelectedAreaId] = useState<string>('')
   const [selectedStatus, setSelectedStatus] = useState<string>('')
   const [formOpen, setFormOpen] = useState(false)
@@ -86,14 +88,16 @@ export default function PurchaseListPage() {
         title={t('features.purchases.title')}
         sub={t('features.purchases.sub')}
         actions={
-          <button
-            type="button"
-            onClick={() => setFormOpen(true)}
-            className="flex h-[38px] items-center gap-[7px] rounded-[11px] bg-[#0A5C36] px-3 text-[12px] font-bold text-white shadow-[0px_6px_14px_#0A5C362E] transition-colors hover:bg-[#0D7344]"
-          >
-            <Plus className="size-[14px] text-[#F2D07A]" aria-hidden />
-            {t('features.purchases.create')}
-          </button>
+          !seasonLocked && (
+            <button
+              type="button"
+              onClick={() => setFormOpen(true)}
+              className="flex h-[38px] items-center gap-[7px] rounded-[11px] bg-[#0A5C36] px-3 text-[12px] font-bold text-white shadow-[0px_6px_14px_#0A5C362E] transition-colors hover:bg-[#0D7344]"
+            >
+              <Plus className="size-[14px] text-[#F2D07A]" aria-hidden />
+              {t('features.purchases.create')}
+            </button>
+          )
         }
       />
 
@@ -237,7 +241,7 @@ export default function PurchaseListPage() {
                     >
                       {t('features.purchases.viewDetailAction')}
                     </Link>
-                    {r.status === 'PLANNING' && (
+                    {r.status === 'PLANNING' && !seasonLocked && (
                       <button
                         type="button"
                         aria-label={t('features.purchases.send')}

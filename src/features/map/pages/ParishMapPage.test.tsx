@@ -23,7 +23,7 @@ vi.mock('@/features/areas/api', () => ({
   useAreaProgress: () => ({ data: undefined, isPending: false }),
   useUsers: () => ({ data: [] }),
 }))
-vi.mock('@/features/season/season-context', () => ({ useSeasonContext: () => ({}) }))
+vi.mock('@/features/season/season-context', () => ({ useSeasonContext: () => ({}), useSeasonLocked: () => false }))
 vi.mock('@/features/parish/hooks', () => ({
   useParishScope: () => ({ parishId: mocks.parishId, canPickParish: false }),
   // 03/12/2026: AreaDetailDialog dùng useCommunities → hook này cần có trong mock.

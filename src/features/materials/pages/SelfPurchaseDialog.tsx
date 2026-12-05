@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/components/ui/toast'
 import { formatVnd } from '@/lib/format'
+import { Money, MoneyInput } from '@/components/ui/money'
 import { MAX_PAGE_SIZE } from '@/lib/paging'
 import { uploadFileViaGateway } from '@/features/files/api'
 import { OcrUnavailableError, readInvoice } from '@/lib/invoiceOcr'
@@ -276,17 +277,15 @@ export function SelfPurchaseDialog({
                         {selected ? <span className="text-[11px] text-muted-foreground">{selected.unit}</span> : null}
                       </td>
                       <td className="px-3 py-2 text-right">
-                        <Input
-                          className="h-8 w-28 text-right"
-                          type="number"
-                          min="0"
-                          step="1"
+                        <MoneyInput
+                          ariaLabel={t('features.selfPurchase.unitPrice')}
                           value={line.unitPrice}
-                          onChange={(event) => updateLine(index, { unitPrice: event.target.value })}
+                          onChange={(raw) => updateLine(index, { unitPrice: raw })}
+                          className="h-8 w-28"
                         />
                       </td>
                       <td className="tabular px-3 py-2 text-right text-sm">
-                        {formatVnd(Number(line.quantity || 0) * Number(line.unitPrice || 0))}
+                        <Money value={Number(line.quantity || 0) * Number(line.unitPrice || 0)} />
                       </td>
                       <td className="px-2 py-2">
                         <Button

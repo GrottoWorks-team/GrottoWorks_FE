@@ -17,6 +17,7 @@ import { DonorsDialog } from '@/features/donors/DonorsDialog'
 import { useAuth } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 import { formatQuantity, formatVnd, MISSING } from '@/lib/format'
+import { MoneyInput } from '@/components/ui/money'
 import { useCancelDonation, useContributionNeeds, useDonation, useDonations, useRecordDonationReceipt } from '../api'
 import { useSeasonContext } from '@/features/season/season-context'
 import { AdjustReceiptDialog } from '../AdjustReceiptDialog'
@@ -91,13 +92,12 @@ function ReceiptDialog({ donation, onClose }: { donation: Donation; onClose: () 
         {current.type === 'MONEY' ? (
           <div>
             <Label htmlFor="receipt-amount">{t('features.donations.receiveNow')}</Label>
-            <Input
+            <MoneyInput
               id="receipt-amount"
-              type="number"
-              min={1}
-              step={1000}
+              ariaLabel={t('features.donations.receiveNow')}
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+              onChange={setAmount}
+              className="h-9"
             />
           </div>
         ) : (

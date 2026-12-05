@@ -49,6 +49,7 @@ const seasonCtx = { seasonId: 'season-9', season: null, seasons: [], selectSeaso
 
 vi.mock('@/features/season/season-context', () => ({
   useSeasonContext: () => seasonCtx,
+  useSeasonLocked: () => false,
   SeasonSelect: () => null,
 }))
 

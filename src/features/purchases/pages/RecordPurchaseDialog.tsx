@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/components/ui/toast'
 import { formatVnd } from '@/lib/format'
+import { Money, MoneyInput } from '@/components/ui/money'
 import { uploadFileViaGateway } from '@/features/files/api'
 import { OcrUnavailableError, readInvoice } from '@/lib/invoiceOcr'
 import { useRecordPurchase, type PurchaseRequestDto } from '../api'
@@ -194,21 +195,21 @@ export function RecordPurchaseDialog({ request, onClose }: { request: PurchaseRe
                         />
                       </td>
                       <td className="px-3 py-2">
-                        <Input
-                          type="number"
-                          min="0"
-                          step="1"
+                        <MoneyInput
+                          ariaLabel={t('features.purchases.unitPrice')}
                           value={line?.unitPrice ?? ''}
-                          onChange={(event) =>
+                          onChange={(raw) =>
                             setLines((current) => ({
                               ...current,
-                              [item.id]: { ...current[item.id], unitPrice: event.target.value },
+                              [item.id]: { ...current[item.id], unitPrice: raw },
                             }))
                           }
-                          className="w-28 text-right"
+                          className="h-8 w-28"
                         />
                       </td>
-                      <td className="px-3 py-2 text-right font-mono tabular">{formatVnd(lineTotal)}</td>
+                      <td className="px-3 py-2 text-right font-mono tabular">
+                        <Money value={lineTotal} />
+                      </td>
                     </tr>
                   )
                 })}

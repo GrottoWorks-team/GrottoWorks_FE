@@ -179,7 +179,7 @@
   "features.tasks.approvedHoursValue": "{{hours}} giờ được duyệt",
   "features.tasks.reviewApiHint": "Duyệt hoàn thành và yêu cầu sửa dùng API nghiệm thu của TaskExecution.",
   "features.tasks.revisionReasonPlaceholder": "Nêu rõ phần cần làm lại để tình nguyện viên sửa",
-  "features.tasks.editOnlyWhenOpen": "Chỉ sửa được khi việc còn mở tuyển (OPEN); \"Phát hành việc\" sẽ chốt tuyển và khóa chỉnh sửa.",
+  "features.tasks.editOnlyWhenOpen": "Sau khi việc bắt đầu, hãy dùng các bước nghiệp vụ để thay đổi (tiến độ, nghiệm thu, huỷ).",
   "features.tasks.assignApiMissing": "Chưa có API phân công tình nguyện viên.",
   "features.tasks.created": "Đã tạo việc {{name}}",
   "features.tasks.updated": "Đã cập nhật việc {{name}}",

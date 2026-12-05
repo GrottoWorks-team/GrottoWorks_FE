@@ -12,7 +12,7 @@ import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
 import { uploadFileViaGateway } from '@/features/files/api'
 import { useMaterialCatalog } from '@/features/materials/api'
-import { formatVnd } from '@/lib/format'
+import { Money, MoneyInput } from '@/components/ui/money'
 import { MAX_PAGE_SIZE } from '@/lib/paging'
 import { useAuth } from '@/lib/auth'
 import { useParishInventory, useRecordParishPurchase } from '../api'
@@ -207,12 +207,10 @@ export function ParishPurchaseDialog({
               </div>
               <div>
                 <Label className="text-xs">{t('features.warehouse.purchaseUnitPrice')}</Label>
-                <Input
-                  type="number"
-                  min={0}
-                  step="any"
+                <MoneyInput
+                  ariaLabel={t('features.warehouse.purchaseUnitPrice')}
                   value={line.unitPrice}
-                  onChange={(e) => patchLine(index, { unitPrice: e.target.value })}
+                  onChange={(raw) => patchLine(index, { unitPrice: raw })}
                 />
               </div>
               <Button
@@ -228,7 +226,9 @@ export function ParishPurchaseDialog({
           ))}
           <div className="flex items-center justify-end gap-2 border-t border-border pt-2 text-sm font-semibold">
             <span>{t('features.warehouse.purchaseTotal')}:</span>
-            <span className="tabular text-primary">{formatVnd(total)}</span>
+            <span className="tabular text-primary">
+              <Money value={total} />
+            </span>
           </div>
         </div>
 

@@ -62,6 +62,7 @@ vi.mock('@/features/season/api', () => ({
 
 vi.mock('@/features/season/season-context', () => ({
   useSeasonContext: () => ({ seasonId: 'season-1' }),
+  useSeasonLocked: () => false,
 }))
 
 vi.mock('@/features/areas/api', () => ({

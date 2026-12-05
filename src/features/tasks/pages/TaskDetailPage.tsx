@@ -56,6 +56,7 @@ import { viDate, viDateTime } from '@/lib/format'
 import { TaskDesignPanel } from '../components/TaskDesignPanel'
 import { TaskMaterialReportDialog } from '../components/TaskMaterialReportDialog'
 import { useTaskMaterialReports } from '@/features/materialReports/api'
+import { useSeasonLocked } from '@/features/season/season-context'
 
 const TEXTAREA_CLS =
   'mt-1 w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground transition-colors focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/30'
@@ -78,6 +79,8 @@ export default function TaskDetailPage() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const { user } = useAuth()
+  // 05/12/2026: mùa đã chốt/lưu trữ → BE chặn thao tác planning; riêng báo cáo vật tư vẫn phải nộp được.
+  const writeLocked = useSeasonLocked()
   const readOnly = pathname.startsWith('/community/')
 
   const { data: task, isPending } = useTask(id)
@@ -155,6 +158,7 @@ export default function TaskDetailPage() {
   )
   const leaderEditable =
     !readOnly &&
+    !writeLocked &&
     isAreaLeader &&
     task?.backendStatus !== 'COMPLETED' &&
     task?.backendStatus !== 'CANCELLED'
@@ -295,7 +299,7 @@ export default function TaskDetailPage() {
     ? skillsCatalog.filter((sk) => task.skillIds?.includes(sk.id)).map((sk) => sk.name)
     : task.skills
   // Chỉ sửa được khi task còn OPEN (EnsurePlanningCanBeUpdated).
-  const canEditPlanning = !readOnly && isAreaLeader && task.backendStatus === 'OPEN'
+  const canEditPlanning = !readOnly && !writeLocked && isAreaLeader && task.backendStatus === 'OPEN'
 
   // Info panel: icon + label + value in clean card.
   const statBox = (Icon: typeof Users, label: string, value: string) => (
@@ -765,7 +769,7 @@ export default function TaskDetailPage() {
                 {t('features.tasks.assignees')} ({assignments.length}/{task.volunteersNeeded})
               </p>
               {/* BE chỉ nhận phân công khi việc còn OPEN (`TASK_INVALID_STATE`). */}
-              {!readOnly && isAreaLeader && task.backendStatus === 'OPEN' && (
+              {!readOnly && isAreaLeader && task.backendStatus === 'OPEN' && !writeLocked && (
                 <Button variant="ghost" size="sm" onClick={() => setAssignOpen(true)}>
                   <UserPlus className="size-4" />
                   {t('features.tasks.assignVolunteer')}
@@ -1018,7 +1022,7 @@ export default function TaskDetailPage() {
             )}
           </Card>
 
-          {!readOnly && isAreaLeader && (
+          {!readOnly && isAreaLeader && !writeLocked && (
             <Card className="space-y-2 p-6">
               <p className="lbl-mono">{t('common.actions')}</p>
               {/* Khi nào việc bắt đầu: `startAt` là lịch dự kiến, còn NOT_STARTED → IN_PROGRESS
@@ -1191,7 +1195,7 @@ export default function TaskDetailPage() {
                 </Button>
               )}
               <p className="text-[11px] text-muted-foreground">
-                {t('features.tasks.reviewApiHint')}
+                {t('features.tasks.editOnlyWhenOpen')}
               </p>
             </Card>
           )}

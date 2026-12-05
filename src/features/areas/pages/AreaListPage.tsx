@@ -18,7 +18,7 @@ import { useToast } from '@/components/ui/toast'
 import { viDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/lib/auth'
-import { useSeasonContext } from '@/features/season/season-context'
+import { useSeasonContext, useSeasonLocked } from '@/features/season/season-context'
 import { useSeasonDashboard } from '@/features/dashboards/api'
 import { useCommunities } from '@/features/communities/api'
 import { useAreas, useConfirmAreaNoWork, useSeasons, useUsers } from '../api'
@@ -65,6 +65,9 @@ export default function AreaListPage() {
   const [selectedSeason, setSelectedSeason] = useState<string>(
     searchParams.get('season') ?? headerSeasonId ?? 'all',
   )
+  // 05/12/2026: mùa đã chốt/lưu trữ → BE chặn mọi thao tác ghi (SEASON_CLOSED).
+  const seasonLocked = useSeasonLocked(selectedSeason === 'all' ? undefined : selectedSeason)
+  const canManageAreas = canEdit && !seasonLocked
   // Mùa header của lần render trước — chỉ reset dropdown khi người dùng THẬT SỰ
   // đổi mùa ở header, không reset theo URL (xem effect bên dưới).
   const headerSeasonRef = useRef(headerSeasonId)
@@ -151,7 +154,7 @@ export default function AreaListPage() {
   // Link từ màn Mùa ("thiếu trưởng khu / trưởng nhóm vật tư") → mở đúng khu để sửa.
   const editAreaId = searchParams.get('area')
   useEffect(() => {
-    if (!editAreaId || !canEdit) return
+    if (!editAreaId || !canManageAreas) return
     const hit = rawAreas.find((a) => a.id === editAreaId)
     if (!hit) return
     setEditing(hit)
@@ -165,12 +168,12 @@ export default function AreaListPage() {
       },
       { replace: true },
     )
-  }, [editAreaId, rawAreas, canEdit, setSearchParams])
+  }, [editAreaId, rawAreas, canManageAreas, setSearchParams])
 
   // Dashboard Mùa tạo khu vực (nút "Thêm khu vực").
   const createRequested = searchParams.get('create')
   useEffect(() => {
-    if (!createRequested || !canEdit) return
+    if (!createRequested || !canManageAreas) return
     setEditing(null)
     setFormOpen(true)
     setSearchParams(
@@ -181,7 +184,7 @@ export default function AreaListPage() {
       },
       { replace: true },
     )
-  }, [createRequested, canEdit, setSearchParams])
+  }, [createRequested, canManageAreas, setSearchParams])
 
   const nameOf = (id: string) => users.find((u) => u.id === id)?.name ?? '—'
   const communityNameOf = (id?: string | null) =>
@@ -254,7 +257,7 @@ export default function AreaListPage() {
         key: 'actions',
         header: t('common.actions'),
         render: (a: WorkArea) =>
-          canEdit ? (
+          canManageAreas ? (
             <div className="flex justify-end gap-1">
               <Button
                 variant="ghost"
@@ -300,7 +303,7 @@ export default function AreaListPage() {
           ),
       },
     ],
-    [t, users, seasonMap, canEdit],
+    [t, users, seasonMap, canManageAreas],
   )
 
   const isPending = isAreasPending || isSeasonsPending
@@ -342,7 +345,7 @@ export default function AreaListPage() {
                 </button>
               ))}
             </div>
-            {canEdit && (
+            {canManageAreas && (
               <button
                 type="button"
                 onClick={() => {
@@ -362,6 +365,11 @@ export default function AreaListPage() {
       {!canEdit && (
         <p className="mb-4 rounded-[12px] border border-[#E3EAE0] bg-[#F7F9F5] px-3 py-2 text-xs text-[#7C9287]">
           {t('features.areas.parishOnlyHint')}
+        </p>
+      )}
+      {canEdit && seasonLocked && (
+        <p className="mb-4 rounded-[12px] border border-[#E9DFC3] bg-[#FBF6E9] px-3 py-2 text-xs text-[#8A6412]">
+          {t('features.season.lockedHint')}
         </p>
       )}
 
@@ -461,7 +469,7 @@ export default function AreaListPage() {
                         {t(`status.${a.status}`)}
                       </span>
                     </span>
-                    {canEdit && (a.status === 'PLANNED' || a.status === 'IN_PROGRESS') && (
+                    {canManageAreas && (a.status === 'PLANNED' || a.status === 'IN_PROGRESS') && (
                       <button
                         type="button"
                         aria-label={t('features.areas.noWork')}

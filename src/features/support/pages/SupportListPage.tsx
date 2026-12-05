@@ -76,6 +76,7 @@ export default function SupportListPage() {
   const [creating, setCreating] = useState(false)
   const [detail, setDetail] = useState<SupportRequest | null>(null)
   const [closing, setClosing] = useState(false)
+  const [closeMode, setCloseMode] = useState<'CLOSED' | 'CANCELLED'>('CLOSED')
   const [closeReason, setCloseReason] = useState('')
   const [reviewTarget, setReviewTarget] = useState<{
     kind: 'member' | 'material'
@@ -212,17 +213,19 @@ export default function SupportListPage() {
 
   const onClose = async () => {
     if (!detail) return
+    // CANCELLED bắt buộc lý do (BE SUPPORT_CLOSE_REASON_INVALID); CLOSED chỉ khi đã FULFILLED.
+    if (closeMode === 'CANCELLED' && !closeReason.trim()) return
     try {
       const updated = await close.mutateAsync({
         id: detail.id,
         version: detail.version,
-        status: 'CLOSED',
+        status: closeMode,
         reason: closeReason.trim() || undefined,
       })
       setDetail(updated)
       setClosing(false)
       setCloseReason('')
-      toast(t('features.support.closed'))
+      toast(closeMode === 'CANCELLED' ? t('features.support.cancelled') : t('features.support.closed'))
     } catch (error) {
       fail(error)
     }
@@ -490,13 +493,15 @@ export default function SupportListPage() {
                     disabled={fulfill.isPending}
                     onClick={() => void onFulfill()}
                   >
-                    {t('features.support.markFulfilled', { defaultValue: 'Đã đủ (xử lý ngoài luồng)' })}
+                    {t('features.support.markFulfilled')}
                   </Button>
                 )}
-              {canManage && detail.status !== 'CLOSED' && detail.status !== 'CANCELLED' && (
+              {/* 05/12/2026: BE chỉ cho LEADER đóng yêu cầu, và chỉ đóng khi đã FULFILLED. */}
+              {isLeader && detail.status === 'FULFILLED' && (
                 <Button
                   variant="outline"
                   onClick={() => {
+                    setCloseMode('CLOSED')
                     setCloseReason('')
                     setClosing(true)
                   }}
@@ -504,6 +509,19 @@ export default function SupportListPage() {
                   {t('features.support.closeRequest')}
                 </Button>
               )}
+              {isLeader &&
+                (detail.status === 'PLANNING' || detail.status === 'PUBLISHED') && (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setCloseMode('CANCELLED')
+                      setCloseReason('')
+                      setClosing(true)
+                    }}
+                  >
+                    {t('features.support.cancelRequest')}
+                  </Button>
+                )}
             </>
           }
         >
@@ -515,6 +533,12 @@ export default function SupportListPage() {
               <p className="col-span-2"><span className="font-semibold">{t('features.support.positions')}:</span> {positionsOf(detail)}</p>
               <p className="col-span-2"><span className="font-semibold">{t('features.support.materials')}:</span> {materialsOf(detail)}</p>
             </div>
+
+            {(detail.status === 'PUBLISHED' || detail.status === 'PARTIALLY_FULFILLED') && (
+              <p className="rounded-md border border-border/60 bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+                {t('features.support.fulfillHint')}
+              </p>
+            )}
 
             <div className="border-t border-border/60 pt-3">
               <p className="lbl-mono mb-2">{t('features.support.responsesTitle')}</p>
@@ -609,14 +633,23 @@ export default function SupportListPage() {
         <Dialog
           open
           onClose={() => setClosing(false)}
-          title={t('features.support.closeRequest')}
+          title={
+            closeMode === 'CANCELLED'
+              ? t('features.support.cancelRequest')
+              : t('features.support.closeRequest')
+          }
           footer={
             <>
               <Button variant="outline" onClick={() => setClosing(false)}>
                 {t('common.cancel')}
               </Button>
-              <Button onClick={() => void onClose()} disabled={close.isPending}>
-                {t('features.support.closeRequest')}
+              <Button
+                onClick={() => void onClose()}
+                disabled={close.isPending || (closeMode === 'CANCELLED' && !closeReason.trim())}
+              >
+                {closeMode === 'CANCELLED'
+                  ? t('features.support.cancelRequest')
+                  : t('features.support.closeRequest')}
               </Button>
             </>
           }
