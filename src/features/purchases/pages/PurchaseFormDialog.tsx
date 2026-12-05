@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { InlineAlert } from '@/components/ui/inline-alert'
 import { Input } from '@/components/ui/input'
+import { MoneyInput } from '@/components/ui/money'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
@@ -395,16 +396,11 @@ export function PurchaseFormDialog({ onClose, initialData }: PurchaseFormDialogP
                     {/* Ước tính chi phí cả dòng (tuỳ chọn) — có số thì BE mới kiểm vượt dự toán */}
                     <div>
                       <Label className="text-xs">{t('features.purchases.estimatedCostLabel')}</Label>
-                      <Input
-                        type="number"
-                        min={0}
-                        step="1000"
-                        className="mt-1 h-9 text-xs tabular"
-                        placeholder={t('features.purchases.estimatedCostPlaceholder')}
+                      <MoneyInput
+                        ariaLabel={t('features.purchases.estimatedCostLabel')}
                         value={row.estimatedCost}
-                        onChange={(e) =>
-                          handleItemChange(index, { estimatedCost: e.target.value })
-                        }
+                        onChange={(raw) => handleItemChange(index, { estimatedCost: raw })}
+                        className="mt-1 h-9"
                       />
                       {fieldError(fieldErrors, `items[${index}].estimatedCost`) ? (
                         <p className="mt-1 text-[11px] text-destructive">
@@ -447,7 +443,7 @@ export function PurchaseFormDialog({ onClose, initialData }: PurchaseFormDialogP
             </p>
             {estimateTotal > 0 && (
               <p className="shrink-0 text-xs font-semibold tabular text-foreground">
-                {t('features.purchases.estimateTotal', { value: estimateTotal.toLocaleString('vi-VN') })}
+                {t('features.purchases.estimateTotal', { value: new Intl.NumberFormat('vi-VN').format(estimateTotal) })}
               </p>
             )}
           </div>

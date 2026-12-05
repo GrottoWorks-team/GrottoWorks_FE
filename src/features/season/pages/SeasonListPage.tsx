@@ -17,8 +17,7 @@ import { SeasonSettleDialog } from './SeasonSettleDialog'
 import type { Season } from '@/types'
 import { useAuth } from '@/lib/auth'
 import { ApiError } from '@/lib/api'
-import i18n from '@/lib/i18n'
-import { viDate } from '@/lib/format'
+import { viDate, formatVnd } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 const CARD =
@@ -60,7 +59,6 @@ export default function SeasonListPage({ embedded = false }: { embedded?: boolea
   } | null>(null)
 
   const active = seasons.filter((s) => s.status === 'ACTIVE')
-  const locale = i18n.language === 'en' ? 'en-US' : 'vi-VN'
 
   const communityMap = useMemo(() => {
     const map: Record<string, string> = {}
@@ -172,7 +170,7 @@ export default function SeasonListPage({ embedded = false }: { embedded?: boolea
     {
       key: 'budget',
       label: t('features.season.statBudget', { defaultValue: 'Ngân sách mùa đang chạy' }),
-      value: active.reduce((sum, s) => sum + s.budget, 0).toLocaleString(locale),
+      value: formatVnd(active.reduce((sum, s) => sum + s.budget, 0)),
       unit: '₫',
       hint: t('features.season.statBudgetSub', { defaultValue: 'Tổng ngân sách của mùa đang chạy' }),
     },
@@ -312,7 +310,7 @@ export default function SeasonListPage({ embedded = false }: { embedded?: boolea
                       : '—'}
                   </span>
                   <span className="w-[110px] shrink-0 text-right font-mono text-[10.5px] font-bold text-[#0B2E1F]">
-                    {s.budget.toLocaleString(locale)} ₫
+                    {formatVnd(s.budget)}
                   </span>
                   <span className="flex w-[104px] shrink-0 flex-col items-start gap-[3px]">
                     <span

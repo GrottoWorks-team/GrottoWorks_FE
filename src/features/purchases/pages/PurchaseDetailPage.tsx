@@ -13,7 +13,8 @@ import { Dialog } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
 import { useAuth } from '@/lib/auth'
-import { viDateTime, viDate } from '@/lib/format'
+import { viDateTime, viDate, formatVnd } from '@/lib/format'
+import { useSeasonLocked } from '@/features/season/season-context'
 import {
   usePurchaseRequest,
   usePurchaseRequestHistory,
@@ -33,6 +34,8 @@ export default function PurchaseDetailPage() {
   const { t } = useTranslation()
   const toast = useToast()
   const { user } = useAuth()
+  // 05/12/2026: mùa đã chốt → BE chặn sửa/gửi/duyệt/ghi nhận mua (SEASON_CLOSED).
+  const seasonLocked = useSeasonLocked()
 
   const { data: request, isLoading, isError } = usePurchaseRequest(id)
   const { data: history = [], isLoading: historyLoading } = usePurchaseRequestHistory(id)
@@ -131,7 +134,7 @@ export default function PurchaseDetailPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-[8px]">
-          {request.status === 'PLANNING' && isOfficer && (
+          {request.status === 'PLANNING' && isOfficer && !seasonLocked && (
             <>
               <button
                 type="button"
@@ -154,7 +157,7 @@ export default function PurchaseDetailPage() {
             </>
           )}
 
-          {request.status === 'PENDING_APPROVAL' && isParish && (
+          {request.status === 'PENDING_APPROVAL' && isParish && !seasonLocked && (
             <>
               <button
                 type="button"
@@ -175,7 +178,7 @@ export default function PurchaseDetailPage() {
             </>
           )}
 
-          {isOfficer && (request.status === 'APPROVED' || request.status === 'BUYER_ASSIGNED') && (
+          {isOfficer && !seasonLocked && (request.status === 'APPROVED' || request.status === 'BUYER_ASSIGNED') && (
             <button
               type="button"
               onClick={() => setRecordOpen(true)}
@@ -326,7 +329,7 @@ export default function PurchaseDetailPage() {
               <span className="font-mono text-[12px] font-extrabold text-[#0B2E1F]">
                 {t('features.purchases.estimatedTotal', {
                   defaultValue: 'Tổng dự toán {{amount}}',
-                  amount: `${request.estimatedTotal.amount.toLocaleString('vi-VN')} ₫`,
+                  amount: formatVnd(request.estimatedTotal.amount),
                 })}
               </span>
             </div>
@@ -364,7 +367,7 @@ export default function PurchaseDetailPage() {
                       {purchase.supplierName || '—'} · {viDate(purchase.purchaseDate)}
                     </span>
                     <span className="font-mono text-[10.5px] font-bold text-[#0B2E1F]">
-                      {purchase.totalCost.amount.toLocaleString()} ₫
+                      {formatVnd(purchase.totalCost.amount)}
                     </span>
                     {isOverrunPending(request, purchase) && (
                       <div className="mt-[3px] flex items-center justify-between gap-2">

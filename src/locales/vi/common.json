@@ -181,7 +181,6 @@
   "features.season.phaseCleanup": "Đang dọn dẹp",
   "features.season.editLocked": "Mùa đang ở trạng thái “{{status}}” nên không sửa được nữa. Chỉ mùa ở trạng thái “Đang chuẩn bị” (chưa kích hoạt) mới được chỉnh sửa.",
   "features.season.close": "Chốt mùa",
-  "features.season.completeApiMissing": "BE chỉ cho chốt mùa khi mùa ở trạng thái READY nhưng chưa có API chuyển ACTIVE → READY — tạm khoá chức năng.",
   "features.season.name": "Tên mùa",
   "features.season.parish": "Giáo xứ",
   "features.season.parishPlaceholder": "— Chọn giáo xứ —",

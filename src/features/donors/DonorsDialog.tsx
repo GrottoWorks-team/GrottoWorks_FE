@@ -6,8 +6,6 @@ import { Plus, Search, X } from 'lucide-react'
 import { useToast } from '@/components/ui/toast'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
-import { useAuth } from '@/lib/auth'
-import { useParishDonors } from '@/features/warehouse/api'
 import { useCreateDonor, useDonors, useUpdateDonor, type DonorDto } from './api'
 
 const FIELD =
@@ -30,13 +28,8 @@ export function DonorsDialog({
     const timer = setTimeout(() => setQuery(search.trim()), 300)
     return () => clearTimeout(timer)
   }, [search])
-  const { user } = useAuth()
-  // Ban hành giáo chỉ đọc được danh bạ giáo xứ (/parish-donors); ghi nhà tài trợ thuộc MO.
-  const isParish = user?.role === 'COMMUNITY'
-  const { data: parishDonors = [], isPending: parishPending } = useParishDonors(query || undefined, { enabled: isParish })
-  const { data: officerDonors = [], isPending: officerPending } = useDonors(query || undefined, { enabled: !isParish })
-  const donors = isParish ? parishDonors : officerDonors
-  const isPending = isParish ? parishPending : officerPending
+  // 05/12/2026: BE cho PARISH của giáo xứ tự tạo/sửa donor → dùng chung `/donors` cho cả MO và PARISH.
+  const { data: donors = [], isPending } = useDonors(query || undefined)
   const createDonor = useCreateDonor()
   const updateDonor = useUpdateDonor()
 
@@ -114,12 +107,7 @@ export function DonorsDialog({
         <div className="h-px w-full bg-[#ECF1E9]" />
 
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-[18px] py-[14px]">
-          {isParish ? (
-            <span className="text-[10px] leading-[15px] text-[#8CA298]">
-              {t('features.donations.donorsParishHint', { defaultValue: 'Danh bạ dùng chung của giáo xứ. Trưởng nhóm vật tư thêm nhà tài trợ mới.' })}
-            </span>
-          ) : (
-            <>
+          <>
               <span className="font-mono text-[8.5px] font-semibold uppercase tracking-[1px] text-[#8C9F94]">
                 {editing ? t('features.donations.donorEdit') : t('features.donations.donorNew')}
               </span>
@@ -178,8 +166,7 @@ export function DonorsDialog({
               {editing ? t('common.save') : t('features.donations.donorAdd')}
             </button>
               </div>
-            </>
-          )}
+          </>
 
           <div className="flex h-[34px] w-full items-center gap-[8px] rounded-[9px] border border-[#E7EEE3] bg-[#F7F9F5] px-[10px]">
             <Search className="size-[13px] shrink-0 text-[#9AAE9F]" aria-hidden />
@@ -210,22 +197,20 @@ export function DonorsDialog({
                 {donors.map((donor) => (
                   <li key={donor.id} className="flex w-full items-center gap-3 border-b border-[#F0F4EC] px-[12px] py-[9px] last:border-0">
                     <span className="min-w-0 flex-1 truncate text-[10.5px] font-semibold text-[#0B2E1F]">{donor.donorName}</span>
-                    {!isParish && (
-                      <button
-                        type="button"
-                        aria-label={t('common.edit')}
-                        onClick={() => {
-                          setEditing(donor)
-                          setName(donor.donorName)
-                          setPhone(donor.phone ?? '')
-                          setEmail(donor.email ?? '')
-                          setAddress(donor.address ?? '')
-                        }}
-                        className="shrink-0 text-[9px] font-bold text-[#0A5C36] hover:underline"
-                      >
-                        {t('common.edit')}
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      aria-label={t('common.edit')}
+                      onClick={() => {
+                        setEditing(donor)
+                        setName(donor.donorName)
+                        setPhone(donor.phone ?? '')
+                        setEmail(donor.email ?? '')
+                        setAddress(donor.address ?? '')
+                      }}
+                      className="shrink-0 text-[9px] font-bold text-[#0A5C36] hover:underline"
+                    >
+                      {t('common.edit')}
+                    </button>
                     <span className="min-w-0 flex-1 truncate font-mono text-[9.5px] text-[#6B8175]">{donor.phone || '—'}</span>
                     <span className="min-w-0 flex-1 truncate text-[9.5px] text-[#8AA298]">{donor.email || '—'}</span>
                   </li>

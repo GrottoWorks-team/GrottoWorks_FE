@@ -181,7 +181,6 @@
   "features.season.phaseCleanup": "Cleaning up",
   "features.season.editLocked": "This season is “{{status}}”, so it can no longer be edited. Only seasons in “Planning” status (not activated yet) can be changed.",
   "features.season.close": "Close season",
-  "features.season.completeApiMissing": "The backend only completes seasons in READY status and has no API to move ACTIVE → READY yet — disabled for now.",
   "features.season.name": "Season name",
   "features.season.parish": "Parish",
   "features.season.parishPlaceholder": "— Select a parish —",

@@ -19,7 +19,7 @@ import { cn } from '@/lib/utils'
 import { formatQuantity, formatVnd, MISSING } from '@/lib/format'
 import { MoneyInput } from '@/components/ui/money'
 import { useCancelDonation, useContributionNeeds, useDonation, useDonations, useRecordDonationReceipt } from '../api'
-import { useSeasonContext } from '@/features/season/season-context'
+import { useSeasonContext, useSeasonLocked } from '@/features/season/season-context'
 import { AdjustReceiptDialog } from '../AdjustReceiptDialog'
 import { DirectDonationDialog } from './DirectDonationDialog'
 import type { Donation } from '@/types'
@@ -206,6 +206,8 @@ export default function DonationListPage() {
   const { data: areas = [], isPending: areasPending } = useScopedAreas()
   const { data: donations = [], isPending } = useDonations()
   const { seasonId } = useSeasonContext()
+  // 05/12/2026: mùa đã chốt → BE chặn ghi nhận/điều chỉnh quyên góp (SEASON_CLOSED).
+  const seasonLocked = useSeasonLocked()
   const { data: needs = [] } = useContributionNeeds(seasonId ?? undefined)
 
   const isOfficer = user?.role === 'MATERIAL_OFFICER'
@@ -312,7 +314,7 @@ export default function DonationListPage() {
               <Users className="size-[13px] text-[#3F7F5B]" aria-hidden />
               <span className="text-[12px] font-semibold text-[#2C463A]">{t('features.donations.donors')}</span>
             </button>
-            {(user?.role === 'COMMUNITY' || user?.role === 'MATERIAL_OFFICER') && (
+            {(user?.role === 'COMMUNITY' || user?.role === 'MATERIAL_OFFICER') && !seasonLocked && (
               <button
                 type="button"
                 onClick={() => setDirectOpen(true)}
@@ -387,7 +389,10 @@ export default function DonationListPage() {
               <ul className="flex w-full flex-col">
                 {rows.map((donation) => {
                   // 03/12/2026: ghi nhận/điều chỉnh/huỷ cam kết chỉ dành cho thủ kho (BE chỉ cho MO).
-                  const canRecord = isOfficer && (donation.status === 'PLEDGED' || donation.status === 'PARTIALLY_RECEIVED')
+                  const canRecord =
+                    isOfficer &&
+                    !seasonLocked &&
+                    (donation.status === 'PLEDGED' || donation.status === 'PARTIALLY_RECEIVED')
                   const canAdjust = isOfficer && (donation.status === 'PARTIALLY_RECEIVED' || donation.status === 'RECEIVED')
                   return (
                     <li

@@ -22,6 +22,7 @@ import { exportCsv } from '@/lib/csv'
 import { viDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useAllocations, useCreateAllocation } from '../api'
+import { useSeasonLocked } from '@/features/season/season-context'
 
 const CARD =
   'w-full overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]'
@@ -54,6 +55,8 @@ export default function AllocationPage() {
   const { data: users = [] } = useUsers()
   const { data: allocations = [], isPending } = useAllocations()
   const create = useCreateAllocation()
+  // 05/12/2026: mùa đã chốt → BE chặn tạo phiếu phân bổ (SEASON_CLOSED).
+  const seasonLocked = useSeasonLocked()
 
   // Officer: chỉ khu mình phụ trách vật tư; role khác thấy mọi khu trong scope.
   const isOfficer = user?.role === 'MATERIAL_OFFICER'
@@ -548,7 +551,7 @@ export default function AllocationPage() {
 
               <button
                 type="submit"
-                disabled={isSubmitting || !workAreaId || !selectedTaskId}
+                disabled={isSubmitting || !workAreaId || !selectedTaskId || seasonLocked}
                 className="mt-[12px] flex h-[34px] w-full items-center justify-center gap-[6px] rounded-[10px] bg-[#0A5C36] text-[11.5px] font-bold text-white shadow-[0px_6px_14px_#0A5C362E] transition-colors hover:bg-[#0D7344] disabled:opacity-50"
               >
                 <ArrowRight className="size-[13px] text-[#F2D07A]" aria-hidden />

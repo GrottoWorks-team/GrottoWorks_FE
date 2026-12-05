@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
 import { fieldError, fieldErrorsOf, type FieldErrors } from '@/lib/apiFieldErrors'
-import { viDate } from '@/lib/format'
+import { viDate, formatVnd } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import {
   openPurchaseReceipt,
@@ -26,6 +26,7 @@ import {
   type PurchaseRequestDto,
 } from '../api'
 import { isOverrunPending } from '../overrun'
+import { useSeasonLocked } from '@/features/season/season-context'
 
 const CONFIRMABLE = new Set(['SUBMITTED', 'NEEDS_INFO'])
 const TH = 'whitespace-nowrap font-mono text-[9px] font-semibold uppercase tracking-[1px] text-[#8C9F94]'
@@ -61,6 +62,8 @@ function ConfirmDialog({
   const { t } = useTranslation()
   const toast = useToast()
   const confirm = useConfirmPurchaseDelivery()
+  // 05/12/2026: mùa đã chốt → BE chặn xác nhận nhận hàng (SEASON_CLOSED).
+  const seasonLocked = useSeasonLocked()
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [lines, setLines] = useState<Record<string, { usable: string; unusable: string }>>(() =>
     Object.fromEntries(
@@ -108,7 +111,7 @@ function ConfirmDialog({
           </Button>
           <Button
             onClick={submit}
-            disabled={confirm.isPending || overrunPending || missingReceipt}
+            disabled={confirm.isPending || overrunPending || missingReceipt || seasonLocked}
             title={
               overrunPending
                 ? t('features.purchases.overrunPending')
@@ -300,7 +303,7 @@ function RequestPurchaseRows({ request }: { request: PurchaseRequestDto }) {
               </span>
             </span>
             <span className="w-[120px] shrink-0 text-right font-mono text-[11px] font-bold text-[#0B2E1F]">
-              {purchase.totalCost.amount.toLocaleString('vi-VN')} ₫
+              {formatVnd(purchase.totalCost.amount)}
             </span>
             <span className="flex w-[110px] shrink-0 flex-col gap-[3px]">
               <span

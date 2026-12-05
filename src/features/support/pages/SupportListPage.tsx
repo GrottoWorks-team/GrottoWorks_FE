@@ -18,7 +18,7 @@ import { useAuth } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 import { useScopedAreas } from '@/features/areas/api'
 import { useMaterials } from '@/features/materials/api'
-import { useSeasonContext } from '@/features/season/season-context'
+import { useSeasonContext, useSeasonLocked } from '@/features/season/season-context'
 import {
   useApproveSupportMaterial,
   useApproveSupportMember,
@@ -57,6 +57,8 @@ export default function SupportListPage() {
   const toast = useToast()
   // 02/12/2026: LEADER quản lý YC nhân lực; MO quản lý YC vật tư của khu mình.
   const { seasonId } = useSeasonContext()
+  // 05/12/2026: mùa đã chốt → không tạo/công bố YC mới (đóng/đáp ứng YC cũ vẫn được).
+  const seasonLocked = useSeasonLocked()
 
   const { user } = useAuth()
   const canManage = user?.role === 'LEADER' || user?.role === 'MATERIAL_OFFICER'
@@ -289,7 +291,8 @@ export default function SupportListPage() {
         title={t('features.support.title')}
         sub={`${t('features.support.sub')}.`}
         actions={
-          canManage && (
+          canManage &&
+            !seasonLocked && (
             <button
               type="button"
               onClick={() => setCreating(true)}

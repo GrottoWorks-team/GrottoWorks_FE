@@ -23,7 +23,7 @@ import {
   type InventoryBalanceDto,
 } from '../api'
 import { useSeasons } from '@/features/season/api'
-import { useSeasonContext } from '@/features/season/season-context'
+import { useSeasonContext, useSeasonLocked } from '@/features/season/season-context'
 import { useAreas } from '@/features/areas/api'
 import { useCommunities } from '@/features/communities/api'
 import { useAuth } from '@/lib/auth'
@@ -44,6 +44,8 @@ export default function MaterialInventoryPage() {
   // Bộ lọc mùa: mặc định = mùa đang chọn trên header (đồng bộ với các trang role
   // khác); dropdown của trang vẫn cho đổi riêng — `''` = tất cả mùa.
   const { seasonId: headerSeasonId } = useSeasonContext()
+  // 05/12/2026: mùa đã chốt → BE chặn điều chỉnh kho và ghi vật tư tự mua.
+  const seasonLocked = useSeasonLocked()
   const [selectedSeason, setSelectedSeason] = useState(headerSeasonId ?? '')
   const [selectedWorkArea, setSelectedWorkArea] = useState('')
   const [selectedMaterial, setSelectedMaterial] = useState('')
@@ -150,7 +152,8 @@ export default function MaterialInventoryPage() {
             <button
               type="button"
               onClick={() => setAdjustOpen(true)}
-              className="flex h-[38px] items-center gap-[7px] rounded-[11px] border border-[#DBE5D6] bg-white px-3 text-[12px] font-semibold text-[#2C463A] transition-colors hover:bg-[#F4F8F1]"
+              disabled={seasonLocked}
+              className="flex h-[38px] items-center gap-[7px] rounded-[11px] border border-[#DBE5D6] bg-white px-3 text-[12px] font-semibold text-[#2C463A] transition-colors hover:bg-[#F4F8F1] disabled:opacity-55"
             >
               <SlidersHorizontal className="size-[13px] text-[#3F7F5B]" aria-hidden />
               {t('features.inventory.adjustBtn')}
@@ -158,7 +161,7 @@ export default function MaterialInventoryPage() {
             <button
               type="button"
               onClick={() => setSelfPurchaseOpen(true)}
-              disabled={!selectedWorkArea}
+              disabled={!selectedWorkArea || seasonLocked}
               title={!selectedWorkArea ? t('features.selfPurchase.chooseAreaFirst') : undefined}
               className="flex h-[38px] items-center gap-[7px] rounded-[11px] bg-[#0A5C36] px-3 text-[12px] font-bold text-white shadow-[0px_6px_14px_#0A5C362E] transition-colors hover:bg-[#0D7344] disabled:opacity-55"
             >
