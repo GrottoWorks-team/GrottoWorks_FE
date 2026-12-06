@@ -58,6 +58,7 @@
   "features.tasks.noShowSaved": "No-show recorded and the slot freed",
   "features.tasks.materialReport.cardTitle": "Leftover materials after the task",
   "features.tasks.materialReport.cardHint": "Report what is left, damaged or lost for this task. Once the material officer verifies it, the remainder goes back to the work area's store.",
+  "features.tasks.materialReport.dismantleHint": "A clean-up task must report every material the material officer allocated to the work area's tasks (including whatever is recovered). Allocations made to the work area itself are not listed here — the officer files a warehouse return slip for those.",
   "features.tasks.materialReport.open": "Report materials",
   "features.tasks.materialReport.title": "Task material report",
   "features.tasks.materialReport.hint": "Enter the real leftover, damaged and lost quantities of every allocated material. The material officer verifies them.",

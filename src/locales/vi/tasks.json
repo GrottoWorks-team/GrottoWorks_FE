@@ -58,6 +58,7 @@
   "features.tasks.noShowSaved": "Đã ghi nhận vắng mặt và trả lại suất",
   "features.tasks.materialReport.cardTitle": "Vật tư dư sau khi xong việc",
   "features.tasks.materialReport.cardHint": "Báo cáo số vật tư còn dư / hỏng / mất của việc này. Ban vật tư nghiệm thu xong thì phần dư tự nhập lại kho của khu.",
+  "features.tasks.materialReport.dismantleHint": "Việc thu dọn phải báo cáo toàn bộ vật tư Ban vật tư đã cấp cho các nhiệm vụ của công trình (kể cả phần thu hồi được). Phiếu cấp cho khu không nằm ở đây — phần đó Ban vật tư lập phiếu trả kho tổng.",
   "features.tasks.materialReport.open": "Báo cáo vật tư",
   "features.tasks.materialReport.title": "Báo cáo vật tư của việc",
   "features.tasks.materialReport.hint": "Nhập số thực tế còn dư, số hỏng và số mất cho từng vật tư đã cấp. Ban vật tư sẽ nghiệm thu lại.",

@@ -110,6 +110,7 @@ vi.mock('@/features/areas/api', () => ({
 vi.mock('@/features/materialReports/api', () => ({
   useTaskMaterialReports: () => ({ data: materialReportsMock, isPending: false }),
   useSubmitMaterialReport: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useTaskAllocationLines: () => ({ data: [], isPending: false }),
 }))
 
 // BE chỉ cho LEADER phụ trách khu vực thao tác (403 WORK_AREA_ACCESS_DENIED).

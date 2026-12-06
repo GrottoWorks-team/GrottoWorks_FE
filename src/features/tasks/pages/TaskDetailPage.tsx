@@ -854,6 +854,11 @@ export default function TaskDetailPage() {
               <Card className="p-6">
                 <p className="lbl-mono">{t('features.tasks.materialReport.cardTitle')}</p>
                 <p className="mt-2 text-sm text-muted-foreground">{t('features.tasks.materialReport.cardHint')}</p>
+                {isDismantleTask && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {t('features.tasks.materialReport.dismantleHint')}
+                  </p>
+                )}
                 <Button className="mt-3" size="sm" onClick={() => setMaterialReportOpen(true)}>
                   {t('features.tasks.materialReport.open')}
                 </Button>

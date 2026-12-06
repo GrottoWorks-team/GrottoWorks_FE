@@ -43,6 +43,35 @@ export interface TaskMaterialReportDto {
 
 export const materialReportKeys = {
   byTask: (taskId: string) => ['material-reports', taskId] as const,
+  linesByTask: (taskId: string) => ['material-report-lines', taskId] as const,
+}
+
+/** Một dòng cấp phát của việc (`GET /tasks/{id}/material-allocations`). */
+export interface TaskAllocationLineDto {
+  materialAllocationItemId: string
+  materialId: string
+  materialCode: string
+  materialName: string
+  unit: string
+  allocatedQuantity: number
+}
+
+/**
+ * Dòng vật tư phải khai trong báo cáo của một việc (05/12/2026).
+ * BE trả đúng các dòng cấp cho việc đó — riêng việc **thu dọn cuối mùa** thì trả toàn bộ vật tư đã phân cho công
+ * trình (mọi nhiệm vụ của khu) trừ dòng đã có trong báo cáo khác (06/12/2026), nên client không tự lọc lại.
+ */
+export function useTaskAllocationLines(taskId?: string, enabled = true) {
+  return useQuery({
+    queryKey: materialReportKeys.linesByTask(taskId ?? ''),
+    queryFn: async () => {
+      const res = await api<TaskAllocationLineDto[] | { data?: TaskAllocationLineDto[] }>(
+        `/api/v1/tasks/${taskId}/material-allocations`,
+      )
+      return Array.isArray(res) ? res : (res.data ?? [])
+    },
+    enabled: Boolean(taskId) && enabled,
+  })
 }
 
 export function useTaskMaterialReports(taskId?: string) {

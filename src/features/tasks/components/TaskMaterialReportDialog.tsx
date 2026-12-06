@@ -9,9 +9,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/components/ui/toast'
-import { useAllocations } from '@/features/allocations/api'
 import { formatQuantity } from '@/lib/format'
-import { useSubmitMaterialReport } from '@/features/materialReports/api'
+import { useSubmitMaterialReport, useTaskAllocationLines } from '@/features/materialReports/api'
 
 interface Line {
   allocationItemId: string
@@ -27,25 +26,25 @@ export function TaskMaterialReportDialog({ taskId, onClose }: { taskId: string; 
   const { t } = useTranslation()
   const toast = useToast()
   const submit = useSubmitMaterialReport()
-  const { data: allocations = [], isPending } = useAllocations({ taskId, size: 100 })
+  // 05/12/2026: dùng endpoint theo nhiệm vụ (`/tasks/{id}/material-allocations`) — TNV của việc đọc được.
+  // 06/12/2026: việc THU DỌN nhận về toàn bộ vật tư đã phân cho công trình nên form tự phủ hết khi tháo dỡ.
+  const { data: allocationLines = [], isPending } = useTaskAllocationLines(taskId)
   const [note, setNote] = useState('')
 
   const [values, setValues] = useState<Record<string, { remaining: string; damaged: string; lost: string }>>({})
 
   const lines: Line[] = useMemo(
     () =>
-      allocations.flatMap((allocation) =>
-        allocation.items.map((item) => ({
-          allocationItemId: item.id,
-          materialName: item.materialName,
-          unit: item.unit,
-          allocated: item.allocatedQuantity,
-          remaining: values[item.id]?.remaining ?? '',
-          damaged: values[item.id]?.damaged ?? '0',
-          lost: values[item.id]?.lost ?? '0',
-        })),
-      ),
-    [allocations, values],
+      allocationLines.map((item) => ({
+        allocationItemId: item.materialAllocationItemId,
+        materialName: item.materialName,
+        unit: item.unit,
+        allocated: item.allocatedQuantity,
+        remaining: values[item.materialAllocationItemId]?.remaining ?? '',
+        damaged: values[item.materialAllocationItemId]?.damaged ?? '0',
+        lost: values[item.materialAllocationItemId]?.lost ?? '0',
+      })),
+    [allocationLines, values],
   )
 
   const patch = (id: string, key: 'remaining' | 'damaged' | 'lost', value: string) =>
