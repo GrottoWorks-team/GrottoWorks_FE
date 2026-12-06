@@ -14,6 +14,7 @@ const mockSeasons = [
     startDate: '2026-09-15',
     endDate: '2026-12-24',
     status: 'ACTIVE' as const,
+    phase: 'CLEANUP' as const,
     budget: 100_000_000,
     description: 'Mùa 2026',
   },
@@ -91,6 +92,11 @@ describe('SeasonListPage (Flow 4 + Flow 6)', () => {
     expect(screen.getByText('Mô tả')).toBeDefined()
     // BE không lưu cộng đoàn trên mùa, cột này suy ra từ khu vực của mùa.
     expect(screen.getByText('Cộng đoàn')).toBeDefined()
+  })
+
+  it('mùa đã sẵn sàng nhưng còn thu dọn hiện badge “Đang dọn dẹp” (03/12/2026)', async () => {
+    setup()
+    expect(await screen.findByText('Đang dọn dẹp')).toBeDefined()
   })
 
   it('mùa PLANNED có nút Kích hoạt (Rocket); bấm Kích hoạt mở dialog kiểm tra điều kiện', async () => {

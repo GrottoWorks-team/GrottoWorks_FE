@@ -1,8 +1,8 @@
-// Kiểm kê vật tư cuối mùa (F-RES-22) — /community/stocktake (ban hành giáo) và
-// /material-officer/stocktake (MO). Một phiên chụp tồn hệ thống, MO/ban hành giáo
-// đếm thực tế, ban hành giáo duyệt (người duyệt phải khác người đếm) thì mới ghi
-// điều chỉnh thừa/thiếu vào sổ kho.
-import { useEffect, useMemo, useState } from 'react'
+// Kiểm kê vật tư cuối mùa (F-RES-22) — /community/stocktake (ban hành giáo).
+// Chỉ kho tổng giáo xứ được kiểm kê; khu vực/MO trả vật tư dư bằng phiếu trả vật tư.
+// Một phiên chụp tồn hệ thống, ban hành giáo đếm thực tế rồi duyệt (người duyệt phải
+// khác người đếm) thì mới ghi điều chỉnh thừa/thiếu vào sổ kho.
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertCircle, ClipboardCheck, Plus } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
@@ -18,7 +18,6 @@ import { formatQuantity, viDateTime } from '@/lib/format'
 import { useSeasons } from '@/features/season/api'
 import { useMaterials } from '@/features/materials/api'
 import { useSeasonContext } from '@/features/season/season-context'
-import { useAreas } from '@/features/areas/api'
 import {
   useAddStocktakeItem,
   useApproveStocktake,
@@ -55,31 +54,22 @@ function StatusBadge({ status }: { status: StocktakeStatus }) {
 
 function OpenDialog({
   seasonId,
-  isParish,
   onClose,
 }: {
   seasonId: string
-  isParish: boolean
   onClose: () => void
 }) {
   const { t } = useTranslation()
   const toast = useToast()
-  const { user } = useAuth()
   const open = useOpenStocktake()
-  const { data: areas = [] } = useAreas([seasonId])
-  const myAreas = useMemo(
-    () => (isParish ? areas : areas.filter((area) => !area.officerId || area.officerId === user?.id)),
-    [areas, isParish, user?.id],
-  )
 
-  const [workAreaId, setWorkAreaId] = useState('')
   const [note, setNote] = useState('')
 
   const submit = async () => {
     try {
       await open.mutateAsync({
         seasonId,
-        workAreaId: workAreaId || null,
+        workAreaId: null,
         note: note.trim() || null,
       })
       toast(t('features.stocktake.opened'))
@@ -108,20 +98,10 @@ function OpenDialog({
       <div className="space-y-4">
         <p className="text-xs text-muted-foreground">{t('features.stocktake.openHint')}</p>
         <div>
-          <Label htmlFor="stocktake-location">{t('features.stocktake.location')}</Label>
-          <select
-            id="stocktake-location"
-            className={SELECT_CLS}
-            value={workAreaId}
-            onChange={(event) => setWorkAreaId(event.target.value)}
-          >
-            {isParish && <option value="">{t('features.stocktake.parishWarehouse')}</option>}
-            {myAreas.map((area) => (
-              <option key={area.id} value={area.id}>
-                {area.name}
-              </option>
-            ))}
-          </select>
+          <Label>{t('features.stocktake.location')}</Label>
+          <p className="mt-1 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-foreground">
+            {t('features.stocktake.parishWarehouse')}
+          </p>
         </div>
         <div>
           <Label htmlFor="stocktake-note">{t('features.stocktake.note')}</Label>
@@ -520,8 +500,7 @@ export default function StocktakePage() {
   const rows = data?.data ?? []
   const info = data?.page ?? { page: 1, size: pageSize, totalItems: 0, totalPages: 1 }
   const isParish = user?.role === 'COMMUNITY'
-  const isOfficer = user?.role === 'MATERIAL_OFFICER'
-  const canCount = isParish || isOfficer
+  const canCount = isParish
 
   const onApprove = async (stocktake: StocktakeDto) => {
     // P1-1: whoever counted the stock must justify approving it themselves.
@@ -733,7 +712,7 @@ export default function StocktakePage() {
         )}
       </div>
 
-      {openOpen && seasonId && <OpenDialog seasonId={seasonId} isParish={isParish} onClose={() => setOpenOpen(false)} />}
+      {openOpen && seasonId && <OpenDialog seasonId={seasonId} onClose={() => setOpenOpen(false)} />}
       {counting && (
         <CountDialog
           stocktake={counting}

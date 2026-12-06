@@ -178,6 +178,7 @@ vi.mock('@/features/season/season-context', () => ({
     selectSeason: () => undefined,
     isPending: false,
   }),
+  useSeasonLocked: () => false,
 }))
 
 vi.mock('@/features/communities/api', () => ({

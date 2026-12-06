@@ -23,8 +23,9 @@ import {
   type InventoryBalanceDto,
 } from '../api'
 import { useSeasons } from '@/features/season/api'
-import { useSeasonContext } from '@/features/season/season-context'
+import { useSeasonContext, useSeasonLocked } from '@/features/season/season-context'
 import { useAreas } from '@/features/areas/api'
+import { useCommunities } from '@/features/communities/api'
 import { useAuth } from '@/lib/auth'
 import { formatVnd } from '@/lib/format'
 import { InventoryAdjustDialog } from './InventoryAdjustDialog'
@@ -43,6 +44,8 @@ export default function MaterialInventoryPage() {
   // Bộ lọc mùa: mặc định = mùa đang chọn trên header (đồng bộ với các trang role
   // khác); dropdown của trang vẫn cho đổi riêng — `''` = tất cả mùa.
   const { seasonId: headerSeasonId } = useSeasonContext()
+  // 05/12/2026: mùa đã chốt → BE chặn điều chỉnh kho và ghi vật tư tự mua.
+  const seasonLocked = useSeasonLocked()
   const [selectedSeason, setSelectedSeason] = useState(headerSeasonId ?? '')
   const [selectedWorkArea, setSelectedWorkArea] = useState('')
   const [selectedMaterial, setSelectedMaterial] = useState('')
@@ -67,6 +70,10 @@ export default function MaterialInventoryPage() {
   // Master data for filters
   const { data: seasons = [] } = useSeasons()
   const { data: areas = [] } = useAreas(selectedSeason ? [selectedSeason] : undefined)
+  // 03/12/2026: MO/trưởng khu cần biết khu thuộc giáo họ/cộng đoàn nào (trước đây chỉ thấy tên khu).
+  const { data: communities = [] } = useCommunities()
+  const communityNameOf = (id?: string | null) =>
+    (id ? communities.find((c) => c.id === id)?.name : '') ?? ''
   // 26/11/2026: MO chỉ thấy vật tư của khu mình phụ trách — không lộ khu của người khác.
   const { user } = useAuth()
   const myAreas = useMemo(
@@ -145,7 +152,8 @@ export default function MaterialInventoryPage() {
             <button
               type="button"
               onClick={() => setAdjustOpen(true)}
-              className="flex h-[38px] items-center gap-[7px] rounded-[11px] border border-[#DBE5D6] bg-white px-3 text-[12px] font-semibold text-[#2C463A] transition-colors hover:bg-[#F4F8F1]"
+              disabled={seasonLocked}
+              className="flex h-[38px] items-center gap-[7px] rounded-[11px] border border-[#DBE5D6] bg-white px-3 text-[12px] font-semibold text-[#2C463A] transition-colors hover:bg-[#F4F8F1] disabled:opacity-55"
             >
               <SlidersHorizontal className="size-[13px] text-[#3F7F5B]" aria-hidden />
               {t('features.inventory.adjustBtn')}
@@ -153,7 +161,7 @@ export default function MaterialInventoryPage() {
             <button
               type="button"
               onClick={() => setSelfPurchaseOpen(true)}
-              disabled={!selectedWorkArea}
+              disabled={!selectedWorkArea || seasonLocked}
               title={!selectedWorkArea ? t('features.selfPurchase.chooseAreaFirst') : undefined}
               className="flex h-[38px] items-center gap-[7px] rounded-[11px] bg-[#0A5C36] px-3 text-[12px] font-bold text-white shadow-[0px_6px_14px_#0A5C362E] transition-colors hover:bg-[#0D7344] disabled:opacity-55"
             >
@@ -226,6 +234,7 @@ export default function MaterialInventoryPage() {
                 {myAreas.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name?.trim() || t('features.areas.areaFallback', { id: a.id.slice(0, 8) })}
+                    {communityNameOf(a.communityId) ? ` · ${communityNameOf(a.communityId)}` : ''}
                   </option>
                 ))}
               </select>
@@ -329,6 +338,9 @@ export default function MaterialInventoryPage() {
                         <Layers className="size-[12px] shrink-0 text-[#A3B4A9]" aria-hidden />
                         <span className="min-w-0 truncate text-[11px] text-[#2C463A]">
                           {row.workAreaName || row.workAreaId}
+                          {communityNameOf(areas.find((a) => a.id === row.workAreaId)?.communityId)
+                            ? ` · ${communityNameOf(areas.find((a) => a.id === row.workAreaId)?.communityId)}`
+                            : ''}
                         </span>
                       </span>
                       <span className="flex min-w-0 flex-1 items-center gap-[7px]">

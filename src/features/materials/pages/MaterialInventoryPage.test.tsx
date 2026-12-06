@@ -102,6 +102,11 @@ vi.mock('@/features/season/api', () => ({
   })),
 }))
 
+// 03/12/2026: AreaDetailDialog dùng useCommunities để hiện tên cộng đoàn.
+vi.mock('@/features/communities/api', () => ({
+  useCommunities: vi.fn(() => ({ data: [] })),
+}))
+
 vi.mock('@/features/areas/api', () => ({
   useAreas: vi.fn(() => ({
     data: [{ id: 'area-1', name: 'Khu Hang Đá Bê-lem' }],

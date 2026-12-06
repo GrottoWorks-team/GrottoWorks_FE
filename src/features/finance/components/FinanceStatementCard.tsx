@@ -85,8 +85,17 @@ function StatementBody({ statement, canManage }: { statement: FinanceStatementDt
       </div>
 
       <div className="rounded-md border border-border bg-muted/20 px-3 py-1">
+        {(() => {
+          // 05/12/2026: tiền được cấp cho mùa (BE trả dòng `allocatedBudget`; bản công bố cũ dùng `estimatedBudget`).
+          const budget =
+            statement.lines.find((line) => line.key === 'allocatedBudget') ??
+            statement.lines.find((line) => line.key === 'estimatedBudget')
+          return budget ? (
+            <MoneyRow label={t('features.finance.statement.allocatedBudget')} value={budget.amount} tone="in" />
+          ) : null
+        })()}
         <MoneyRow label={t('features.finance.statement.moneyIn')} value={statement.moneyIn} tone="in" />
-        <MoneyRow label={t('features.finance.statement.purchaseCost')} value={statement.purchaseCost} tone="out" />
+        {/* 06/12/2026: yêu cầu bổ sung không gắn tiền — chi thực tế chỉ còn phiếu Ban phụ trách mua và vật tư tự mua. */}
         <MoneyRow label={t('features.finance.statement.selfPurchaseCost')} value={statement.selfPurchaseCost} tone="out" />
         <MoneyRow
           label={t('features.finance.statement.parishPurchaseCost')}
@@ -94,17 +103,6 @@ function StatementBody({ statement, canManage }: { statement: FinanceStatementDt
           tone="out"
         />
         <MoneyRow label={t('features.finance.statement.netAmount')} value={statement.netAmount} tone="net" />
-      </div>
-
-      {/* P1-5: số dư quỹ thật (từ sổ quỹ) — khác với “còn lại” theo chứng từ giao hàng ở trên. */}
-      <div className="rounded-md border border-border bg-muted/20 px-3 py-1">
-        <MoneyRow label={t('features.finance.statement.fundIncome')} value={statement.fundIncome} tone="in" />
-        <MoneyRow label={t('features.finance.statement.fundExpense')} value={statement.fundExpense} tone="out" />
-        <MoneyRow
-          label={t('features.finance.statement.fundBalance')}
-          value={statement.fundBalance}
-          tone="net"
-        />
       </div>
 
       {canManage ? (

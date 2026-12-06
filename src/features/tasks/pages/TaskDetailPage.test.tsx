@@ -11,6 +11,12 @@ let readyCalls: { taskId: string; version?: number }[] = []
 // 26/11/2026: POST /tasks/{id}/start — nút "Bắt đầu làm" cho trưởng khu.
 let startCalls: { taskId: string; version?: number }[] = []
 let currentUserId = 'u1'
+// 06/12/2026: card “Báo cáo vật tư” phụ thuộc người tạo việc / trưởng nhóm nhiệm vụ / báo cáo đã nộp.
+let taskCreatedByUserId: string | undefined = undefined
+let taskType: string | undefined = undefined
+let teamLeaderAssignmentId: string | undefined = undefined
+let assignmentsMock: Array<{ id: string; volunteerId: string; status: string; version: number }> = []
+let materialReportsMock: Array<Record<string, unknown>> = []
 let applicationsMock: Array<{
   id: string
   taskId: string
@@ -41,6 +47,9 @@ vi.mock('../api', () => ({
       volunteersNeeded: 2,
       estimateHours: 4,
       version: 3,
+      createdByUserId: taskCreatedByUserId,
+      taskType,
+      teamLeaderAssignmentId,
     },
     isPending: false,
   }),
@@ -67,7 +76,7 @@ vi.mock('../api', () => ({
   useRequestTaskRevision: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useTaskProgress: () => ({ data: [], isPending: false }),
   useTaskReviewPackage: () => ({ data: undefined, isPending: false }),
-  useTaskAssignments: () => ({ data: [], isPending: false }),
+  useTaskAssignments: () => ({ data: assignmentsMock, isPending: false }),
   useTaskApplications: () => ({ data: applicationsMock, isPending: false }),
   // 12/11/2026: điều kiện bắt đầu việc — test này không quan tâm panel đó.
   useTaskStartEligibility: () => ({ data: undefined, isPending: false }),
@@ -95,6 +104,13 @@ vi.mock('@/features/areas/api', () => ({
     data: [{ id: 'a1', name: 'Hang đá Bê-lem', leaderId: 'u1' }],
     isPending: false,
   }),
+}))
+
+// Báo cáo vật tư của việc (`GET /tasks/{id}/material-reports`) — quyết định card nộp/nộp lại.
+vi.mock('@/features/materialReports/api', () => ({
+  useTaskMaterialReports: () => ({ data: materialReportsMock, isPending: false }),
+  useSubmitMaterialReport: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useTaskAllocationLines: () => ({ data: [], isPending: false }),
 }))
 
 // BE chỉ cho LEADER phụ trách khu vực thao tác (403 WORK_AREA_ACCESS_DENIED).
@@ -146,6 +162,11 @@ beforeEach(() => {
   currentUserId = 'u1'
   applicationsMock = []
   approvedApplications = []
+  taskCreatedByUserId = undefined
+  taskType = undefined
+  teamLeaderAssignmentId = undefined
+  assignmentsMock = []
+  materialReportsMock = []
 })
 
 function renderDetail(path: string, route: string) {
@@ -163,21 +184,22 @@ function renderDetail(path: string, route: string) {
   )
 }
 
-test('việc OPEN: bấm "Phát hành việc" → gọi POST /tasks/{id}/ready với version thật', async () => {
+test('việc OPEN: bấm "Bắt đầu làm" → gọi POST /tasks/{id}/start với version thật (bỏ phát hành việc)', async () => {
   renderDetail('/leader/tasks/t6', '/leader/tasks/:id')
   expect(await screen.findByText('Gắn bạt che mưa phía sau hang')).toBeDefined()
+  expect(screen.queryByRole('button', { name: 'Phát hành việc' })).toBeNull()
 
-  await userEvent.click(screen.getByRole('button', { name: 'Phát hành việc' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Bắt đầu làm' }))
 
-  expect(readyCalls).toEqual([{ taskId: 't6', version: 3 }])
+  expect(startCalls).toEqual([{ taskId: 't6', version: 3 }])
 })
 
-test('không còn nút chuyển trạng thái chưa có API (Bắt đầu / Mở lại)', async () => {
+test('không còn nút chuyển trạng thái chưa có API (Phát hành việc / Mở lại)', async () => {
   renderDetail('/leader/tasks/t6', '/leader/tasks/:id')
   expect(await screen.findByText('Gắn bạt che mưa phía sau hang')).toBeDefined()
 
   expect(screen.queryByRole('button', { name: 'Mở lại' })).toBeNull()
-  expect(screen.queryByRole('button', { name: 'Bắt đầu làm' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Phát hành việc' })).toBeNull()
 })
 
 test('việc đã phát hành (NOT_STARTED): bấm "Bắt đầu làm" → gọi POST /tasks/{id}/start với version thật', async () => {
@@ -197,6 +219,48 @@ test('hiện vật tư MO đã cấp cho việc', async () => {
   expect(screen.getByText('Đã cấp')).toBeDefined()
   expect(screen.getByText('Bóng đèn LED 9W')).toBeDefined()
   expect(screen.getByText('×5')).toBeDefined()
+})
+
+test('việc đã xong + đã chỉ định trưởng nhóm (TNV): trưởng khu TẠO việc vẫn nộp được báo cáo vật tư', async () => {
+  // 06/12/2026 (BUG): trưởng nhóm nhiệm vụ là TNV nên không vào web được; nếu chỉ so với trưởng nhóm
+  // thì card báo cáo biến mất với đúng người tạo việc — trong khi BE vẫn cho người tạo việc nộp.
+  backendStatus = 'COMPLETED'
+  taskCreatedByUserId = 'u1'
+  teamLeaderAssignmentId = 'as1'
+  assignmentsMock = [{ id: 'as1', volunteerId: 'v1', status: 'ACCEPTED', version: 1 }]
+
+  renderDetail('/leader/tasks/t6', '/leader/tasks/:id')
+  expect(await screen.findByText('Gắn bạt che mưa phía sau hang')).toBeDefined()
+
+  expect(screen.getByRole('button', { name: 'Báo cáo vật tư' })).toBeDefined()
+})
+
+test('báo cáo bị MO trả lại: người tạo việc nộp lại được dù đã có trưởng nhóm nhiệm vụ', async () => {
+  backendStatus = 'COMPLETED'
+  taskCreatedByUserId = 'u1'
+  teamLeaderAssignmentId = 'as1'
+  assignmentsMock = [{ id: 'as1', volunteerId: 'v1', status: 'ACCEPTED', version: 1 }]
+  materialReportsMock = [
+    {
+      id: 'r1',
+      taskId: 't6',
+      taskName: 'Gắn bạt che mưa phía sau hang',
+      taskType: 'WORK',
+      workAreaId: 'a1',
+      reportedBy: 'u1',
+      status: 'REVISION_REQUIRED',
+      revisionReason: 'Số dư không khớp phiếu cấp',
+      reportedAt: '2026-12-05T10:00:00+00:00',
+      items: [],
+      version: 2,
+    },
+  ]
+
+  renderDetail('/leader/tasks/t6', '/leader/tasks/:id')
+  expect(await screen.findByText('Gắn bạt che mưa phía sau hang')).toBeDefined()
+
+  expect(screen.getByText('Lý do trả lại: Số dư không khớp phiếu cấp')).toBeDefined()
+  expect(screen.getByRole('button', { name: 'Nộp lại báo cáo' })).toBeDefined()
 })
 
 test('mount dưới /community/*: không có nút thao tác', async () => {

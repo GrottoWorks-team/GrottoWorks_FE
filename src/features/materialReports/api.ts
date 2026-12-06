@@ -26,10 +26,13 @@ export interface TaskMaterialReportDto {
   id: string
   taskId: string
   taskName: string
+  /** 03/12/2026: WORK | PURCHASE | CORRECTIVE | DISMANTLE — để MO phân biệt báo cáo việc thường vs việc thu dọn. */
+  taskType?: 'WORK' | 'PURCHASE' | 'CORRECTIVE' | 'DISMANTLE' | string
   workAreaId: string
   reportedBy: string
   verifiedBy?: string | null
-  status: 'PENDING' | 'VERIFIED' | 'REVISION_REQUIRED' | string
+  /** BE trả enum `SUBMITTED`/`VERIFIED`/`REVISION_REQUIRED`; giữ `PENDING` cho dữ liệu cũ. */
+  status: 'SUBMITTED' | 'VERIFIED' | 'REVISION_REQUIRED' | 'PENDING' | string
   note?: string | null
   revisionReason?: string | null
   reportedAt: string
@@ -40,6 +43,35 @@ export interface TaskMaterialReportDto {
 
 export const materialReportKeys = {
   byTask: (taskId: string) => ['material-reports', taskId] as const,
+  linesByTask: (taskId: string) => ['material-report-lines', taskId] as const,
+}
+
+/** Một dòng cấp phát của việc (`GET /tasks/{id}/material-allocations`). */
+export interface TaskAllocationLineDto {
+  materialAllocationItemId: string
+  materialId: string
+  materialCode: string
+  materialName: string
+  unit: string
+  allocatedQuantity: number
+}
+
+/**
+ * Dòng vật tư phải khai trong báo cáo của một việc (05/12/2026).
+ * BE trả đúng các dòng cấp cho việc đó — riêng việc **thu dọn cuối mùa** thì trả toàn bộ vật tư đã phân cho công
+ * trình (mọi nhiệm vụ của khu) trừ dòng đã có trong báo cáo khác (06/12/2026), nên client không tự lọc lại.
+ */
+export function useTaskAllocationLines(taskId?: string, enabled = true) {
+  return useQuery({
+    queryKey: materialReportKeys.linesByTask(taskId ?? ''),
+    queryFn: async () => {
+      const res = await api<TaskAllocationLineDto[] | { data?: TaskAllocationLineDto[] }>(
+        `/api/v1/tasks/${taskId}/material-allocations`,
+      )
+      return Array.isArray(res) ? res : (res.data ?? [])
+    },
+    enabled: Boolean(taskId) && enabled,
+  })
 }
 
 export function useTaskMaterialReports(taskId?: string) {
@@ -66,6 +98,8 @@ function useMaterialReportMutation<TVars, TResult>(fn: (vars: TVars) => Promise<
       }
       void qc.invalidateQueries({ queryKey: ['material-reports'] })
       void qc.invalidateQueries({ queryKey: ['inventory'] })
+      // 03/12/2026: báo cáo vật tư mở khoá nút nghiệm thu việc thu dọn → làm mới chi tiết việc.
+      void qc.invalidateQueries({ queryKey: ['tasks'] })
     },
   })
 }

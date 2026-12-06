@@ -158,6 +158,17 @@ export function useSeasonContext(): SeasonContextValue {
   return useContext(SeasonContext) ?? EMPTY
 }
 
+/**
+ * 05/12/2026: mùa đã chốt (COMPLETED) hoặc lưu trữ (ARCHIVED) là chỉ đọc — BE trả
+ * `SEASON_CLOSED`/`SEASON_READ_ONLY` cho mọi API tạo/sửa. UI phải ẩn/ disable nút ghi.
+ * Truyền `seasonId` khi trang tự chọn mùa (vd. PARISH không dùng khung chọn mùa header).
+ */
+export function useSeasonLocked(seasonId?: string): boolean {
+  const { seasons, seasonId: contextSeasonId } = useSeasonContext()
+  const target = seasons.find((season) => season.id === (seasonId ?? contextSeasonId))
+  return Boolean(target && (target.status === 'COMPLETED' || target.status === 'ARCHIVED'))
+}
+
 /** Khung chọn mùa đặt trên header — hiện cho Ban hành giáo / Trưởng khu / Vật tư. */
 export function SeasonSelect() {
   const { t } = useTranslation()

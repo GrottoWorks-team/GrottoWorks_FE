@@ -57,8 +57,8 @@ export const NAV: Record<Role, NavGroup[]> = {
         { label: 'nav.community.donations', to: '/community/donations', icon: 'gift' },
         // 26/11/2026: trang đối chiếu tiền (mua vật tư / quyên góp / vật tư tự mua).
         { label: 'nav.community.finance', to: '/community/finance', icon: 'reports' },
-        // 01/12/2026 (P1-5): sổ quỹ thực thu/chi có chứng từ.
-        { label: 'nav.community.fundLedger', to: '/community/fund-ledger', icon: 'wallet' },
+        // 03/12/2026: catalog model 3D chuyển cho ban hành giáo (BE PARISH).
+        { label: 'nav.community.templates', to: '/community/templates', icon: 'boxes' },
       ],
     },
     {
@@ -88,7 +88,6 @@ export const NAV: Record<Role, NavGroup[]> = {
         { label: 'nav.leader.timesheets', to: '/leader/timesheets', icon: 'clock' },
         { label: 'nav.leader.checklist', to: '/leader/checklist', icon: 'checklist' },
         { label: 'nav.leader.finance', to: '/leader/finance', icon: 'reports' },
-        { label: 'nav.leader.fundLedger', to: '/leader/fund-ledger', icon: 'wallet' },
         {
           label: 'nav.leader.notifications',
           to: '/leader/notifications',
@@ -107,7 +106,7 @@ export const NAV: Record<Role, NavGroup[]> = {
         { label: 'nav.material-officer.inventory', to: '/material-officer/inventory', icon: 'boxes' },
         { label: 'nav.material-officer.distributions', to: '/material-officer/distributions', icon: 'boxes' },
         { label: 'nav.material-officer.returns', to: '/material-officer/returns', icon: 'boxes' },
-        { label: 'nav.material-officer.stocktake', to: '/material-officer/stocktake', icon: 'checklist' },
+
         { label: 'nav.material-officer.material-reports', to: '/material-officer/material-reports', icon: 'checklist' },
         { label: 'nav.material-officer.support-materials', to: '/material-officer/support-materials', icon: 'lifebuoy' },
         { label: 'nav.material-officer.support', to: '/material-officer/support', icon: 'lifebuoy' },
@@ -126,12 +125,10 @@ export const NAV: Record<Role, NavGroup[]> = {
           icon: 'cart',
           badge: 'purchases',
         },
-        { label: 'nav.material-officer.purchases-confirm', to: '/material-officer/purchases-confirm', icon: 'confirm' },
         { label: 'nav.material-officer.donations', to: '/material-officer/donations', icon: 'gift' },
         { label: 'nav.material-officer.borrowed', to: '/material-officer/borrowed', icon: 'borrowed' },
         { label: 'nav.material-officer.allocations', to: '/material-officer/allocations', icon: 'boxes' },
         { label: 'nav.material-officer.finance', to: '/material-officer/finance', icon: 'reports' },
-        { label: 'nav.material-officer.fundLedger', to: '/material-officer/fund-ledger', icon: 'wallet' },
         {
           label: 'nav.material-officer.notifications',
           to: '/material-officer/notifications',

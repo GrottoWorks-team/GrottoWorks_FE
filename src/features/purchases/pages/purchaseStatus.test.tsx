@@ -49,6 +49,7 @@ const seasonCtx = { seasonId: 'season-9', season: null, seasons: [], selectSeaso
 
 vi.mock('@/features/season/season-context', () => ({
   useSeasonContext: () => seasonCtx,
+  useSeasonLocked: () => false,
   SeasonSelect: () => null,
 }))
 
@@ -73,11 +74,6 @@ vi.mock('../api', async () => {
     },
     useSendForApproval: () => ({ mutateAsync: sendMutate, isPending: false }),
     useUpdatePurchaseRequest: () => ({ mutateAsync: vi.fn(), isPending: false }),
-    useCreatePurchaseTask: () => ({ mutateAsync: vi.fn(), isPending: false }),
-    useConfirmPurchaseDelivery: () => ({ mutateAsync: vi.fn(), isPending: false }),
-    useRequestPurchaseInfo: () => ({ mutateAsync: vi.fn(), isPending: false }),
-    useApproveCostOverrun: () => ({ mutateAsync: vi.fn(), isPending: false }),
-    openPurchaseReceipt: vi.fn(),
   }
 })
 

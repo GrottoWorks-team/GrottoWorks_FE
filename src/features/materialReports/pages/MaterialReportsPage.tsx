@@ -28,6 +28,7 @@ const TEXTAREA_CLS =
 const TH = 'whitespace-nowrap font-mono text-[9px] font-semibold uppercase tracking-[1px] text-[#8C9F94]'
 
 const PILL: Record<string, string> = {
+  SUBMITTED: 'border-[#EDD9A6] bg-[#FCF3DE] text-[#9A6A0C]',
   PENDING: 'border-[#EDD9A6] bg-[#FCF3DE] text-[#9A6A0C]',
   VERIFIED: 'border-[#CBE3D2] bg-[#E9F4EC] text-[#1B6B45]',
   REVISION_REQUIRED: 'border-[#EFCFC7] bg-[#FBEDEA] text-[#A33F37]',
@@ -62,12 +63,18 @@ export default function MaterialReportsPage() {
 
   const tasks = taskQueries.flatMap((query) => query.data ?? [])
 
-  // BE chỉ cho ghi báo cáo vật tư khi task đã COMPLETED (BR-44) → chỉ gọi
-  // /tasks/{id}/material-reports cho các task đó thay vì toàn bộ task của khu.
-  const completedTasks = tasks.filter((task) => task.backendStatus === 'COMPLETED')
+  // 03/12/2026: lấy báo cáo cho mọi task có thể đã nộp (COMPLETED/SUBMITTED/REVISION_REQUIRED/CANCELLED)
+  // để báo cáo đã duyệt / bị trả lại không biến mất khỏi màn MO.
+  const reportableTasks = tasks.filter(
+    (task) =>
+      task.backendStatus === 'COMPLETED' ||
+      task.backendStatus === 'SUBMITTED' ||
+      task.backendStatus === 'REVISION_REQUIRED' ||
+      task.backendStatus === 'CANCELLED',
+  )
 
   const reportQueries = useQueries({
-    queries: completedTasks.map((task) => ({
+    queries: reportableTasks.map((task) => ({
       queryKey: ['material-reports', task.id],
       queryFn: async () => {
         const res = await api<TaskMaterialReportDto[] | { data?: TaskMaterialReportDto[] }>(
@@ -83,6 +90,14 @@ export default function MaterialReportsPage() {
     .flatMap((query) => query.data ?? [])
     .sort((a, b) => b.reportedAt.localeCompare(a.reportedAt))
   const loading = taskQueries.some((q) => q.isPending) || reportQueries.some((q) => q.isPending)
+
+  // 03/12/2026: lọc theo trạng thái để MO xem được cả báo cáo đã duyệt và bị trả lại.
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'SUBMITTED' | 'VERIFIED' | 'REVISION_REQUIRED'>('ALL')
+  const visibleRows = rows.filter((row) => {
+    if (statusFilter === 'ALL') return true
+    if (statusFilter === 'SUBMITTED') return row.status === 'SUBMITTED' || row.status === 'PENDING'
+    return row.status === statusFilter
+  })
 
   const verify = useVerifyMaterialReport()
   const requestRevision = useRequestMaterialReportRevision()
@@ -152,6 +167,22 @@ export default function MaterialReportsPage() {
     return label === key ? status : label
   }
 
+  // 03/12/2026: hiện loại việc để MO không nhầm báo cáo việc thường với việc thu dọn (DISMANTLE).
+  const typeLabel = (taskType?: string) => {
+    switch (taskType) {
+      case 'DISMANTLE':
+        return t('features.tasks.typeDismantle')
+      case 'PURCHASE':
+        return t('features.tasks.typePurchase')
+      case 'CORRECTIVE':
+        return t('features.tasks.typeCorrective')
+      case 'WORK':
+        return t('features.tasks.taskTypeWork', { defaultValue: 'Việc trong khu' })
+      default:
+        return null
+    }
+  }
+
   return (
     <div>
       <PageHeader title={t('features.materialReports.title')} sub={t('features.materialReports.sub')} />
@@ -166,6 +197,28 @@ export default function MaterialReportsPage() {
           </span>
         </div>
         <div className="h-px w-full bg-[#ECF1E9]" />
+        <div className="flex w-full flex-wrap items-center gap-[6px] px-4 py-[10px]">
+          {([
+            ['ALL', t('features.materialReports.filterAll', { defaultValue: 'Tất cả' })],
+            ['SUBMITTED', t('status.SUBMITTED')],
+            ['VERIFIED', t('status.VERIFIED')],
+            ['REVISION_REQUIRED', t('status.REVISION_REQUIRED')],
+          ] as const).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setStatusFilter(value)}
+              className={cn(
+                'rounded-full border px-[10px] py-[4px] text-[10px] font-semibold transition-colors',
+                statusFilter === value
+                  ? 'border-[#0A5C36] bg-[#0A5C36] text-white'
+                  : 'border-[#E3EAE0] bg-white text-[#5C7468] hover:bg-[#F4F8F1]',
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <div className="flex w-full items-center gap-3 bg-[#F7F9F5] px-4 py-[10px]">
           <span className={cn(TH, 'min-w-0 flex-1')}>{t('features.materialReports.colTask', { defaultValue: 'Nhiệm vụ' })}</span>
           <span className={cn(TH, 'w-[120px] shrink-0')}>{t('features.materialReports.reportedAt')}</span>
@@ -176,7 +229,7 @@ export default function MaterialReportsPage() {
 
         {loading ? (
           <p className="py-10 text-center font-mono text-xs text-[#8AA298]">{t('common.loading')}</p>
-        ) : rows.length === 0 ? (
+        ) : visibleRows.length === 0 ? (
           <div className="flex flex-col items-center gap-[9px] px-4 py-12 text-center">
             <ClipboardCheck className="size-6 text-[#C2D0C4]" aria-hidden />
             <span className="text-[12px] font-semibold text-[#7C9287]">{t('features.materialReports.empty')}</span>
@@ -186,13 +239,27 @@ export default function MaterialReportsPage() {
           </div>
         ) : (
           <ul className="flex w-full flex-col">
-            {rows.map((row) => (
+            {visibleRows.map((row) => (
               <li
                 key={row.id}
                 className="flex w-full items-center gap-3 border-b border-[#F0F4EC] px-4 py-[11px] last:border-0"
               >
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-[11.5px] font-bold text-[#0B2E1F]">{row.taskName}</span>
+                <span className="flex min-w-0 flex-1 flex-col gap-[2px]">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="truncate text-[11.5px] font-bold text-[#0B2E1F]">{row.taskName}</span>
+                    {typeLabel(row.taskType) && (
+                      <span
+                        className={cn(
+                          'shrink-0 rounded-full border px-2 py-[2px] font-mono text-[8.5px] font-semibold uppercase tracking-[0.6px]',
+                          row.taskType === 'DISMANTLE'
+                            ? 'border-[#EDD9A6] bg-[#FCF3DE] text-[#9A6A0C]'
+                            : 'border-[#E7EEE3] bg-[#F7F9F5] text-[#6B8175]',
+                        )}
+                      >
+                        {typeLabel(row.taskType)}
+                      </span>
+                    )}
+                  </span>
                   <span className="truncate font-mono text-[9px] text-[#A3B4A9]">{row.areaName}</span>
                 </span>
                 <span className="w-[120px] shrink-0 font-mono text-[9.5px] text-[#7C9287]">
@@ -212,7 +279,8 @@ export default function MaterialReportsPage() {
                   </span>
                 </span>
                 <span className="flex w-[150px] shrink-0 items-center justify-end gap-[5px]">
-                  {row.status === 'PENDING' ? (
+                  {/* 03/12/2026: BE trả `SUBMITTED` (không phải `PENDING`) — trước đây MO không thấy nút nghiệm thu. */}
+                  {row.status === 'SUBMITTED' || row.status === 'PENDING' ? (
                     <>
                       <button
                         type="button"

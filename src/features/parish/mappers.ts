@@ -39,6 +39,7 @@ export function toSeason(dto: SeasonDto): Season {
     startDate: dto.startDate,
     endDate: dto.endDate,
     status: dto.status,
+    phase: dto.phase ?? 'EXECUTION',
     budget: dto.estimatedBudget ?? 0,
     description: opt(dto.description),
     // BE không có cộng đoàn trên mùa (quan hệ nằm ở WorkArea.CommunityId) → không

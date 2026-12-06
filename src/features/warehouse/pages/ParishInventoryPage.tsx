@@ -15,7 +15,7 @@ import { useAuth } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 import { formatQuantity, formatVnd, viDateTime } from '@/lib/format'
 import { useSeasons } from '@/features/season/api'
-import { useSeasonContext } from '@/features/season/season-context'
+import { useSeasonContext, useSeasonLocked } from '@/features/season/season-context'
 import { useMaterialCatalog } from '@/features/materials/api'
 import type { Season } from '@/types'
 import {
@@ -447,6 +447,8 @@ export default function ParishInventoryPage() {
   const catalog = catalogResult?.data ?? []
 
   const [seasonId, setSeasonId] = useState(headerSeasonId ?? seasons[0]?.id ?? '')
+  // 05/12/2026: mùa đã chốt → BE chặn tồn đầu kỳ/điều chỉnh/phiếu mua kho tổng.
+  const seasonLocked = useSeasonLocked(seasonId)
   const [materialId, setMaterialId] = useState('')
 
   const [openingOpen, setOpeningOpen] = useState(false)
@@ -533,6 +535,7 @@ export default function ParishInventoryPage() {
               <button
                 type="button"
                 onClick={() => setAdjustOpen(true)}
+                disabled={seasonLocked}
                 className="flex h-[38px] items-center gap-[7px] rounded-[11px] border border-[#DBE5D6] bg-white px-3 transition-colors hover:bg-[#F4F8F1]"
               >
                 <SlidersHorizontal className="size-[13px] text-[#3F7F5B]" aria-hidden />
@@ -541,6 +544,7 @@ export default function ParishInventoryPage() {
               <button
                 type="button"
                 onClick={() => setOpeningOpen(true)}
+                disabled={seasonLocked}
                 className="flex h-[38px] items-center gap-[7px] rounded-[11px] border border-[#DBE5D6] bg-white px-3 transition-colors hover:bg-[#F4F8F1]"
               >
                 <Plus className="size-[13px] text-[#3F7F5B]" aria-hidden />
@@ -549,6 +553,7 @@ export default function ParishInventoryPage() {
               <button
                 type="button"
                 onClick={() => setPurchaseOpen(true)}
+                disabled={seasonLocked}
                 className="flex h-[38px] items-center gap-[7px] rounded-[11px] bg-[#0A5C36] px-[13px] shadow-[0px_6px_14px_#0A5C362E] transition-colors hover:bg-[#0D7344]"
               >
                 <ShoppingCart className="size-[13px] text-[#F2D07A]" aria-hidden />
@@ -713,7 +718,7 @@ export default function ParishInventoryPage() {
                     {t('features.warehouse.purchaseInvoiceHint', { defaultValue: 'Bắt buộc đính kèm ảnh hoá đơn' })}
                   </span>
                 </span>
-                {canWrite && seasonId && (
+                {canWrite && seasonId && !seasonLocked && (
                   <button
                     type="button"
                     onClick={() => setPurchaseOpen(true)}

@@ -23,7 +23,7 @@ export function PageHeader({
   className?: string
 }) {
   return (
-    <div className={cn('mb-[16px] flex flex-row items-center justify-between gap-[20px]', className)}>
+    <div className={cn('mb-[16px] flex flex-row flex-wrap items-center justify-between gap-[20px]', className)}>
       <div className="flex min-w-0 flex-1 flex-col gap-[4px]">
         <h1 className="text-[25px] font-extrabold leading-[29px] tracking-[-0.7px] text-[#0B2E1F]">{title}</h1>
         {finding ? (
@@ -34,7 +34,9 @@ export function PageHeader({
         ) : null}
         {children}
       </div>
-      {actions ? <div className="flex shrink-0 flex-row items-center gap-[8px]">{actions}</div> : null}
+      {actions ? (
+        <div className="flex shrink-0 flex-row flex-wrap items-center justify-end gap-[8px]">{actions}</div>
+      ) : null}
     </div>
   )
 }

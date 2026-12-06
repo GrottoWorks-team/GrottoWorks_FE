@@ -57,7 +57,7 @@ test('điền đủ thông tin → báo chức năng đang chờ BE, không hi�
   await waitFor(() =>
     expect(
       screen.getByText(
-        'Chức năng đăng ký đồng hành đang chờ BE bổ sung API — vui lòng liên hệ ban hành giáo.',
+        'Chức năng đăng ký đồng hành chưa mở — vui lòng liên hệ ban hành giáo để được hướng dẫn.',
       ),
     ).toBeDefined(),
   )

@@ -23,6 +23,7 @@ import { useTasks } from '@/features/tasks/api'
 import { useTimesheets } from '@/features/timesheets/api'
 import { useUsers } from '@/features/users/api'
 import { viDate } from '@/lib/format'
+import { Money } from '@/components/ui/money'
 import type { Donation, Task, Timesheet } from '@/types'
 
 export default function VolunteerDetailPage() {
@@ -65,7 +66,7 @@ export default function VolunteerDetailPage() {
     () => [
       { key: 'material', header: t('features.volunteers.material'), render: (d: Donation) => d.items.map((i) => i.materialName).join(', ') || '—' },
       { key: 'promisedQty', header: t('features.volunteers.qty'), align: 'right' as const, render: (d: Donation) => <span className="tabular">{d.type === 'MATERIAL' ? d.items.reduce((s, i) => s + i.pledgedQuantity, 0) : '—'}</span> },
-      { key: 'monetary', header: t('features.volunteers.amount'), align: 'right' as const, render: (d: Donation) => <span className="tabular">{d.pledgedAmount ? d.pledgedAmount.toLocaleString() : '—'}</span> },
+      { key: 'monetary', header: t('features.volunteers.amount'), align: 'right' as const, render: (d: Donation) => <span className="tabular">{d.pledgedAmount ? <Money value={d.pledgedAmount} /> : '—'}</span> },
       { key: 'status', header: t('common.status'), render: (d: Donation) => <StatusTag status={d.status} /> },
     ],
     [t],

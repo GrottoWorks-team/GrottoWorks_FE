@@ -38,6 +38,7 @@ describe('toSeason', () => {
     expect(s).toEqual({
       id: 's1', parishId: 'p1', name: 'Mùa Giáng sinh 2026', year: 2026,
       startDate: '2026-10-01', endDate: '2027-01-15', status: 'PLANNING',
+      phase: 'EXECUTION',
       budget: 0, description: undefined,
       version: undefined, createdAt: '2026-10-01T00:00:00Z', settledAt: null,
     })

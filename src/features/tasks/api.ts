@@ -35,6 +35,9 @@ export interface TaskDto {
   version: number
   createdAt: string
   updatedAt?: string | null
+  /** 03/12/2026: leader tạo việc — chỉ người này được nộp báo cáo vật tư. */
+  createdByUserId?: string
+  startedByUserId?: string | null
   /** Assignment được chỉ định làm trưởng nhóm của task (BE `PUT /tasks/{id}/team-leader`). */
   teamLeaderAssignmentId?: string | null
   /** `GET /tasks/{id}` trả kèm yêu cầu kỹ năng (danh sách rỗng nếu chưa gắn). */
@@ -116,6 +119,7 @@ export function mapTaskDtoToTask(dto: TaskDto): Task {
     workInstructions: dto.workInstructions || undefined,
     version: dto.version,
     teamLeaderAssignmentId: dto.teamLeaderAssignmentId ?? null,
+    createdByUserId: dto.createdByUserId,
   }
 }
 

@@ -2,16 +2,18 @@
 // MO nhập người đã trả tiền, nhà cung cấp, ngày, từng dòng vật tư + đơn giá và
 // BẮT BUỘC đính ảnh hoá đơn. Ảnh được đọc thử bằng OCR (lib/invoiceOcr) để gợi ý
 // nhà cung cấp / ngày / tổng tiền — người dùng vẫn kiểm tra lại trước khi lưu.
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FileImage, Loader2, Plus, ScanLine, Trash2 } from 'lucide-react'
 import { Dialog } from '@/components/ui/dialog'
+import { ImageUploadDialog } from '@/components/shared/ImageUploadDialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/components/ui/toast'
 import { formatVnd } from '@/lib/format'
+import { Money, MoneyInput } from '@/components/ui/money'
 import { MAX_PAGE_SIZE } from '@/lib/paging'
 import { uploadFileViaGateway } from '@/features/files/api'
 import { OcrUnavailableError, readInvoice } from '@/lib/invoiceOcr'
@@ -57,7 +59,7 @@ export function SelfPurchaseDialog({
   const [uploading, setUploading] = useState(false)
   const [scanning, setScanning] = useState(false)
   const [scanHint, setScanHint] = useState<string | null>(null)
-  const fileRef = useRef<HTMLInputElement>(null)
+  const [receiptOpen, setReceiptOpen] = useState(false)
 
   const total = lines.reduce((sum, line) => sum + Number(line.quantity || 0) * Number(line.unitPrice || 0), 0)
 
@@ -162,21 +164,20 @@ export function SelfPurchaseDialog({
         <div className="space-y-2">
           <Label>{t('features.selfPurchase.invoices')}</Label>
           <div className="flex flex-wrap items-center gap-2">
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={(event) => {
-                const file = event.target.files?.[0]
-                event.target.value = ''
-                if (file) void onInvoicePicked(file)
-              }}
-            />
-            <Button variant="outline" size="sm" disabled={uploading} onClick={() => fileRef.current?.click()}>
+            <Button variant="outline" size="sm" disabled={uploading} onClick={() => setReceiptOpen(true)}>
               {uploading ? <Loader2 className="size-4 animate-spin" /> : <FileImage className="size-4" />}
               {t('features.selfPurchase.uploadInvoice')}
             </Button>
+            <ImageUploadDialog
+              open={receiptOpen}
+              title={t('features.selfPurchase.uploadInvoice')}
+              busy={uploading}
+              onClose={() => setReceiptOpen(false)}
+              onConfirm={async (file) => {
+                await onInvoicePicked(file)
+                setReceiptOpen(false)
+              }}
+            />
             {scanning ? (
               <span className="flex items-center gap-1 text-xs text-muted-foreground">
                 <ScanLine className="size-3.5" /> {t('features.selfPurchase.scanning')}
@@ -276,17 +277,15 @@ export function SelfPurchaseDialog({
                         {selected ? <span className="text-[11px] text-muted-foreground">{selected.unit}</span> : null}
                       </td>
                       <td className="px-3 py-2 text-right">
-                        <Input
-                          className="h-8 w-28 text-right"
-                          type="number"
-                          min="0"
-                          step="1"
+                        <MoneyInput
+                          ariaLabel={t('features.selfPurchase.unitPrice')}
                           value={line.unitPrice}
-                          onChange={(event) => updateLine(index, { unitPrice: event.target.value })}
+                          onChange={(raw) => updateLine(index, { unitPrice: raw })}
+                          className="h-8 w-28"
                         />
                       </td>
                       <td className="tabular px-3 py-2 text-right text-sm">
-                        {formatVnd(Number(line.quantity || 0) * Number(line.unitPrice || 0))}
+                        <Money value={Number(line.quantity || 0) * Number(line.unitPrice || 0)} />
                       </td>
                       <td className="px-2 py-2">
                         <Button

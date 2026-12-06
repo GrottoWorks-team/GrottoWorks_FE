@@ -376,7 +376,8 @@ export default function ParishReturnPage() {
         title={t('features.returns.title')}
         sub={t('features.returns.sub')}
         actions={
-          (isParish || isOfficer) && seasonId ? (
+          // 03/12/2026: phiếu trả vật tư là chức năng của thủ kho; ban hành giáo chỉ xác nhận nhận hàng.
+  isOfficer && seasonId ? (
             <Button onClick={() => setCreateOpen(true)} className="flex items-center gap-2">
               <Undo2 className="size-4" />
               {t('features.returns.create')}
@@ -480,7 +481,7 @@ export default function ParishReturnPage() {
                             {t('features.returns.receive')}
                           </Button>
                         )}
-                        {(isParish || isOfficer) && parishReturn.status === 'IN_TRANSIT' && (
+                        {isOfficer && parishReturn.status === 'IN_TRANSIT' && (
                           <Button
                             variant="ghost"
                             size="sm"

@@ -17,7 +17,7 @@ import { useAuth } from '@/lib/auth'
 import { formatQuantity, viDateTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useSeasons } from '@/features/season/api'
-import { useSeasonContext } from '@/features/season/season-context'
+import { useSeasonContext, useSeasonLocked } from '@/features/season/season-context'
 import { useAreas } from '@/features/areas/api'
 import { useWorkAreaRequirements } from '@/features/materials/api'
 import {
@@ -453,6 +453,8 @@ export default function DistributionListPage() {
   const { seasonId: headerSeasonId } = useSeasonContext()
   const { data: seasons = [] } = useSeasons()
   const [seasonId, setSeasonId] = useState(headerSeasonId ?? seasons[0]?.id ?? '')
+  // 05/12/2026: mùa đã chốt → BE chặn tạo phiếu phân xuống (SEASON_CLOSED).
+  const seasonLocked = useSeasonLocked(seasonId)
   const [status, setStatus] = useState<ParishDistributionStatus | ''>('')
   const [page, setPage] = useState(1)
   const pageSize = 15
@@ -676,6 +678,7 @@ export default function DistributionListPage() {
             <button
               type="button"
               onClick={() => setCreateOpen(true)}
+              disabled={seasonLocked}
               className="flex h-[38px] items-center gap-[7px] rounded-[11px] bg-[#0A5C36] px-3 transition-colors hover:bg-[#0D7344]"
             >
               <Plus className="size-[13px] text-[#F2D07A]" aria-hidden />

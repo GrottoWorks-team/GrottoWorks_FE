@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ShieldCheck, X } from 'lucide-react'
 import { useArea, useAreaProgress, useSeasons, useUsers } from '../api'
+import { useCommunities } from '@/features/communities/api'
 import { AreaMaterialsTab } from './AreaMaterialsTab'
 import { AreaImagesTab } from './AreaImagesTab'
 import { cn } from '@/lib/utils'
@@ -32,6 +33,7 @@ export function AreaDetailDialog({ areaId, open, onClose }: AreaDetailDialogProp
   const { data: progress, isPending: progressPending } = useAreaProgress(areaId ?? undefined)
   const { data: seasons = [] } = useSeasons()
   const { data: users = [] } = useUsers()
+  const { data: communities = [] } = useCommunities()
   const season = seasons.find((row) => row.id === area?.seasonId)
   const nameOf = (id?: string | null) =>
     (id ? users.find((row) => row.id === id)?.name : '') ?? '—'
@@ -93,8 +95,10 @@ export function AreaDetailDialog({ areaId, open, onClose }: AreaDetailDialogProp
     {
       key: 'community',
       label: t('features.areas.communityInCharge'),
-      value: area?.communityId ? `${area.communityId.slice(0, 8)}…` : '—',
-      mono: true,
+      value: area?.communityId
+        ? (communities.find((row) => row.id === area.communityId)?.name ?? `${area.communityId.slice(0, 8)}…`)
+        : '—',
+      mono: !area?.communityId ? true : false,
     },
     {
       key: 'version',
@@ -260,9 +264,7 @@ export function AreaDetailDialog({ areaId, open, onClose }: AreaDetailDialogProp
 
         {/* Chân */}
         <div className="flex w-full items-center justify-between gap-[10px] border-t border-[#ECF1E9] px-5 py-3">
-          <span className="min-w-0 flex-1 text-[10px] leading-[14px] text-[#A3B4A9]">
-            {t('features.areas.backendNote', { defaultValue: 'Dữ liệu xác thực từ backend ParishCoordination' })}
-          </span>
+          <span className="min-w-0 flex-1 text-[10px] leading-[14px] text-[#A3B4A9]" />
           <button
             type="button"
             onClick={onClose}

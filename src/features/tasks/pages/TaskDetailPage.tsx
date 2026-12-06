@@ -30,7 +30,6 @@ import {
   useClearTaskTeamLeader,
   useSetTaskTeamLeader,
   useCancelTask,
-  useReadyTask,
   useRejectApplication,
   useReplaceCompletionCriteria,
   useReplaceTaskMaterials,
@@ -57,6 +56,7 @@ import { viDate, viDateTime } from '@/lib/format'
 import { TaskDesignPanel } from '../components/TaskDesignPanel'
 import { TaskMaterialReportDialog } from '../components/TaskMaterialReportDialog'
 import { useTaskMaterialReports } from '@/features/materialReports/api'
+import { useSeasonLocked } from '@/features/season/season-context'
 
 const TEXTAREA_CLS =
   'mt-1 w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground transition-colors focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/30'
@@ -79,6 +79,8 @@ export default function TaskDetailPage() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const { user } = useAuth()
+  // 05/12/2026: mùa đã chốt/lưu trữ → BE chặn thao tác planning; riêng báo cáo vật tư vẫn phải nộp được.
+  const writeLocked = useSeasonLocked()
   const readOnly = pathname.startsWith('/community/')
 
   const { data: task, isPending } = useTask(id)
@@ -91,8 +93,7 @@ export default function TaskDetailPage() {
   const isAreaLeader = user?.role === 'LEADER' && area?.leaderId === user.id
   const canReadAreaData = user?.role !== 'LEADER' || isAreaLeader
 
-  const ready = useReadyTask()
-  // 26/11/2026: bắt đầu việc thật sự (NOT_STARTED → IN_PROGRESS) — BE POST /tasks/{id}/start.
+  // 26/11/2026: bắt đầu việc (OPEN/NOT_STARTED → IN_PROGRESS) — BE POST /tasks/{id}/start.
   const startTask = useStartTask()
   // 12/11/2026: điều kiện bắt đầu việc (giờ bắt đầu / đủ thành viên / đủ vật tư đã cấp).
   const {
@@ -157,6 +158,7 @@ export default function TaskDetailPage() {
   )
   const leaderEditable =
     !readOnly &&
+    !writeLocked &&
     isAreaLeader &&
     task?.backendStatus !== 'COMPLETED' &&
     task?.backendStatus !== 'CANCELLED'
@@ -174,12 +176,14 @@ export default function TaskDetailPage() {
   ])
   const [revisionOpen, setRevisionOpen] = useState(false)
   // 26/11/2026: 'release' = phát hành việc (OPEN→NOT_STARTED), 'start' = bắt đầu việc (→IN_PROGRESS).
-  const [releaseConfirm, setReleaseConfirm] = useState<'release' | 'start' | null>(null)
+  const [releaseConfirm, setReleaseConfirm] = useState<'start' | null>(null)
   const { data: volunteerMatches = [] } = useVolunteerMatches(
     task?.id,
     assignOpen && !readOnly && isAreaLeader && !isPurchaseTask,
   )
   const [revisionReason, setRevisionReason] = useState('')
+  // 03/12/2026: chỉ số các tiêu chí chưa đạt khi yêu cầu sửa.
+  const [unmetCriteria, setUnmetCriteria] = useState<number[]>([])
   const [rejectTarget, setRejectTarget] = useState<TaskApplicationDto | null>(null)
   const [rejectReason, setRejectReason] = useState('')
   const [criteriaValue, setCriteriaValue] = useState('')
@@ -221,18 +225,18 @@ export default function TaskDetailPage() {
     .filter((m) => task.materialIds.includes(m.id))
     .map((m) => ({ ...m, requiredQuantity: materialQtyById.get(m.id) }))
   const displayMaterials = taskMaterials
+  // 03/12/2026: tiêu chí hoàn thành = danh sách checklist (mỗi dòng là một tiêu chí).
+  const criteriaList = (task.submittedNotes ?? '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+  const criteriaMet = task.backendStatus === 'COMPLETED'
 
   // F-18: điều kiện bắt đầu — đủ / thiếu / đang tải / lỗi. Lỗi KHÔNG được coi là đủ.
   const startBlockers = startEligibility?.blockers ?? []
   const startUnknown = Boolean(eligibilityError) && !startEligibility
-  const releaseTask = () =>
-    run(
-      () => ready.mutateAsync({ taskId: task.id, version: task.version }),
-      t('features.tasks.released', { name: task.title }),
-    )
 
-  // Bắt đầu việc: trưởng khu bấm khi việc đã NOT_STARTED (đã phát hành). Cảnh báo
-  // (thiếu người / chưa cấp đủ vật tư / chưa tới giờ) là advisory — BE vẫn cho bắt đầu.
+  // 03/12/2026: bỏ bước “phát hành việc” — việc OPEN (vừa tạo đã hiện cho TNV) bắt đầu được ngay.
   const beginTask = async () => {
     try {
       const result = await startTask.mutateAsync({ taskId: task.id, version: task.version })
@@ -253,10 +257,27 @@ export default function TaskDetailPage() {
 
   // F-22: nghiệm thu chỉ khi đã có báo cáo tiến độ + minh chứng.
   const reviewProgress = reviewPackage?.progress ?? progress
+  const hasMaterialReport = materialReports.some((report) => report.status !== 'REVISION_REQUIRED')
+  // 03/12/2026 (P2-10): việc THU DỌN chỉ được nghiệm thu khi đã có báo cáo vật tư (kể cả báo cáo trống).
+  const isDismantleTask = task?.taskType === 'DISMANTLE'
+  // 03/12/2026: báo cáo vật tư thuộc về TRƯỞNG NHÓM NHIỆM VỤ (do trưởng khu chỉ định);
+  // chưa chỉ định ai thì trưởng khu tạo việc tự nộp. Trưởng khu khác chỉ xem nội dung.
+  // 06/12/2026 (BUG): trưởng nhóm nhiệm vụ là TNV mà tài khoản TNV bị chặn khỏi web (`RequireRole`),
+  // nên nếu CHỈ so với trưởng nhóm thì trưởng khu tạo việc mất card báo cáo + nút “Nộp lại” ngay khi
+  // chỉ định trưởng nhóm (MO trả báo cáo về cũng không nộp lại được). BE
+  // (`SubmitMaterialReportCommandHandler`: isTaskLeader = Leader && task.CreatedByUserId == user) luôn
+  // cho người TẠO việc nộp → FE khớp lại: người tạo việc HOẶC trưởng nhóm được chỉ định.
+  const designatedLeaderId = task?.teamLeaderAssignmentId
+    ? assignments.find((row) => row.id === task.teamLeaderAssignmentId)?.volunteerId
+    : undefined
+  const isTaskCreator = Boolean(user?.id && task?.createdByUserId === user.id)
+  const isTaskLeader = Boolean(user?.id && (designatedLeaderId === user.id || isTaskCreator))
   const unmetApproval: string[] = []
   if (reviewProgress.length === 0) unmetApproval.push(t('features.tasks.acceptMissingProgress'))
   if (!reviewProgress.some((entry) => (entry.evidence?.length ?? 0) > 0))
     unmetApproval.push(t('features.tasks.acceptMissingEvidence'))
+  if (isDismantleTask && !hasMaterialReport)
+    unmetApproval.push(t('features.tasks.acceptMissingMaterialReport'))
   // Tổng đã cấp theo vật tư (nhiều phiếu cấp cho cùng một task → cộng dồn).
   const allocatedMaterials = (() => {
     const byMaterial = new Map<
@@ -282,7 +303,7 @@ export default function TaskDetailPage() {
     ? skillsCatalog.filter((sk) => task.skillIds?.includes(sk.id)).map((sk) => sk.name)
     : task.skills
   // Chỉ sửa được khi task còn OPEN (EnsurePlanningCanBeUpdated).
-  const canEditPlanning = !readOnly && isAreaLeader && task.backendStatus === 'OPEN'
+  const canEditPlanning = !readOnly && !writeLocked && isAreaLeader && task.backendStatus === 'OPEN'
 
   // Info panel: icon + label + value in clean card.
   const statBox = (Icon: typeof Users, label: string, value: string) => (
@@ -538,10 +559,33 @@ export default function TaskDetailPage() {
                 </Button>
               )}
             </div>
-            {task.submittedNotes ? (
-              <p className="rounded-md border border-border/60 bg-muted/20 p-3 text-sm text-foreground whitespace-pre-wrap leading-relaxed">
-                {task.submittedNotes}
-              </p>
+            {criteriaList.length > 0 ? (
+              <ul className="space-y-1.5">
+                {criteriaList.map((criterion, index) => (
+                  <li
+                    key={`${index}-${criterion}`}
+                    className="flex items-start gap-2 rounded-md border border-border/60 bg-muted/10 px-3 py-2 text-sm text-foreground"
+                  >
+                    <span
+                      className={cn(
+                        'mt-[2px] grid size-4 shrink-0 place-items-center rounded-[5px] border',
+                        criteriaMet
+                          ? 'border-[#12805A] bg-[#12805A] text-white'
+                          : 'border-border bg-white text-transparent',
+                      )}
+                      aria-hidden
+                    >
+                      <Check className="size-3" />
+                    </span>
+                    <span className="min-w-0 flex-1">{criterion}</span>
+                    {criteriaMet && (
+                      <span className="shrink-0 font-mono text-[9.5px] font-semibold uppercase tracking-[0.6px] text-[#12805A]">
+                        {t('features.tasks.criteriaSatisfied', { defaultValue: 'Đạt' })}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
             ) : (
               <p className="text-sm text-muted-foreground italic">
                 {t('features.tasks.completionCriteriaEmpty')}
@@ -729,7 +773,7 @@ export default function TaskDetailPage() {
                 {t('features.tasks.assignees')} ({assignments.length}/{task.volunteersNeeded})
               </p>
               {/* BE chỉ nhận phân công khi việc còn OPEN (`TASK_INVALID_STATE`). */}
-              {!readOnly && isAreaLeader && task.backendStatus === 'OPEN' && (
+              {!readOnly && isAreaLeader && task.backendStatus === 'OPEN' && !writeLocked && (
                 <Button variant="ghost" size="sm" onClick={() => setAssignOpen(true)}>
                   <UserPlus className="size-4" />
                   {t('features.tasks.assignVolunteer')}
@@ -798,19 +842,104 @@ export default function TaskDetailPage() {
             )}
           </Card>
 
-          {/* 02/12/2026: việc đã xong → leader CỦA VIỆC báo cáo vật tư dư; MO nghiệm thu thì hàng dư về lại kho của khu. */}
-          {task.backendStatus === 'COMPLETED' &&
-            !readOnly &&
-            taskAllocations.length > 0 &&
-            !materialReports.some((report) => report.status !== 'REVISION_REQUIRED') && (
+          {/* 02/12/2026: việc đã xong → leader CỦA VIỆC báo cáo vật tư dư; MO nghiệm thu thì hàng dư về lại kho của khu.
+              03/12/2026: việc THU DỌN phải báo cáo trước khi nghiệm thu (kể cả báo cáo trống).
+              03/12/2026: chỉ leader tạo việc mới nộp báo cáo (BE kiểm tra task.CreatedByUserId). */}
+          {!readOnly &&
+            isTaskLeader &&
+            !hasMaterialReport &&
+            (isDismantleTask
+              ? task.backendStatus === 'SUBMITTED' || task.backendStatus === 'COMPLETED'
+              : task.backendStatus === 'COMPLETED' && taskAllocations.length > 0) && (
               <Card className="p-6">
                 <p className="lbl-mono">{t('features.tasks.materialReport.cardTitle')}</p>
                 <p className="mt-2 text-sm text-muted-foreground">{t('features.tasks.materialReport.cardHint')}</p>
+                {isDismantleTask && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {t('features.tasks.materialReport.dismantleHint')}
+                  </p>
+                )}
                 <Button className="mt-3" size="sm" onClick={() => setMaterialReportOpen(true)}>
                   {t('features.tasks.materialReport.open')}
                 </Button>
               </Card>
             )}
+
+          {/* 03/12/2026: báo cáo đã nộp → leader vẫn xem được trạng thái/nội dung; bị trả lại thì nộp lại tại đây. */}
+          {!readOnly && materialReports.length > 0 && (() => {
+            const report = materialReports[0]
+            return (
+              <Card className="p-6">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="lbl-mono">{t('features.tasks.materialReport.cardTitle')}</p>
+                  <StatusTag status={report.status} />
+                </div>
+                {!isTaskLeader && (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {t('features.tasks.materialReport.leaderOnly', { defaultValue: 'Báo cáo vật tư do trưởng nhóm nhiệm vụ (người được trưởng khu chỉ định) nộp — bạn chỉ xem nội dung.' })}
+                  </p>
+                )}
+                <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                  <div>
+                    <dt className="text-muted-foreground">{t('features.tasks.materialReport.reportedAt')}</dt>
+                    <dd className="font-mono text-foreground">{viDateTime(report.reportedAt)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">{t('features.tasks.materialReport.linesCount', { count: report.items.length })}</dt>
+                    <dd className="font-mono text-foreground">{report.items.length}</dd>
+                  </div>
+                </dl>
+                {report.note && (
+                  <p className="mt-2 rounded-md bg-muted/40 p-2 text-xs text-foreground">{report.note}</p>
+                )}
+                {report.items.length > 0 && (
+                  <div className="mt-3 overflow-x-auto">
+                    <table className="w-full text-left text-[11px]">
+                      <thead className="text-muted-foreground">
+                        <tr>
+                          <th className="py-1 pr-2 font-semibold">{t('features.tasks.materialReport.colMaterial')}</th>
+                          <th className="py-1 pr-2 text-right font-semibold">{t('features.tasks.materialReport.colAllocated')}</th>
+                          <th className="py-1 pr-2 text-right font-semibold">{t('features.tasks.materialReport.colRemaining')}</th>
+                          <th className="py-1 pr-2 text-right font-semibold">{t('features.tasks.materialReport.colDamaged')}</th>
+                          <th className="py-1 text-right font-semibold">{t('features.tasks.materialReport.colLost')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {report.items.map((line) => {
+                          const verified = report.status === 'VERIFIED'
+                          return (
+                            <tr key={line.id} className="border-t border-border/40">
+                              <td className="py-1 pr-2">{line.materialName}</td>
+                              <td className="py-1 pr-2 text-right font-mono">{line.allocatedQuantity}</td>
+                              <td className="py-1 pr-2 text-right font-mono">
+                                {verified ? (line.verifiedRemainingQuantity ?? line.reportedRemainingQuantity) : line.reportedRemainingQuantity}
+                              </td>
+                              <td className="py-1 pr-2 text-right font-mono">
+                                {verified ? (line.verifiedDamagedQuantity ?? line.reportedDamagedQuantity) : line.reportedDamagedQuantity}
+                              </td>
+                              <td className="py-1 text-right font-mono">
+                                {verified ? (line.verifiedLostQuantity ?? line.reportedLostQuantity) : line.reportedLostQuantity}
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+                {report.status === 'REVISION_REQUIRED' && isTaskLeader && (
+                  <>
+                    <p className="mt-2 text-xs font-semibold text-destructive">
+                      {t('features.tasks.materialReport.revisionReasonLabel', { reason: report.revisionReason ?? '—' })}
+                    </p>
+                    <Button className="mt-3" size="sm" onClick={() => setMaterialReportOpen(true)}>
+                      {t('features.tasks.materialReport.resubmit')}
+                    </Button>
+                  </>
+                )}
+              </Card>
+            )
+          })()}
 
           {/* Trưởng nhóm nhiệm vụ: BE `PUT/DELETE /tasks/{id}/team-leader` (LEADER).              Khi đã chỉ định, chỉ assignment này được gửi tiến độ / nộp hoàn thành. */}
           <Card className="p-6">
@@ -902,7 +1031,7 @@ export default function TaskDetailPage() {
             )}
           </Card>
 
-          {!readOnly && isAreaLeader && (
+          {!readOnly && isAreaLeader && !writeLocked && (
             <Card className="space-y-2 p-6">
               <p className="lbl-mono">{t('common.actions')}</p>
               {/* Khi nào việc bắt đầu: `startAt` là lịch dự kiến, còn NOT_STARTED → IN_PROGRESS
@@ -1000,21 +1129,8 @@ export default function TaskDetailPage() {
                   {t('features.tasks.openTimesheets')}
                 </Button>
               )}
-              {/* POST /tasks/{id}/ready = phát hành việc (OPEN → NOT_STARTED). */}
-              {task.backendStatus === 'OPEN' && (
-                <Button
-                  className="w-full"
-                  onClick={() => {
-                    // Thiếu điều kiện / chưa kiểm tra được → hỏi lại, nêu rõ thiếu gì.
-                    if (startBlockers.length > 0 || startUnknown) setReleaseConfirm('release')
-                    else void releaseTask()
-                  }}
-                >
-                  {t('features.tasks.release')}
-                </Button>
-              )}
-              {/* 26/11/2026: bắt đầu việc thật sự (NOT_STARTED → IN_PROGRESS). */}
-              {task.backendStatus === 'NOT_STARTED' && (
+              {/* 03/12/2026: bỏ phát hành việc; việc đang mở bắt đầu trực tiếp. */}
+              {(task.backendStatus === 'OPEN' || task.backendStatus === 'NOT_STARTED') && (
                 <Button
                   className="w-full"
                   onClick={() => {
@@ -1062,6 +1178,7 @@ export default function TaskDetailPage() {
                     className="w-full"
                     onClick={() => {
                       setRevisionReason('')
+            setUnmetCriteria([])
                       setRevisionOpen(true)
                     }}
                   >
@@ -1087,7 +1204,7 @@ export default function TaskDetailPage() {
                 </Button>
               )}
               <p className="text-[11px] text-muted-foreground">
-                {t('features.tasks.reviewApiHint')}
+                {t('features.tasks.editOnlyWhenOpen')}
               </p>
             </Card>
           )}
@@ -1482,10 +1599,14 @@ export default function TaskDetailPage() {
                 disabled={!revisionReason.trim() || requestRevision.isPending}
                 onClick={async () => {
                   try {
+                    const unmet = unmetCriteria.length
+                      ? `\n\n${t('features.tasks.criteriaUnmetLabel', { defaultValue: 'Tiêu chí chưa đạt' })}:\n` +
+                        unmetCriteria.map((index) => `- ${criteriaList[index] ?? ''}`).join('\n')
+                      : ''
                     await requestRevision.mutateAsync({
                       taskId: task.id,
                       version: task.version,
-                      reason: revisionReason.trim(),
+                      reason: `${revisionReason.trim()}${unmet}`.slice(0, 2000),
                     })
                     toast(t('features.tasks.revisionRequested', { name: task.title }))
                     setRevisionOpen(false)
@@ -1500,6 +1621,32 @@ export default function TaskDetailPage() {
           }
         >
           <div className="space-y-2">
+            {criteriaList.length > 0 && (
+              <div className="space-y-1.5 rounded-md border border-border/60 bg-muted/10 p-3">
+                <p className="text-xs font-semibold text-foreground">
+                  {t('features.tasks.criteriaUnmetPick', {
+                    defaultValue: 'Tiêu chí nào chưa đạt? (TNV sẽ thấy các mục này để sửa)',
+                  })}
+                </p>
+                {criteriaList.map((criterion, index) => (
+                  <label key={`${index}-${criterion}`} className="flex items-start gap-2 text-sm text-foreground">
+                    <input
+                      type="checkbox"
+                      className="mt-[3px] size-4 accent-[#A33F37]"
+                      checked={unmetCriteria.includes(index)}
+                      onChange={(event) =>
+                        setUnmetCriteria((prev) =>
+                          event.target.checked
+                            ? [...prev, index]
+                            : prev.filter((value) => value !== index),
+                        )
+                      }
+                    />
+                    <span className="min-w-0 flex-1">{criterion}</span>
+                  </label>
+                ))}
+              </div>
+            )}
             <Label htmlFor="task-revision-reason">{t('features.tasks.revisionNote')}</Label>
             <textarea
               id="task-revision-reason"
@@ -1527,9 +1674,8 @@ export default function TaskDetailPage() {
               </Button>
               <Button
                 onClick={() => {
-                  const action = releaseConfirm
                   setReleaseConfirm(null)
-                  void (action === 'start' ? beginTask() : releaseTask())
+                  void beginTask()
                 }}
               >
                 {t('features.tasks.releaseAnywayConfirm')}

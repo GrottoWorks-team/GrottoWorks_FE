@@ -153,7 +153,7 @@ export function AppShell({ role }: { role?: Role }) {
 
           <nav
             className={cn(
-              'relative z-[3] flex flex-1 flex-col gap-[2px] overflow-y-auto py-[14px]',
+              'sidebar-scroll relative z-[3] flex flex-1 flex-col gap-[2px] overflow-y-auto py-[14px]',
               collapsed ? 'items-center px-2' : 'px-3',
             )}
           >

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Money } from '@/components/ui/money'
 import { useToast } from '@/components/ui/toast'
 import { ApiError } from '@/lib/api'
 import { useCurrentParishId } from '@/features/parish/hooks'
@@ -225,7 +226,7 @@ export function SeasonFormDialog({
             <div>
               <dt className="text-xs text-muted-foreground">{t('features.season.budget')}</dt>
               <dd className="tabular text-foreground">
-                {activeSeason.budget.toLocaleString('vi-VN')} ₫
+                <Money value={activeSeason.budget} />
               </dd>
             </div>
             <div>
@@ -289,7 +290,10 @@ export function SeasonFormDialog({
 
         <div>
           <Label htmlFor="season-budget">{t('features.season.budget')}</Label>
-          <Input id="season-budget" type="number" inputMode="numeric" min={0} {...register('budget')} />
+          <span className="relative block">
+            <Input id="season-budget" type="number" inputMode="numeric" min={0} className="pr-8" {...register('budget')} />
+            <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">₫</span>
+          </span>
           {err(errors.budget?.message)}
         </div>
 

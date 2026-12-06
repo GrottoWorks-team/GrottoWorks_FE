@@ -11,8 +11,7 @@ import { cn } from '@/lib/utils'
 import { useSeasons } from '@/features/season/api'
 import { useAreas } from '@/features/areas/api'
 import { useMaterialCatalog } from '@/features/materials/api'
-import { useDonors } from '@/features/donors/api'
-import { useParishDonors } from '@/features/warehouse/api'
+import { useCreateDonor, useDonors } from '@/features/donors/api'
 import { useRecordDirectDonation } from '../api'
 
 const FLD = 'font-mono text-[10.5px] font-semibold uppercase tracking-[1px] text-[#5C7468] normal-case'
@@ -39,14 +38,15 @@ export function DirectDonationDialog({ onClose }: { onClose: () => void }) {
   const { user } = useAuth()
   const record = useRecordDirectDonation()
   const isParish = user?.role === 'COMMUNITY'
-  const { data: parishDonors = [] } = useParishDonors(undefined, { enabled: isParish })
-  const { data: officerDonors = [] } = useDonors(undefined, { enabled: !isParish })
-  const donors = isParish ? parishDonors : officerDonors
+  // 05/12/2026: danh bạ + tạo mới dùng chung `/donors` (BE cho cả MO và PARISH của giáo xứ).
+  const { data: donors = [] } = useDonors()
+  const createDonor = useCreateDonor()
   const { data: seasons = [] } = useSeasons()
   const { data: catalogResult } = useMaterialCatalog({ page: 1, size: 100, status: 'ACTIVE' })
   const materials = catalogResult?.data ?? []
 
   const [donorId, setDonorId] = useState('')
+  const [newDonorName, setNewDonorName] = useState('')
   const [seasonId, setSeasonId] = useState(seasons[0]?.id ?? '')
   const [destination, setDestination] = useState<'PARISH' | 'AREA'>(
     isParish ? 'PARISH' : 'AREA',
@@ -58,6 +58,20 @@ export function DirectDonationDialog({ onClose }: { onClose: () => void }) {
 
   const updateLine = (index: number, patch: Partial<LineState>) =>
     setLines((current) => current.map((line, position) => (position === index ? { ...line, ...patch } : line)))
+
+  // 05/12/2026: thêm người quyên góp mới tại chỗ rồi chọn luôn (không phải rời màn hình).
+  const addDonor = async () => {
+    const name = newDonorName.trim()
+    if (!name) return
+    try {
+      const created = await createDonor.mutateAsync({ donorName: name })
+      setDonorId(created.id)
+      setNewDonorName('')
+      toast(t('features.donations.donorCreated'))
+    } catch (error) {
+      toast(error instanceof Error ? error.message : t('common.error'), 'alert')
+    }
+  }
 
   const submit = async () => {
     try {
@@ -120,6 +134,29 @@ export function DirectDonationDialog({ onClose }: { onClose: () => void }) {
                 </option>
               ))}
             </select>
+            <span className="mt-1 flex items-center gap-1">
+              <input
+                aria-label={t('features.donations.donorNew')}
+                className={FIELD}
+                value={newDonorName}
+                placeholder={t('features.donations.donorAddPlaceholder')}
+                onChange={(event) => setNewDonorName(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault()
+                    void addDonor()
+                  }
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => void addDonor()}
+                disabled={!newDonorName.trim() || createDonor.isPending}
+                className="h-[34px] shrink-0 rounded-[9px] border border-[#0A5C36] px-3 text-[10.5px] font-bold text-[#0A5C36] transition-colors hover:bg-[#EDF4EA] disabled:opacity-50"
+              >
+                {t('features.donations.donorAdd')}
+              </button>
+            </span>
           </label>
 
           <label className="flex w-full flex-col gap-1">

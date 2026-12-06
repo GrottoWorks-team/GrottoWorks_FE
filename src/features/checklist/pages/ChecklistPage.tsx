@@ -8,6 +8,8 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check, FileCheck, Link2, Paperclip, Plus, RefreshCw, X } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { ImageUploadDialog } from '@/components/shared/ImageUploadDialog'
 import { DataTable } from '@/components/shared/DataTable'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { StatusTag } from '@/components/shared/StatusTag'
@@ -17,7 +19,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
 import { useScopedAreas } from '@/features/areas/api'
-import { useTasks, useCreateTask } from '@/features/tasks/api'
+import { useTasks } from '@/features/tasks/api'
 import { ReadinessItemsEditor } from '@/features/checklist/components/ReadinessItemsEditor'
 import { uploadFile } from '@/lib/files'
 import { ApiError } from '@/lib/api'
@@ -130,11 +132,14 @@ export default function ChecklistPage() {
   // 02/12/2026: chỉ ban hành giáo mở lại phiếu đã READY (bắt buộc nêu lý do — BR-53).
   const reopen = useReopenReadiness()
   const [reopening, setReopening] = useState(false)
+  // 03/12/2026: kiểm tra lại phải qua modal xác nhận.
+  const [recheckTarget, setRecheckTarget] = useState<ReadinessItem | null>(null)
+  // 03/12/2026: tải minh chứng phải qua modal xem trước ảnh.
+  const [evidenceTarget, setEvidenceTarget] = useState<ReadinessItem | null>(null)
   const [reopenReason, setReopenReason] = useState('')
   const [reopenError, setReopenError] = useState(false)
   const attachEvidence = useAttachReadinessEvidence()
   const linkCorrective = useLinkCorrectiveTask()
-  const createCorrectiveTask = useCreateTask()
   const { data: areaTasks = [] } = useTasks(selected?.id)
   // BR-66: chỉ task loại `CORRECTIVE` còn mở mới gắn được vào hạng mục bắt buộc bị fail.
   const correctiveTasks = useMemo(
@@ -197,31 +202,28 @@ export default function ChecklistPage() {
     }
   }
 
-  // BR-66: khu chưa có task CORRECTIVE → tạo mới rồi gắn luôn vào hạng mục đang fail.
+  // BR-66: khu chưa có task CORRECTIVE → nhờ Readiness tạo luôn task khắc phục rồi gắn vào hạng mục đang fail.
+  // 03/12/2026: KHÔNG tạo qua `POST /work-areas/{id}/tasks` — BE chỉ nhận WORK/DISMANTLE ở đó (TASK_TYPE_INVALID).
   const createAndLinkCorrective = async () => {
     if (!check || !correctiveTarget) return
     setCreatingCorrective(true)
     try {
-      const task = await createCorrectiveTask.mutateAsync({
-        areaId: check.workAreaId,
-        title: `${t('features.checklist.correctivePrefix')}: ${correctiveTarget.name}`.slice(0, 160),
-        description: correctiveTarget.description ?? '',
-        skills: [],
-        skillIds: [],
-        materialIds: [],
-        assignees: [],
-        estimateHours: 2,
-        volunteersNeeded: 1,
-        status: 'TODO',
-        dueDate: new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10),
-        submittedPhotos: 0,
-        taskType: 'CORRECTIVE',
-      })
       await linkCorrective.mutateAsync({
         checkId: check.id,
         itemId: correctiveTarget.id,
         version: check.version,
-        taskId: task.id,
+        taskId: null,
+        create: {
+          requestId: crypto.randomUUID(),
+          name: `${t('features.checklist.correctivePrefix')}: ${correctiveTarget.name}`.slice(0, 160),
+          description: correctiveTarget.description ?? null,
+          completionCriteria: null,
+          priority: 'MEDIUM',
+          estimatedMinutes: 120,
+          requiredVolunteerCount: 1,
+          startAt: null,
+          deadline: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+        },
       })
       toast(t('features.checklist.correctiveLinked'))
       setCorrectiveTarget(null)
@@ -316,19 +318,15 @@ export default function ChecklistPage() {
               </Button>
             ))}
             {isLeader && (
-              <label className="inline-flex cursor-pointer items-center rounded-md border border-border px-2 py-1 text-xs font-semibold text-foreground transition-colors hover:bg-muted/30">
-                <input
-                  type="file"
-                  className="hidden"
-                  disabled={evidenceBusy === i.id}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0]
-                    if (file) void uploadEvidence(i, file)
-                    e.target.value = ''
-                  }}
-                />
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 px-2 text-xs"
+                disabled={evidenceBusy === i.id}
+                onClick={() => setEvidenceTarget(i)}
+              >
                 {evidenceBusy === i.id ? t('common.loading') : t('features.checklist.addEvidence')}
-              </label>
+              </Button>
             )}
           </div>
         ),
@@ -337,6 +335,27 @@ export default function ChecklistPage() {
         key: 'actions',
         header: t('common.actions'),
         render: (i: ReadinessItem) => {
+          // 03/12/2026 (BR-66): mục Không đạt do ban hành giáo ghi nhận, nhưng việc khắc phục
+          // thuộc trưởng khu — LEADER tạo/gắn nhiệm vụ CORRECTIVE của khu mình.
+          if (isLeader) {
+            if (i.status === 'FAILED') {
+              return (
+                <div className="flex justify-end">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setCorrectiveTaskId(i.correctiveTaskId ?? '')
+                      setCorrectiveTarget(i)
+                    }}
+                  >
+                    <Link2 className="size-4" /> {t('features.checklist.correctiveTask')}
+                  </Button>
+                </div>
+              )
+            }
+            return <span className="text-muted-foreground">—</span>
+          }
           if (!canDecide) return <span className="text-muted-foreground">—</span>
           if (i.status === 'PENDING') {
             // Bắt buộc có minh chứng trước khi đánh Đạt (BE trả 422 READINESS_EVIDENCE_REQUIRED).
@@ -361,24 +380,8 @@ export default function ChecklistPage() {
           if (i.status === 'RECHECK') {
             return (
               <div className="flex justify-end gap-1">
-                <Button size="sm" variant="outline" onClick={() => runRecheck(i, 'PASSED')}>
+                <Button size="sm" variant="outline" onClick={() => setRecheckTarget(i)}>
                   <Check className="size-4" /> {t('features.checklist.recheck')}
-                </Button>
-              </div>
-            )
-          }
-          if (i.status === 'FAILED') {
-            return (
-              <div className="flex justify-end">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    setCorrectiveTaskId(i.correctiveTaskId ?? '')
-                    setCorrectiveTarget(i)
-                  }}
-                >
-                  <Link2 className="size-4" /> {t('features.checklist.correctiveTask')}
                 </Button>
               </div>
             )
@@ -621,7 +624,7 @@ export default function ChecklistPage() {
               {t('features.checklist.flowHead', { defaultValue: 'Quy trình duyệt' })}
             </span>
             <p className="relative z-[2] w-full text-[10.5px] leading-[16px] text-[#A9D7BF]">
-              {t('features.checklist.flowBody', { defaultValue: 'Trưởng khu tải minh chứng rồi gửi duyệt; ban hành giáo ghi Đạt/Không Đạt và duyệt sẵn sàng khu vực, mở lại phiếu khi cần.' })}
+              {t('features.checklist.flowBody', { defaultValue: 'Trưởng khu tải minh chứng rồi gửi duyệt; ban hành giáo ghi Đạt/Không Đạt; mục Không đạt do trưởng khu tạo việc khắc phục và gửi duyệt lại; ban hành giáo kiểm tra lại, duyệt sẵn sàng và mở lại phiếu khi cần.' })}
             </p>
           </section>
         </div>
@@ -671,7 +674,7 @@ export default function ChecklistPage() {
                 <Button
                   type="button"
                   size="sm"
-                  disabled={createCorrectiveTask.isPending || creatingCorrective}
+                  disabled={creatingCorrective}
                   onClick={() => void createAndLinkCorrective()}
                 >
                   <Plus className="size-4" />
@@ -717,6 +720,38 @@ export default function ChecklistPage() {
             ) : null}
           </div>
         </Dialog>
+      )}
+
+      {evidenceTarget && (
+        <ImageUploadDialog
+          open
+          title={t('features.checklist.addEvidence')}
+          busy={evidenceBusy === evidenceTarget.id}
+          onClose={() => setEvidenceTarget(null)}
+          onConfirm={async (file) => {
+            const item = evidenceTarget
+            setEvidenceTarget(null)
+            await uploadEvidence(item, file)
+          }}
+        />
+      )}
+
+      {recheckTarget && (
+        <ConfirmDialog
+          open
+          title={t('features.checklist.recheckTitle', { defaultValue: 'Xác nhận kiểm tra lại' })}
+          description={t('features.checklist.recheckHint', {
+            defaultValue: 'Mục “{{name}}” sẽ được ghi nhận là đạt sau khi kiểm tra lại.',
+            name: recheckTarget.name,
+          })}
+          confirmLabel={t('features.checklist.recheck')}
+          onClose={() => setRecheckTarget(null)}
+          onConfirm={() => {
+            const item = recheckTarget
+            setRecheckTarget(null)
+            void runRecheck(item, 'PASSED')
+          }}
+        />
       )}
     </div>
   )

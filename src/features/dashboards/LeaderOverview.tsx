@@ -51,7 +51,7 @@ export default function LeaderOverview() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const { seasonId } = useSeasonContext()
-  const { areas, coverage, userNameById, isPending } = useDashboardData()
+  const { areas, coverage, userNameById, isPending, communityNameById } = useDashboardData({ withCommunities: true })
 
   const requestedAreaId = searchParams.get('area')
   const area = areas.find((a) => a.id === requestedAreaId) ?? areas[0] ?? null
@@ -287,11 +287,22 @@ export default function LeaderOverview() {
     <div>
       <PageHeader
         title={area.name}
-        sub={t('features.dashboards.leaderFinding', {
-          unassigned: summary?.tasks.unassigned ?? 0,
-          overdue: summary?.tasks.overdue ?? 0,
-          defaultValue: '{{unassigned}} việc chưa ai làm · {{overdue}} việc quá hạn',
-        })}
+        sub={[
+          // 03/12/2026: khu vực được giao cho cộng đoàn nào — trước đây leader chỉ thấy tên khu.
+          communityNameById.get(area.communityId ?? '')
+            ? t('features.dashboards.communityLabel', {
+                name: communityNameById.get(area.communityId ?? ''),
+                defaultValue: 'Cộng đoàn {{name}}',
+              })
+            : null,
+          t('features.dashboards.leaderFinding', {
+            unassigned: summary?.tasks.unassigned ?? 0,
+            overdue: summary?.tasks.overdue ?? 0,
+            defaultValue: '{{unassigned}} việc chưa ai làm · {{overdue}} việc quá hạn',
+          }),
+        ]
+          .filter(Boolean)
+          .join(' · ')}
         actions={
           <>
             {areas.length > 1 && (
@@ -304,6 +315,9 @@ export default function LeaderOverview() {
                 {areas.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}
+                    {communityNameById.get(a.communityId ?? '')
+                      ? ` · ${communityNameById.get(a.communityId ?? '')}`
+                      : ''}
                   </option>
                 ))}
               </select>

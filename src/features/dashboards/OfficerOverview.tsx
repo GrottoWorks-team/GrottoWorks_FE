@@ -54,7 +54,7 @@ export default function OfficerOverview() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
-  const { areas, coverage, isPending } = useDashboardData()
+  const { areas, coverage, isPending, communityNameById } = useDashboardData({ withCommunities: true })
 
   const requestedAreaId = searchParams.get('area')
   const area = areas.find((a) => a.id === requestedAreaId) ?? areas[0] ?? null
@@ -226,9 +226,14 @@ export default function OfficerOverview() {
             : t('features.dashboards.officerTitleNoArea')
         }
         sub={
-          areas.length > 1
-            ? t('features.dashboards.officerSubMulti', { count: areas.length })
-            : t('features.dashboards.officerSub')
+          area && communityNameById.get(area.communityId ?? '')
+            ? t('features.dashboards.communityLabel', {
+                name: communityNameById.get(area.communityId ?? ''),
+                defaultValue: 'Cộng đoàn {{name}}',
+              })
+            : areas.length > 1
+              ? t('features.dashboards.officerSubMulti', { count: areas.length })
+              : t('features.dashboards.officerSub')
         }
         actions={
           area && (
@@ -243,6 +248,9 @@ export default function OfficerOverview() {
                   {areas.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.name}
+                      {communityNameById.get(a.communityId ?? '')
+                        ? ` · ${communityNameById.get(a.communityId ?? '')}`
+                        : ''}
                     </option>
                   ))}
                 </select>

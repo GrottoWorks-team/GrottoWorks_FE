@@ -5,13 +5,14 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FileImage, Loader2, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { ImageUploadDialog } from '@/components/shared/ImageUploadDialog'
 import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
 import { uploadFileViaGateway } from '@/features/files/api'
 import { useMaterialCatalog } from '@/features/materials/api'
-import { formatVnd } from '@/lib/format'
+import { Money, MoneyInput } from '@/components/ui/money'
 import { MAX_PAGE_SIZE } from '@/lib/paging'
 import { useAuth } from '@/lib/auth'
 import { useParishInventory, useRecordParishPurchase } from '../api'
@@ -52,6 +53,8 @@ export function ParishPurchaseDialog({
   const [note, setNote] = useState('')
   const [invoices, setInvoices] = useState<{ fileId: string; fileName: string }[]>([])
   const [uploading, setUploading] = useState(false)
+  // 03/12/2026: chọn hoá đơn → xem trước trong hộp thoại → xác nhận mới tải lên.
+  const [invoiceOpen, setInvoiceOpen] = useState(false)
   const [lines, setLines] = useState<LineDraft[]>([{ materialId: '', quantity: '1', unitPrice: '' }])
   const [error, setError] = useState<string | null>(null)
 
@@ -204,12 +207,10 @@ export function ParishPurchaseDialog({
               </div>
               <div>
                 <Label className="text-xs">{t('features.warehouse.purchaseUnitPrice')}</Label>
-                <Input
-                  type="number"
-                  min={0}
-                  step="any"
+                <MoneyInput
+                  ariaLabel={t('features.warehouse.purchaseUnitPrice')}
                   value={line.unitPrice}
-                  onChange={(e) => patchLine(index, { unitPrice: e.target.value })}
+                  onChange={(raw) => patchLine(index, { unitPrice: raw })}
                 />
               </div>
               <Button
@@ -225,7 +226,9 @@ export function ParishPurchaseDialog({
           ))}
           <div className="flex items-center justify-end gap-2 border-t border-border pt-2 text-sm font-semibold">
             <span>{t('features.warehouse.purchaseTotal')}:</span>
-            <span className="tabular text-primary">{formatVnd(total)}</span>
+            <span className="tabular text-primary">
+              <Money value={total} />
+            </span>
           </div>
         </div>
 
@@ -233,20 +236,27 @@ export function ParishPurchaseDialog({
           <Label className="font-semibold">{t('features.warehouse.purchaseInvoice')} *</Label>
           <p className="text-[11px] text-muted-foreground">{t('features.warehouse.purchaseInvoiceHint')}</p>
           <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-border px-3 py-2 text-sm hover:bg-muted/40">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={uploading}
+              onClick={() => setInvoiceOpen(true)}
+            >
               {uploading ? <Loader2 className="size-4 animate-spin" /> : <FileImage className="size-4" />}
               {t('features.warehouse.purchaseAddInvoice')}
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp,application/pdf"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0]
-                  if (file) void onInvoicePicked(file)
-                  e.target.value = ''
-                }}
-              />
-            </label>
+            </Button>
+            <ImageUploadDialog
+              open={invoiceOpen}
+              title={t('features.warehouse.purchaseAddInvoice')}
+              accept="image/png,image/jpeg,image/webp,application/pdf"
+              busy={uploading}
+              onClose={() => setInvoiceOpen(false)}
+              onConfirm={async (file) => {
+                await onInvoicePicked(file)
+                setInvoiceOpen(false)
+              }}
+            />
             {invoices.map((invoice) => (
               <span
                 key={invoice.fileId}

@@ -12,6 +12,7 @@ import { EmptyState } from '@/components/shared/EmptyState'
 import { buttonBase, buttonSizes, buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useScopedAreas } from '@/features/areas/api'
+import { useSeasonLocked } from '@/features/season/season-context'
 import { useAuth } from '@/lib/auth'
 import { viDate } from '@/lib/format'
 import { useTasks } from '../api'
@@ -55,6 +56,9 @@ export default function TaskListPage() {
   const { user } = useAuth()
 
   const readOnly = pathname.startsWith('/community/') || pathname.startsWith('/parish/')
+  // 05/12/2026: mùa đã chốt/lưu trữ → BE chặn tạo/sửa nhiệm vụ (SEASON_CLOSED).
+  const seasonLocked = useSeasonLocked()
+  const canWrite = !readOnly && !seasonLocked
   const prefix = pathname.startsWith('/community') ? '/community' : '/leader'
 
   const { data: areas = [] } = useScopedAreas()
@@ -138,7 +142,7 @@ export default function TaskListPage() {
                 ))}
               </select>
             )}
-            {!readOnly && (
+            {canWrite && (
               <button
                 type="button"
                 onClick={openCreate}
@@ -260,7 +264,7 @@ export default function TaskListPage() {
                 <span className="text-[12px] font-semibold text-[#7C9287]">
                   {tasks.length ? t('features.tasks.empty') : t('features.tasks.empty')}
                 </span>
-                {!readOnly && tasks.length === 0 && (
+                {!readOnly && !seasonLocked && tasks.length === 0 && (
                   <button
                     type="button"
                     onClick={openCreate}
@@ -315,7 +319,7 @@ export default function TaskListPage() {
                       </span>
                     </span>
                     <span className="flex w-[100px] shrink-0 items-center justify-end gap-1">
-                      {!readOnly && task.backendStatus === 'OPEN' && (
+                      {canWrite && task.backendStatus === 'OPEN' && (
                         <button
                           type="button"
                           onClick={() => openEdit(task)}

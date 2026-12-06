@@ -1,4 +1,4 @@
-import type { ParishStatus, SeasonStatus, WorkAreaStatus } from './parish'
+import type { ParishStatus, SeasonPhase, SeasonStatus, WorkAreaStatus } from './parish'
 
 export type Role = 'PARISH' | 'COMMUNITY' | 'LEADER' | 'MATERIAL_OFFICER'
 
@@ -46,6 +46,8 @@ export interface Season {
   startDate: string
   endDate: string
   status: SeasonStatus
+  /** 03/12/2026: CLEANUP khi mùa đã sẵn sàng nhưng còn việc thu dọn cuối mùa chưa xong. */
+  phase?: SeasonPhase
   budget: number
   description?: string
   /** Dùng cho If-Match khi PATCH/activate/complete — BE chặn ghi đè bằng 412. */
@@ -128,7 +130,9 @@ export interface Task {
   priority?: TaskPriority;
   version?: number;
   /** Assignment được chỉ định làm trưởng nhóm của task (`TaskDto.teamLeaderAssignmentId`). */
-  teamLeaderAssignmentId?: string | null;
+  teamLeaderAssignmentId?: string | null
+  /** 03/12/2026: leader tạo việc — chỉ người này được nộp báo cáo vật tư. */
+  createdByUserId?: string;
 }
 
 export interface VolunteerReg { id: string; taskId: string; volunteerId: string; status: 'PENDING' | 'APPROVED' | 'REJECTED' }
@@ -316,6 +320,8 @@ export interface SupportMaterial {
   id: string
   materialId: string
   requiredQuantity: number
+  /** 03/12/2026: phần vật tư đã nhận trực tiếp từ quyên góp (BE tự cộng khi quà về). */
+  externalReceivedQuantity?: number
   note?: string
 }
 
@@ -885,11 +891,18 @@ export interface ReadinessItemResultRequest {
 export interface CorrectiveTaskLinkRequest {
   version?: number;
   taskId?: string | null;
+  /** 03/12/2026: Readiness tự tạo task CORRECTIVE — TaskExecution không nhận `CORRECTIVE` ở
+   * `POST /work-areas/{id}/tasks` nữa (`TASK_TYPE_INVALID`). */
   create?: {
+    requestId: string;
     name: string;
-    description?: string;
-    priority?: string;
-    deadline?: string;
+    description?: string | null;
+    completionCriteria?: string | null;
+    priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+    estimatedMinutes: number;
+    requiredVolunteerCount: number;
+    startAt?: string | null;
+    deadline: string;
   } | null;
 }
 

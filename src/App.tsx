@@ -38,7 +38,6 @@ const DistributionListPage = lazy(() => import('@/features/warehouse/pages/Distr
 const SeasonMaterialNeedsPage = lazy(() => import('@/features/materials/pages/SeasonMaterialNeedsPage'))
 const PurchaseDetailPage = lazy(() => import('@/features/purchases/pages/PurchaseDetailPage'))
 const PurchaseListPage = lazy(() => import('@/features/purchases/pages/PurchaseListPage'))
-const PurchaseConfirmPage = lazy(() => import('@/features/purchases/pages/PurchaseConfirmPage'))
 const CommitteeApprovalPage = lazy(() => import('@/features/purchases/pages/CommitteeApprovalPage'))
 const DonationListPage = lazy(() => import('@/features/donations/pages/DonationListPage'))
 const BorrowedListPage = lazy(() => import('@/features/borrowed/pages/BorrowedListPage'))
@@ -65,7 +64,6 @@ const BackupPage = lazy(() => import('@/features/parish/pages/BackupPage'))
 const BuilderPage = lazy(() => import('@/features/builder/pages/BuilderPage'))
 const FinancePage = lazy(() => import('@/features/finance/pages/FinancePage'))
 const FinanceStatementPage = lazy(() => import('@/features/finance/pages/FinanceStatementPage'))
-const FundLedgerPage = lazy(() => import('@/features/funds/pages/FundLedgerPage'))
 const GrottoDesignerPage = lazy(() => import('@/features/designer/pages/GrottoDesignerPage'))
 
 // Trang tháº­t theo route `to` cá»§a nav-config; má»¥c chÆ°a cÃ³ â†’ Placeholder.
@@ -87,7 +85,6 @@ const PAGES: Record<string, ComponentType> = {
   '/material-officer/inventory': MaterialInventoryPage,
   '/material-officer/distributions': DistributionListPage,
   '/material-officer/returns': ParishReturnPage,
-  '/material-officer/stocktake': StocktakePage,
   '/community/warehouse': ParishInventoryPage,
   '/community/warehouse/distributions': DistributionListPage,
   '/community/warehouse/returns': ParishReturnPage,
@@ -96,16 +93,13 @@ const PAGES: Record<string, ComponentType> = {
   '/community/donations': DonationListPage,
   // 26/11/2026: minh bạch tiền — tách mua vật tư vs quyên góp (không có sổ quỹ, chỉ đối chiếu).
   '/community/finance': FinancePage,
-  // P1-5 (01/12/2026): sổ quỹ thu/chi — nguồn của “số dư quỹ” trong bản công bố.
-  '/community/fund-ledger': FundLedgerPage,
-  '/leader/fund-ledger': FundLedgerPage,
-  '/material-officer/fund-ledger': FundLedgerPage,
+  // 03/12/2026: catalog model 3D do ban hành giáo quản lý.
+  '/community/templates': TemplateAdminPage,
   '/material-officer/material-reports': MaterialReportsPage,
   '/material-officer/support-materials': MaterialReceiptsPage,
   '/material-officer/material-needs': SeasonMaterialNeedsPage,
   '/material-officer/purchases': PurchaseListPage,
   '/material-officer/finance': FinanceStatementPage,
-  '/material-officer/purchases-confirm': PurchaseConfirmPage,
   // BE: POST /purchase-requests/{id}/approve|reject chỉ cho LEADER, và ADMIN
   // không đọc được danh sách (403) → trang duyệt đặt ở nhánh /leader.
   '/leader/purchases': CommitteeApprovalPage,

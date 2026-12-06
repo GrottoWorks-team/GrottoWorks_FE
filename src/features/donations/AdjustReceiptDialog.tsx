@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { MoneyInput } from '@/components/ui/money'
 import { useToast } from '@/components/ui/toast'
 import { ApiError } from '@/lib/api'
 import { viDateTime } from '@/lib/format'
@@ -122,12 +123,11 @@ export function AdjustReceiptDialog({
           {donation.type === 'MONEY' ? (
             <div className="space-y-1">
               <Label htmlFor="adjust-amount">{t('features.donations.receivedCol')} (₫)</Label>
-              <Input
+              <MoneyInput
                 id="adjust-amount"
-                type="number"
-                min={0}
+                ariaLabel={t('features.donations.receivedCol')}
                 value={amount}
-                onChange={(e) => setAmount(e.target.value)}
+                onChange={setAmount}
               />
             </div>
           ) : (

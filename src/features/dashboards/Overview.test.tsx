@@ -18,6 +18,7 @@ vi.mock('@/features/season/api', () => ({
 }))
 vi.mock('@/features/season/season-context', () => ({
   useSeasonContext: () => ({ season: { id: 'season-a', name: 'Mùa hiện tại' } }),
+  useSeasonLocked: () => false,
 }))
 vi.mock('@/features/areas/api', () => ({ useAreas: () => ({ data: [] }) }))
 vi.mock('@/features/communities/api', () => ({ useCommunities: () => ({ data: [] }) }))

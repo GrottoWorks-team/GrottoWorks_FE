@@ -232,6 +232,17 @@ export function usePublishSupportRequest() {
   )
 }
 
+/** POST /support-requests/{id}/fulfill — xác nhận đã nhận đủ quà của yêu cầu quyên góp (03/12/2026). */
+export function useFulfillSupportRequest() {
+  return useSupportMutation(({ id, version }: { id: string; version: number }) =>
+    api<SupportRequest>(`/api/v1/support-requests/${id}/fulfill`, {
+      method: 'POST',
+      headers: { 'If-Match': `"${version}"` },
+      body: JSON.stringify({ version }),
+    }),
+  )
+}
+
 /** POST /support-requests/{id}/close — đóng / huỷ kèm lý do. */
 export function useCloseSupportRequest() {
   return useSupportMutation(

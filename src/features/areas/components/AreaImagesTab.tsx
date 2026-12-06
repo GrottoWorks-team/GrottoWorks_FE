@@ -1,10 +1,11 @@
 // Tab "Hình ảnh" của khu vực: xem/chụp thêm ảnh hiện trường để bấm vào khu trên
 // bản đồ giáo xứ là thấy ngay. FE-only (xem `areaImages.ts`).
 // Bố cục/màu/cỡ chữ theo bản thiết kế Pen "Khu vực — Hình ảnh".
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ImagePlus, Loader2, Trash2 } from 'lucide-react'
 import { useToast } from '@/components/ui/toast'
+import { ImageUploadDialog } from '@/components/shared/ImageUploadDialog'
 import { useAuth } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 import { addAreaImage, getAreaImageUrl, listAreaImages, removeAreaImage, type AreaImageMeta } from '../areaImages'
@@ -19,7 +20,8 @@ export function AreaImagesTab({ areaId }: { areaId: string }) {
   const [loading, setLoading] = useState(true)
   const [uploading, setUploading] = useState(false)
   const [dragging, setDragging] = useState(false)
-  const fileRef = useRef<HTMLInputElement>(null)
+  // 03/12/2026: tải ảnh phải qua hộp thoại xem trước rồi mới xác nhận (không tải ngay khi chọn file).
+  const [uploadOpen, setUploadOpen] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -48,10 +50,10 @@ export function AreaImagesTab({ areaId }: { areaId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [areaId])
 
-  const onFiles = async (files: FileList) => {
+  const onFiles = async (files: File[]) => {
     setUploading(true)
     try {
-      for (const file of Array.from(files)) {
+      for (const file of files) {
         if (!file.type.startsWith('image/')) {
           toast(t('features.areas.imagesErrType'), 'alert')
           continue
@@ -77,22 +79,10 @@ export function AreaImagesTab({ areaId }: { areaId: string }) {
         <span className={HEAD}>{t('features.areas.imagesTitle')}</span>
         {canEdit ? (
           <>
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/*"
-              multiple
-              className="hidden"
-              onChange={(event) => {
-                const files = event.target.files
-                event.target.value = ''
-                if (files && files.length > 0) void onFiles(files)
-              }}
-            />
             <button
               type="button"
               disabled={uploading}
-              onClick={() => fileRef.current?.click()}
+              onClick={() => setUploadOpen(true)}
               className="flex h-[30px] items-center gap-[6px] rounded-[9px] bg-[#0A5C36] px-[11px] transition-colors hover:bg-[#0D7344] disabled:opacity-55"
             >
               {uploading ? (
@@ -102,6 +92,16 @@ export function AreaImagesTab({ areaId }: { areaId: string }) {
               )}
               <span className="text-[10.5px] font-bold text-white">{t('features.areas.imagesAdd')}</span>
             </button>
+            <ImageUploadDialog
+              open={uploadOpen}
+              title={t('features.areas.imagesAdd')}
+              busy={uploading}
+              onClose={() => setUploadOpen(false)}
+              onConfirm={async (file) => {
+                await onFiles([file])
+                setUploadOpen(false)
+              }}
+            />
           </>
         ) : null}
       </div>
@@ -120,7 +120,7 @@ export function AreaImagesTab({ areaId }: { areaId: string }) {
             if (!canEdit) return
             event.preventDefault()
             setDragging(false)
-            if (event.dataTransfer.files.length) void onFiles(event.dataTransfer.files)
+            if (event.dataTransfer.files.length) void onFiles(Array.from(event.dataTransfer.files))
           }}
           className={cn(
             'flex w-full flex-col items-center justify-center gap-[10px] rounded-[14px] border border-dashed bg-[#FAFBF8] p-5',

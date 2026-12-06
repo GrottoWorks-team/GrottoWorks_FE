@@ -1,15 +1,15 @@
-// Minh bạch tiền bạc (26/11/2026): tách "mua vật tư" khỏi "quyên góp".
+// Minh bạch tiền bạc (26/11/2026): tách các kênh chi khỏi "quyên góp".
 // Nguồn dữ liệu:
-//   - Báo cáo mua sắm: GET /reports/purchases   → totals.actualCost / estimatedApproved
 //   - Báo cáo đóng góp: GET /reports/contributions → totals.receivedMoney (tiền đã nhận)
-//   - Vật tư người khác tự mua: GET /self-purchases?seasonId= → tổng totalCost
-// 27/11/2026: thêm lọc theo KHU VỰC — BE nhận `workAreaId` cho cả 2 báo cáo và
-// `self-purchases`, nên xem được tiền của từng vùng trong mùa.
-// Trang này KHÔNG trừ quỹ (chưa có sổ quỹ) — chỉ đối chiếu ba con số để thấy tiền đi đâu.
+//   - Vật tư người khác tự mua: GET /self-purchases?seasonId= → tổng totalCost (chỉ phiếu đã duyệt)
+//   - Ban phụ trách mua cho kho tổng: GET /parish-inventory/purchases?seasonId= → tổng totalCost
+// 06/12/2026: yêu cầu bổ sung KHÔNG gắn tiền → bỏ kênh "chi theo đơn mua" khỏi trang này.
+// 27/11/2026: thêm lọc theo KHU VỰC — BE nhận `workAreaId` cho báo cáo đóng góp và `self-purchases`.
+// Trang này KHÔNG trừ quỹ (chưa có sổ quỹ) — chỉ đối chiếu các con số để thấy tiền đi đâu.
 // Bố cục/màu/cỡ chữ theo bản thiết kế Pen "Vật tư — Tài chính mùa".
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AlertCircle, ArrowLeftRight, Coins, FileDown, Info, Receipt, ShoppingCart } from 'lucide-react'
+import { AlertCircle, ArrowLeftRight, Boxes, Coins, FileDown, Info, Receipt } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { formatVnd } from '@/lib/format'
@@ -20,9 +20,10 @@ import { useSeasonContext } from '@/features/season/season-context'
 import { useSeasonAreas } from '@/features/areas/api'
 import { useOperationalReport } from '@/features/reports/api'
 import { useSelfPurchases } from '@/features/materials/selfPurchaseApi'
+import { useParishPurchases } from '@/features/warehouse/api'
 import { SelfPurchaseApprovalPanel } from '@/features/materials/components/SelfPurchaseApprovalPanel'
 import { FinanceStatementCard } from '../components/FinanceStatementCard'
-import { AxisBarChart, ChartCard } from '@/features/dashboards/components/Charts'
+import { AxisBarChart, ChartCard, niceAxisMax } from '@/features/dashboards/components/Charts'
 
 const SELECT_CLS =
   'h-8 rounded-[9px] border border-[#DBE5D6] bg-[#F7F9F5] px-2.5 text-[10.5px] text-[#2C463A] focus-visible:outline-none focus-visible:border-[#0A5C36]'
@@ -56,35 +57,61 @@ export default function FinancePage() {
     if (fallback) setSeasonId(fallback.id)
   }, [seasonId, seasons])
 
-  const purchases = useOperationalReport('purchases', seasonId || undefined, workAreaId || undefined)
   const contributions = useOperationalReport('contributions', seasonId || undefined, workAreaId || undefined)
   const selfPurchases = useSelfPurchases(
     { seasonId: seasonId || undefined, workAreaId: workAreaId || undefined, size: 500 },
     { enabled: Boolean(seasonId) },
   )
+  // 05/12/2026: tiền parish mua bổ sung cho kho tổng là CHI PHÍ ĐÃ XÁC THỰC (parish giữ tiền).
+  const parishPurchases = useParishPurchases(seasonId || undefined, { enabled: Boolean(seasonId) })
 
-  const purchaseActual = amount(purchases.data?.totals, 'actualCost')
-  const purchaseEstimate = amount(purchases.data?.totals, 'estimatedApproved')
   const donationMoney = amount(contributions.data?.totals, 'receivedMoney')
-  const selfPurchaseTotal = useMemo(
-    () => (selfPurchases.data ?? []).reduce((sum, receipt) => sum + receipt.totalCost, 0),
+  // 05/12/2026: tách tiền tự mua đã duyệt (chi phí xác thực) khỏi phiếu đang chờ duyệt (chưa xác thực).
+  const selfPurchaseApproved = useMemo(
+    () =>
+      (selfPurchases.data ?? [])
+        .filter((receipt) => (receipt.status ?? 'APPROVED') === 'APPROVED')
+        .reduce((sum, receipt) => sum + receipt.totalCost, 0),
     [selfPurchases.data],
   )
-  const balance = donationMoney - purchaseActual - selfPurchaseTotal
+  const selfPurchasePendingCount = useMemo(
+    () =>
+      (selfPurchases.data ?? []).filter(
+        (receipt) => (receipt.status ?? 'APPROVED') === 'PENDING_APPROVAL',
+      ).length,
+    [selfPurchases.data],
+  )
+  const parishPurchaseTotal = useMemo(
+    () => (parishPurchases.data ?? []).reduce((sum, receipt) => sum + receipt.totalCost, 0),
+    [parishPurchases.data],
+  )
+  // 05/12/2026: ngân sách mùa = TIỀN ĐƯỢC CẤP cho mùa (parish giữ tiền), tính vào tổng tiền vào.
+  const seasonBudget = useMemo(
+    () => seasons.find((season) => season.id === seasonId)?.budget ?? 0,
+    [seasons, seasonId],
+  )
+  const balance =
+    seasonBudget + donationMoney - selfPurchaseApproved - parishPurchaseTotal
+
+  // 06/12/2026: phiếu mua kho tổng không gắn khu nên chỉ tính vào số dư khi xem CẢ MÙA.
+  const parishPurchaseInBalance = workAreaId ? 0 : parishPurchaseTotal
+  const balanceByScope = seasonBudget + donationMoney - selfPurchaseApproved - parishPurchaseInBalance
 
   // Chart "Ba kênh tiền trong mùa" (Pen: đơn vị triệu ₫).
-  // Bốn cột = bốn con số đang hiện ở 4 thẻ phía trên, cùng nguồn, không thêm dữ liệu.
+  // Ba cột = ba con số đang hiện ở 3 thẻ phía trên, cùng nguồn, không thêm dữ liệu.
   const moneyColumns = [
     { label: t('features.dashboards.chartMoneyDonation'), value: donationMoney, tone: 'base' as const },
-    { label: t('features.dashboards.chartMoneyPurchase'), value: purchaseActual, tone: 'accent' as const },
-    { label: t('features.dashboards.chartMoneySelf'), value: selfPurchaseTotal, tone: 'base' as const },
-    { label: t('features.dashboards.chartMoneyEstimate'), value: purchaseEstimate, tone: 'gold' as const },
+    { label: t('features.dashboards.chartMoneySelf'), value: selfPurchaseApproved, tone: 'base' as const },
+    { label: t('features.dashboards.chartMoneyParish'), value: parishPurchaseTotal, tone: 'accent' as const },
   ].map((column) => {
     const million = column.value / 1_000_000
     return { ...column, value: million, display: million.toFixed(2) }
   })
-  const isLoading = purchases.isPending || contributions.isPending || selfPurchases.isPending
-  const isError = purchases.isError || contributions.isError || selfPurchases.isError
+  // Trục phải theo số liệu thật (Pen ghi 0–8 triệu, nhưng dữ liệu mùa có thể 80 triệu).
+  const chartAxisMax = niceAxisMax(Math.max(0, ...moneyColumns.map((column) => column.value)))
+  const isLoading =
+    contributions.isPending || selfPurchases.isPending || parishPurchases.isPending
+  const isError = contributions.isError || selfPurchases.isError || parishPurchases.isError
 
   const stats = [
     {
@@ -96,28 +123,33 @@ export default function FinancePage() {
       warn: false,
     },
     {
-      key: 'purchase',
-      label: t('features.finance.purchaseActual'),
-      value: purchaseActual,
-      icon: ShoppingCart,
-      hint: t('features.finance.purchaseHint', { estimate: formatVnd(purchaseEstimate) }),
+      key: 'parish',
+      label: t('features.finance.parishPurchase'),
+      value: parishPurchaseTotal,
+      icon: Boxes,
+      hint: t('features.finance.parishPurchaseHint', { count: (parishPurchases.data ?? []).length }),
       warn: false,
     },
     {
       key: 'self',
       label: t('features.finance.selfPurchase'),
-      value: selfPurchaseTotal,
+      value: selfPurchaseApproved,
       icon: Receipt,
-      hint: t('features.finance.selfPurchaseHint', { count: selfPurchases.data?.length ?? 0 }),
+      hint: t('features.finance.selfPurchaseHint', {
+        count: selfPurchasePendingCount,
+        parish: workAreaId
+          ? t('features.finance.parishPurchaseSeasonWide', { amount: formatVnd(parishPurchaseTotal) })
+          : formatVnd(parishPurchaseTotal),
+      }),
       warn: false,
     },
     {
       key: 'balance',
       label: t('features.finance.balance'),
-      value: balance,
+      value: balanceByScope,
       icon: ArrowLeftRight,
-      hint: t('features.finance.balanceHint'),
-      warn: balance < 0,
+      hint: t('features.finance.balanceHint', { budget: formatVnd(seasonBudget) }),
+      warn: balanceByScope < 0,
     },
   ]
 
@@ -200,7 +232,6 @@ export default function FinancePage() {
             <button
               type="button"
               onClick={() => {
-                void purchases.refetch()
                 void contributions.refetch()
                 void selfPurchases.refetch()
               }}
@@ -252,18 +283,17 @@ export default function FinancePage() {
                   id="finance-chart-channels"
                   title={t('features.dashboards.chartMoneyTitle')}
                   sub={t('features.dashboards.chartMoneyScale', {
-                    max: 8,
+                    max: Number.isInteger(chartAxisMax) ? chartAxisMax : chartAxisMax.toFixed(1),
                     defaultValue: 'Đơn vị: triệu ₫ · thang 0–{{max}}',
                   })}
                   legend={[
                     { label: t('features.dashboards.chartMoneyLegendIn'), color: '#1B6B45' },
                     { label: t('features.dashboards.chartMoneyLegendOut'), color: '#0A5C36' },
-                    { label: t('features.dashboards.chartMoneyLegendEstimate'), color: '#E9B949' },
                   ]}
                 >
                   <AxisBarChart
                     data={moneyColumns}
-                    axisMax={8}
+                    axisMax={chartAxisMax}
                     plotHeight={196}
                     barWidth={46}
                     ticks={4}
@@ -325,7 +355,7 @@ export default function FinancePage() {
               <div className="flex w-full items-center justify-between border-t border-[#ECF1E9] px-4 py-[11px]">
                 <span className="text-[10.5px] text-[#96AAA0]">
                   {t('features.finance.threeChannels', {
-                    defaultValue: 'Ba kênh tách riêng: quyên góp · mua qua đơn · người khác tự mua',
+                    defaultValue: 'Ba kênh tách riêng: quyên góp · tự mua · Ban phụ trách mua',
                   })}
                 </span>
               </div>
@@ -347,15 +377,15 @@ export default function FinancePage() {
                         tone: 'text-[#1B6B45]',
                       },
                       {
-                        key: 'purchase',
-                        label: t('features.dashboards.ledgerPurchase'),
-                        value: -purchaseActual,
+                        key: 'parish',
+                        label: t('features.dashboards.ledgerParish'),
+                        value: -parishPurchaseTotal,
                         tone: 'text-[#0B2E1F]',
                       },
                       {
                         key: 'self',
                         label: t('features.dashboards.ledgerSelf'),
-                        value: -selfPurchaseTotal,
+                        value: -selfPurchaseApproved,
                         tone: 'text-[#0B2E1F]',
                       },
                     ].map((row) => (

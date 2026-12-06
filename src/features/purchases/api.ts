@@ -265,75 +265,6 @@ export function useApproveRequest() {
   )
 }
 
-export interface RecordPurchasePayload {
-  supplierName?: string | null
-  purchaseDate?: string | null
-  items: {
-    purchaseRequestItemId: string
-    purchasedQuantity: number
-    unitPrice: number
-    totalPrice?: number | null
-  }[]
-  receipts?: { id: string }[]
-}
-
-/**
- * F9: POST /api/v1/purchase-requests/{requestId}/purchases (MO của khu).
- * Người mua là user PARISH được gán vào task PURCHASE; MO là người ghi nhận.
- * Kho chưa tăng ở bước này (BR-26).
- */
-export function useRecordPurchase() {
-  return usePurchaseMutation(async ({ requestId, ...payload }: RecordPurchasePayload & { requestId: string }) => {
-    return api<{ data: PurchaseDto }>(`/api/v1/purchase-requests/${requestId}/purchases`, {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    })
-  })
-}
-
-/**
- * F10: POST /api/v1/purchases/{purchaseId}/confirm-delivery (MO) — nhập kho phần usable.
- */
-export function useConfirmPurchaseDelivery() {
-  return usePurchaseMutation(
-    ({
-      purchaseId,
-      version,
-      items,
-    }: {
-      purchaseId: string
-      version: number
-      items: { purchaseItemId: string; receivedUsableQuantity: number; receivedUnusableQuantity: number }[]
-    }) =>
-      api<{ data: PurchaseDto }>(`/api/v1/purchases/${purchaseId}/confirm-delivery`, {
-        method: 'POST',
-        body: JSON.stringify({ version, items }),
-      }),
-  )
-}
-
-/** MO yêu cầu bổ sung thông tin/hóa đơn của lần mua. */
-export function useRequestPurchaseInfo() {
-  return usePurchaseMutation(
-    ({ purchaseId, version, reason }: { purchaseId: string; version: number; reason: string }) =>
-      api<{ data: PurchaseDto }>(`/api/v1/purchases/${purchaseId}/request-info`, {
-        method: 'POST',
-        body: JSON.stringify({ version, reason }),
-      }),
-  )
-}
-
-/** LEADER duyệt chi phí vượt dự toán trước khi MO xác nhận giao. */
-export function useApproveCostOverrun() {
-  return usePurchaseMutation(
-    ({ purchaseId, version, note }: { purchaseId: string; version: number; note?: string | null }) =>
-      api<{ data: PurchaseDto }>(`/api/v1/purchases/${purchaseId}/approve-cost-overrun`, {
-        method: 'POST',
-        body: JSON.stringify({ version, note: note || null }),
-      }),
-  )
-}
-
 export function useRejectRequest() {
   return usePurchaseMutation(
     async ({ requestId, version, reason }: { requestId: string; version?: number; reason: string }) => {
@@ -345,23 +276,4 @@ export function useRejectRequest() {
   )
 }
 
-/** @deprecated BE không có /purchaseRecords; buyer ghi mua qua `POST /purchase-requests/{id}/purchases`. */
-export interface NewPurchaseRecord {
-  requestId: string
-  materialId: string
-  qty: number
-  cost: number
-  supplier: string
-  date: string
-  receiptPhoto?: string
-  confirmed: boolean
-  buyerId: string
-}
-
-/** GET /api/v1/purchases/{purchaseId}/receipts/{fileId}/download-url — mở hoá đơn đã đính kèm. */
-export async function openPurchaseReceipt(purchaseId: string, fileId: string): Promise<void> {
-  const res = await api<{ downloadUrl: string; expiresAt: string }>(
-    `/api/v1/purchases/${purchaseId}/receipts/${fileId}/download-url`,
-  )
-  window.open(res.downloadUrl, '_blank', 'noopener,noreferrer')
-}
+/** 06/12/2026: đã bỏ luồng "ghi nhận lần mua" — tiền chỉ đi qua phiếu Ban phụ trách mua và phiếu tự mua. */

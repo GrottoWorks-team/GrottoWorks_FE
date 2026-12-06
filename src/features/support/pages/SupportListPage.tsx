@@ -18,11 +18,12 @@ import { useAuth } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 import { useScopedAreas } from '@/features/areas/api'
 import { useMaterials } from '@/features/materials/api'
-import { useSeasonContext } from '@/features/season/season-context'
+import { useSeasonContext, useSeasonLocked } from '@/features/season/season-context'
 import {
   useApproveSupportMaterial,
   useApproveSupportMember,
   useCloseSupportRequest,
+  useFulfillSupportRequest,
   usePublishSupportRequest,
   useRejectSupportMaterial,
   useRejectSupportMember,
@@ -56,6 +57,8 @@ export default function SupportListPage() {
   const toast = useToast()
   // 02/12/2026: LEADER quản lý YC nhân lực; MO quản lý YC vật tư của khu mình.
   const { seasonId } = useSeasonContext()
+  // 05/12/2026: mùa đã chốt → không tạo/công bố YC mới (đóng/đáp ứng YC cũ vẫn được).
+  const seasonLocked = useSeasonLocked()
 
   const { user } = useAuth()
   const canManage = user?.role === 'LEADER' || user?.role === 'MATERIAL_OFFICER'
@@ -75,6 +78,7 @@ export default function SupportListPage() {
   const [creating, setCreating] = useState(false)
   const [detail, setDetail] = useState<SupportRequest | null>(null)
   const [closing, setClosing] = useState(false)
+  const [closeMode, setCloseMode] = useState<'CLOSED' | 'CANCELLED'>('CLOSED')
   const [closeReason, setCloseReason] = useState('')
   const [reviewTarget, setReviewTarget] = useState<{
     kind: 'member' | 'material'
@@ -88,6 +92,8 @@ export default function SupportListPage() {
   const { data: responses = [] } = useSupportResponses(detail?.id)
   const publish = usePublishSupportRequest()
   const close = useCloseSupportRequest()
+  // 03/12/2026: yêu cầu quyên góp không tự tính "đủ" — xác nhận tay khi đã nhận đủ quà.
+  const fulfill = useFulfillSupportRequest()
   const approveMember = useApproveSupportMember()
   const rejectMember = useRejectSupportMember()
   const approveMaterial = useApproveSupportMaterial()
@@ -100,7 +106,15 @@ export default function SupportListPage() {
     r.positions.map((p) => `${p.name} ×${p.requiredVolunteerCount}`).join(', ') || '—'
 
   const materialsOf = (r: SupportRequest) =>
-    r.materials.map((m) => `${materialName(m.materialId)} ×${m.requiredQuantity}`).join(', ') || '—'
+    r.materials
+      .map((m) => {
+        const donated = m.externalReceivedQuantity ?? 0
+        const base = `${materialName(m.materialId)} ×${m.requiredQuantity}`
+        return donated > 0
+          ? `${base} ${t('features.support.materialReceivedExternal', { defaultValue: '(đã nhận {{count}})', count: donated })}`
+          : base
+      })
+      .join(', ') || '—'
 
   const totalRequests = summary?.totalRequests ?? requests.length
   const communityCount = summary?.communities.length ?? 0
@@ -188,19 +202,32 @@ export default function SupportListPage() {
     }
   }
 
+  const onFulfill = async () => {
+    if (!detail) return
+    try {
+      const updated = await fulfill.mutateAsync({ id: detail.id, version: detail.version })
+      setDetail(updated)
+      toast(t('features.support.markedFulfilled', { defaultValue: 'Đã xác nhận nhận đủ quà' }))
+    } catch (error) {
+      fail(error)
+    }
+  }
+
   const onClose = async () => {
     if (!detail) return
+    // CANCELLED bắt buộc lý do (BE SUPPORT_CLOSE_REASON_INVALID); CLOSED chỉ khi đã FULFILLED.
+    if (closeMode === 'CANCELLED' && !closeReason.trim()) return
     try {
       const updated = await close.mutateAsync({
         id: detail.id,
         version: detail.version,
-        status: 'CLOSED',
+        status: closeMode,
         reason: closeReason.trim() || undefined,
       })
       setDetail(updated)
       setClosing(false)
       setCloseReason('')
-      toast(t('features.support.closed'))
+      toast(closeMode === 'CANCELLED' ? t('features.support.cancelled') : t('features.support.closed'))
     } catch (error) {
       fail(error)
     }
@@ -264,7 +291,8 @@ export default function SupportListPage() {
         title={t('features.support.title')}
         sub={`${t('features.support.sub')}.`}
         actions={
-          canManage && (
+          canManage &&
+            !seasonLocked && (
             <button
               type="button"
               onClick={() => setCreating(true)}
@@ -461,10 +489,22 @@ export default function SupportListPage() {
                   {t('features.support.publish')}
                 </Button>
               )}
-              {canManage && detail.status !== 'CLOSED' && detail.status !== 'CANCELLED' && (
+              {canManage &&
+                (detail.status === 'PUBLISHED' || detail.status === 'PARTIALLY_FULFILLED') && (
+                  <Button
+                    variant="outline"
+                    disabled={fulfill.isPending}
+                    onClick={() => void onFulfill()}
+                  >
+                    {t('features.support.markFulfilled')}
+                  </Button>
+                )}
+              {/* 05/12/2026: BE chỉ cho LEADER đóng yêu cầu, và chỉ đóng khi đã FULFILLED. */}
+              {isLeader && detail.status === 'FULFILLED' && (
                 <Button
                   variant="outline"
                   onClick={() => {
+                    setCloseMode('CLOSED')
                     setCloseReason('')
                     setClosing(true)
                   }}
@@ -472,6 +512,19 @@ export default function SupportListPage() {
                   {t('features.support.closeRequest')}
                 </Button>
               )}
+              {isLeader &&
+                (detail.status === 'PLANNING' || detail.status === 'PUBLISHED') && (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setCloseMode('CANCELLED')
+                      setCloseReason('')
+                      setClosing(true)
+                    }}
+                  >
+                    {t('features.support.cancelRequest')}
+                  </Button>
+                )}
             </>
           }
         >
@@ -483,6 +536,12 @@ export default function SupportListPage() {
               <p className="col-span-2"><span className="font-semibold">{t('features.support.positions')}:</span> {positionsOf(detail)}</p>
               <p className="col-span-2"><span className="font-semibold">{t('features.support.materials')}:</span> {materialsOf(detail)}</p>
             </div>
+
+            {(detail.status === 'PUBLISHED' || detail.status === 'PARTIALLY_FULFILLED') && (
+              <p className="rounded-md border border-border/60 bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+                {t('features.support.fulfillHint')}
+              </p>
+            )}
 
             <div className="border-t border-border/60 pt-3">
               <p className="lbl-mono mb-2">{t('features.support.responsesTitle')}</p>
@@ -512,7 +571,7 @@ export default function SupportListPage() {
                             </span>
                             <span className="flex items-center gap-1">
                               <StatusTag status={member.status} />
-                              {canManage && member.status === 'OFFERED' && (
+                              {canManage && (member.status === 'PENDING' || member.status === 'PARTIALLY_ACCEPTED') && (
                                 <Button
                                   size="sm"
                                   variant="ghost"
@@ -542,7 +601,7 @@ export default function SupportListPage() {
                             </span>
                             <span className="flex items-center gap-1">
                               <StatusTag status={material.status} />
-                              {canManage && material.status === 'OFFERED' && (
+                              {canManage && (material.status === 'PENDING' || material.status === 'PARTIALLY_ACCEPTED') && (
                                 <Button
                                   size="sm"
                                   variant="ghost"
@@ -577,14 +636,23 @@ export default function SupportListPage() {
         <Dialog
           open
           onClose={() => setClosing(false)}
-          title={t('features.support.closeRequest')}
+          title={
+            closeMode === 'CANCELLED'
+              ? t('features.support.cancelRequest')
+              : t('features.support.closeRequest')
+          }
           footer={
             <>
               <Button variant="outline" onClick={() => setClosing(false)}>
                 {t('common.cancel')}
               </Button>
-              <Button onClick={() => void onClose()} disabled={close.isPending}>
-                {t('features.support.closeRequest')}
+              <Button
+                onClick={() => void onClose()}
+                disabled={close.isPending || (closeMode === 'CANCELLED' && !closeReason.trim())}
+              >
+                {closeMode === 'CANCELLED'
+                  ? t('features.support.cancelRequest')
+                  : t('features.support.closeRequest')}
               </Button>
             </>
           }
