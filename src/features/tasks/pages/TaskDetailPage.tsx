@@ -262,12 +262,16 @@ export default function TaskDetailPage() {
   const isDismantleTask = task?.taskType === 'DISMANTLE'
   // 03/12/2026: báo cáo vật tư thuộc về TRƯỞNG NHÓM NHIỆM VỤ (do trưởng khu chỉ định);
   // chưa chỉ định ai thì trưởng khu tạo việc tự nộp. Trưởng khu khác chỉ xem nội dung.
+  // 06/12/2026 (BUG): trưởng nhóm nhiệm vụ là TNV mà tài khoản TNV bị chặn khỏi web (`RequireRole`),
+  // nên nếu CHỈ so với trưởng nhóm thì trưởng khu tạo việc mất card báo cáo + nút “Nộp lại” ngay khi
+  // chỉ định trưởng nhóm (MO trả báo cáo về cũng không nộp lại được). BE
+  // (`SubmitMaterialReportCommandHandler`: isTaskLeader = Leader && task.CreatedByUserId == user) luôn
+  // cho người TẠO việc nộp → FE khớp lại: người tạo việc HOẶC trưởng nhóm được chỉ định.
   const designatedLeaderId = task?.teamLeaderAssignmentId
     ? assignments.find((row) => row.id === task.teamLeaderAssignmentId)?.volunteerId
     : undefined
-  const isTaskLeader = Boolean(
-    user?.id && (designatedLeaderId ? designatedLeaderId === user.id : task?.createdByUserId === user.id),
-  )
+  const isTaskCreator = Boolean(user?.id && task?.createdByUserId === user.id)
+  const isTaskLeader = Boolean(user?.id && (designatedLeaderId === user.id || isTaskCreator))
   const unmetApproval: string[] = []
   if (reviewProgress.length === 0) unmetApproval.push(t('features.tasks.acceptMissingProgress'))
   if (!reviewProgress.some((entry) => (entry.evidence?.length ?? 0) > 0))
