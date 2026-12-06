@@ -9,7 +9,6 @@ import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { InlineAlert } from '@/components/ui/inline-alert'
 import { Input } from '@/components/ui/input'
-import { MoneyInput } from '@/components/ui/money'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
@@ -26,8 +25,6 @@ import {
 interface ItemRow {
   materialId: string
   requestedQuantity: number
-  /** Ước tính chi phí CẢ DÒNG (VND) — tuỳ chọn; có số thì BE mới kiểm vượt dự toán (BR-32). */
-  estimatedCost: string
   note: string
   shortageOverrideReason: string
 }
@@ -64,7 +61,6 @@ export function PurchaseFormDialog({ onClose, initialData }: PurchaseFormDialogP
       return initialData.items.map((i) => ({
         materialId: i.materialId,
         requestedQuantity: i.requestedQuantity,
-        estimatedCost: i.estimatedCost == null ? '' : String(i.estimatedCost),
         note: i.note ?? '',
         shortageOverrideReason: i.shortageOverrideReason ?? '',
       }))
@@ -73,7 +69,6 @@ export function PurchaseFormDialog({ onClose, initialData }: PurchaseFormDialogP
       {
         materialId: '',
         requestedQuantity: 1,
-        estimatedCost: '',
         note: '',
         shortageOverrideReason: '',
       },
@@ -110,7 +105,6 @@ export function PurchaseFormDialog({ onClose, initialData }: PurchaseFormDialogP
       {
         materialId: '',
         requestedQuantity: 1,
-        estimatedCost: '',
         note: '',
         shortageOverrideReason: '',
       },
@@ -159,11 +153,8 @@ export function PurchaseFormDialog({ onClose, initialData }: PurchaseFormDialogP
     const payloadItems: PurchaseRequestItemInput[] = items.map((i) => ({
       materialId: i.materialId,
       requestedQuantity: Number(i.requestedQuantity),
-      // Tuỳ chọn: chỉ gửi khi có số, để BE biết request có dự toán hay không (BR-32).
-      estimatedCost:
-        i.estimatedCost.trim() === '' || Number.isNaN(Number(i.estimatedCost))
-          ? null
-          : Number(i.estimatedCost),
+      // 06/12/2026: yêu cầu bổ sung KHÔNG gắn tiền — bỏ hẳn ước tính chi phí.
+      estimatedCost: null,
       note: i.note.trim() || null,
       shortageOverrideReason: null,
     }))
@@ -202,15 +193,6 @@ export function PurchaseFormDialog({ onClose, initialData }: PurchaseFormDialogP
   }
 
   const isSubmitting = create.isPending || update.isPending
-
-  const estimateTotal = useMemo(
-    () =>
-      items.reduce((sum, item) => {
-        const value = Number(item.estimatedCost)
-        return item.estimatedCost.trim() !== '' && Number.isFinite(value) ? sum + value : sum
-      }, 0),
-    [items],
-  )
 
   return (
     <>
@@ -392,22 +374,7 @@ export function PurchaseFormDialog({ onClose, initialData }: PurchaseFormDialogP
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {/* Ước tính chi phí cả dòng (tuỳ chọn) — có số thì BE mới kiểm vượt dự toán */}
-                    <div>
-                      <Label className="text-xs">{t('features.purchases.estimatedCostLabel')}</Label>
-                      <MoneyInput
-                        ariaLabel={t('features.purchases.estimatedCostLabel')}
-                        value={row.estimatedCost}
-                        onChange={(raw) => handleItemChange(index, { estimatedCost: raw })}
-                        className="mt-1 h-9"
-                      />
-                      {fieldError(fieldErrors, `items[${index}].estimatedCost`) ? (
-                        <p className="mt-1 text-[11px] text-destructive">
-                          {fieldError(fieldErrors, `items[${index}].estimatedCost`)}
-                        </p>
-                      ) : null}
-                    </div>
+                  <div className="grid grid-cols-1 gap-3">
                     {/* Ghi chú */}
                     <div>
                       <Label className="text-xs">{t('features.purchases.note')}</Label>
@@ -433,19 +400,6 @@ export function PurchaseFormDialog({ onClose, initialData }: PurchaseFormDialogP
                 </div>
               )
             })}
-          </div>
-
-          {/* 27/11/2026: ước tính chi phí là TUỲ CHỌN. Có số thì BE mới bật kiểm vượt dự toán
-              (BR-32) và trưởng khu mới có nút "Duyệt vượt dự toán"; bỏ trống thì không kiểm. */}
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-xs text-muted-foreground">
-              {t('features.purchases.estimateOptionalHint')}
-            </p>
-            {estimateTotal > 0 && (
-              <p className="shrink-0 text-xs font-semibold tabular text-foreground">
-                {t('features.purchases.estimateTotal', { value: new Intl.NumberFormat('vi-VN').format(estimateTotal) })}
-              </p>
-            )}
           </div>
         </div>
       </form>
