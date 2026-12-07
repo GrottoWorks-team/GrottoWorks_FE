@@ -5,8 +5,14 @@ import { MemoryRouter } from 'react-router-dom'
 import { SeasonCloseoutBanner } from './SeasonCloseoutBanner'
 
 let currentRole = 'COMMUNITY'
-let currentSeasons: { id: string; year: number; name: string; status: string; settledAt?: string | null }[] = []
+let currentSeasons: { id: string; year: number; name: string; status: string; settledAt?: string | null; endDate?: string }[] = []
 let currentSeasonId = 'season-1'
+
+function isoDate(daysFromNow: number): string {
+  const date = new Date()
+  date.setDate(date.getDate() + daysFromNow)
+  return date.toISOString().slice(0, 10)
+}
 
 vi.mock('@/lib/auth', () => ({
   useAuth: () => ({ user: { id: 'u-1', role: currentRole } }),
@@ -69,6 +75,33 @@ describe('SeasonCloseoutBanner', () => {
     currentSeasons = [{ id: 'season-1', year: 2025, name: 'Mùa Giáng sinh 2025', status: 'ARCHIVED' }]
     const archived = renderBanner()
     expect(archived.container.textContent).toBe('')
+  })
+
+  it('mùa READY còn xa hạn giáo xứ thì KHÔNG hiện cảnh báo dọn & kết mùa', () => {
+    currentRole = 'COMMUNITY'
+    currentSeasons = [
+      { id: 'season-1', year: 2026, name: 'Mùa Giáng sinh 2026', status: 'READY', endDate: isoDate(30) },
+    ]
+    const { container } = renderBanner()
+    expect(container.textContent).toBe('')
+  })
+
+  it('mùa READY còn ≤ 14 ngày tới hạn thì hiện cảnh báo', () => {
+    currentRole = 'COMMUNITY'
+    currentSeasons = [
+      { id: 'season-1', year: 2026, name: 'Mùa Giáng sinh 2026', status: 'READY', endDate: isoDate(7) },
+    ]
+    renderBanner()
+    expect(screen.getByText(/thu dọn & kết mùa/i)).toBeTruthy()
+  })
+
+  it('mùa READY đã quá hạn giáo xứ vẫn hiện cảnh báo', () => {
+    currentRole = 'COMMUNITY'
+    currentSeasons = [
+      { id: 'season-1', year: 2026, name: 'Mùa Giáng sinh 2026', status: 'READY', endDate: isoDate(-3) },
+    ]
+    renderBanner()
+    expect(screen.getByText(/thu dọn & kết mùa/i)).toBeTruthy()
   })
 
   it('Trưởng khu thấy thông báo ký tất toán nhưng không có link thao tác', () => {

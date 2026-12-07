@@ -1,5 +1,6 @@
 // 07/12/2026 — cơ chế nhắc role biết ĐÃ ĐẾN LÚC thu dọn / kết mùa.
-//   • Mùa READY  → checklist việc của từng role trước khi chốt mùa.
+//   • Mùa READY  → checklist việc của từng role trước khi chốt mùa, nhưng **chỉ hiện khi gần hạn của giáo xứ**
+//     (còn ≤ 14 ngày tới `endDate`, hoặc đã quá hạn) — tránh cảnh báo treo cả mùa khi chưa cần dọn.
 //   • Mùa COMPLETED nhưng CHƯA ký tất toán (`settledAt` trống) → chỉ nhắc "ký tất toán & lưu trữ".
 //   • Mùa đã ký tất toán hoặc đã ARCHIVED → không hiện gì (tránh cảnh báo sai).
 import { Link } from 'react-router-dom'
@@ -9,6 +10,19 @@ import { useAuth } from '@/lib/auth'
 import { useSeasons } from '@/features/season/api'
 import { useSeasonContext } from '@/features/season/season-context'
 import type { Role } from '@/types'
+
+/** Số ngày trước `endDate` thì bắt đầu nhắc dọn & kết mùa. */
+export const CLOSEOUT_WINDOW_DAYS = 14
+
+/** Còn bao nhiêu ngày tới hạn (âm = đã quá hạn). `null` khi mùa không có `endDate` hợp lệ. */
+export function daysUntilDeadline(endDate: string | null | undefined, now: Date = new Date()): number | null {
+  if (!endDate) return null
+  const end = new Date(`${endDate.slice(0, 10)}T00:00:00`)
+  if (Number.isNaN(end.getTime())) return null
+  const today = new Date(now)
+  today.setHours(0, 0, 0, 0)
+  return Math.round((end.getTime() - today.getTime()) / 86_400_000)
+}
 
 interface Step {
   labelKey: string
@@ -59,6 +73,13 @@ export function SeasonCloseoutBanner() {
   const ready = status === 'READY'
   const completed = status === 'COMPLETED'
   if (!ready && !completed) return null
+
+  // Chỉ nhắc dọn & kết mùa khi đã gần hạn của giáo xứ (hoặc đã quá hạn). Mùa không khai báo `endDate`
+  // thì giữ nhắc như cũ để không bỏ sót việc chốt mùa.
+  if (ready) {
+    const daysLeft = daysUntilDeadline(season.endDate)
+    if (daysLeft !== null && daysLeft > CLOSEOUT_WINDOW_DAYS) return null
+  }
 
   const steps = role ? (ready ? ROLE_STEPS[role] : SETTLE_STEPS[role]) : undefined
   // Giai đoạn READY mà role không có việc cụ thể ⇒ không chiếm chỗ.
