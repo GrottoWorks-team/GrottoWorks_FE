@@ -108,6 +108,7 @@
   "features.selfPurchase.errBuyer": "Enter the name of the person who paid.",
   "features.selfPurchase.errItems": "At least one material line with a quantity is required.",
   "features.selfPurchase.errInvoice": "Attach at least one invoice photo.",
+  "features.selfPurchase.errPrice": "Unit price must be greater than 0.",
   "features.selfPurchase.recentTitle": "Recent self-purchases of this area",
   "features.selfPurchase.recentTotal": "{{count}} receipts · {{amount}}",
   "features.selfPurchase.lineCount": "{{count}} lines",

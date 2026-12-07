@@ -116,6 +116,11 @@ export function SelfPurchaseDialog({
       toast(t('features.selfPurchase.errItems'), 'alert')
       return
     }
+    // 07/12/2026: đơn giá là số nguyên > 0 (tkhoản hoàn luôn có tiền thật).
+    if (items.some((item) => !Number.isInteger(item.unitPrice) || item.unitPrice <= 0)) {
+      toast(t('features.selfPurchase.errPrice'), 'alert')
+      return
+    }
     if (invoices.length === 0) {
       toast(t('features.selfPurchase.errInvoice'), 'alert')
       return

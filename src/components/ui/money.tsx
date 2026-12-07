@@ -77,9 +77,9 @@ export function MoneyInput({
           ₫
         </span>
       </span>
-      {showFormatted ? (
+      {showFormatted && Number(value) > 0 ? (
         <span className="mt-1 block text-right font-mono text-[10px] leading-[14px] text-[#8AA298] tabular-nums">
-          = {formatVnd(Number(value) || 0)}
+          = {formatVnd(Number(value))}
         </span>
       ) : null}
     </span>

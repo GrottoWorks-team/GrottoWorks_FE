@@ -1370,7 +1370,7 @@
   "features.warehouse.purchaseAddInvoice": "Attach invoice",
   "features.warehouse.purchaseItemsRequired": "Add at least one material line.",
   "features.warehouse.purchaseQuantityInvalid": "Quantity must be greater than zero.",
-  "features.warehouse.purchasePriceInvalid": "Unit price cannot be negative.",
+  "features.warehouse.purchasePriceInvalid": "Unit price must be greater than 0.",
   "features.warehouse.purchaseInvoiceRequired": "Attach at least one invoice photo.",
   "features.warehouse.purchaseSubmit": "Record",
   "features.warehouse.purchaseSuccess": "Purchased materials were added to the central warehouse.",

@@ -108,6 +108,7 @@
   "features.selfPurchase.errBuyer": "Nhập tên người đã trả tiền.",
   "features.selfPurchase.errItems": "Cần ít nhất một dòng vật tư có số lượng.",
   "features.selfPurchase.errInvoice": "Đính ít nhất một ảnh hoá đơn.",
+  "features.selfPurchase.errPrice": "Đơn giá phải lớn hơn 0.",
   "features.selfPurchase.recentTitle": "Phiếu tự mua gần đây của khu",
   "features.selfPurchase.recentTotal": "{{count}} phiếu · {{amount}}",
   "features.selfPurchase.lineCount": "{{count}} dòng",

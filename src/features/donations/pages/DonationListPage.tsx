@@ -44,7 +44,13 @@ function ReceiptDialog({ donation, onClose }: { donation: Donation; onClose: () 
   const onSubmit = async () => {
     try {
       if (donation.type === 'MONEY') {
-        await record.mutateAsync({ donationId: donation.id, amount: Number(amount), note: note || undefined })
+        // 07/12/2026: tiền nhận phải là số nguyên > 0 (MoneyInput đã chặn chữ/thập phân/âm).
+        const money = Number(amount)
+        if (!Number.isInteger(money) || money <= 0) {
+          toast(t('features.donations.monetaryInvalid'), 'alert')
+          return
+        }
+        await record.mutateAsync({ donationId: donation.id, amount: money, note: note || undefined })
       } else {
         const items = Object.entries(lines)
           .map(([donationItemId, line]) => ({

@@ -30,10 +30,11 @@ const schema = z
       .max(2035, 'features.season.yearRange'),
     startDate: z.string().min(1, 'common.required'),
     endDate: z.string().min(1, 'common.required'),
-    // Budget bắt buộc: trống → lỗi, KHÔNG âm thầm ép thành 0. Tiền phải là số nguyên ≥ 0.
+    // Budget bắt buộc: trống → lỗi, KHÔNG âm thầm ép thành 0. Tiền phải là số nguyên > 0.
     budget: moneyField({
       required: 'features.season.budgetInvalid',
       invalid: 'features.season.budgetInvalid',
+      min: 1,
     }),
     description: z.string().max(500, 'common.required').optional(),
     // ADMIN không thuộc giáo xứ nào → bắt buộc chọn giáo xứ khi tạo mùa
