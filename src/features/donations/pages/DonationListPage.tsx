@@ -103,7 +103,7 @@ function ReceiptDialog({ donation, onClose }: { donation: Donation; onClose: () 
               ariaLabel={t('features.donations.receiveNow')}
               value={amount}
               onChange={setAmount}
-              className="h-9"
+              showFormatted
             />
           </div>
         ) : (

@@ -130,12 +130,13 @@ export function AdjustReceiptDialog({
 
           {donation.type === 'MONEY' ? (
             <div className="space-y-1">
-              <Label htmlFor="adjust-amount">{t('features.donations.receivedCol')} (₫)</Label>
+              <Label htmlFor="adjust-amount">{t('features.donations.receivedCol')}</Label>
               <MoneyInput
                 id="adjust-amount"
                 ariaLabel={t('features.donations.receivedCol')}
                 value={amount}
                 onChange={setAmount}
+                showFormatted
               />
             </div>
           ) : (

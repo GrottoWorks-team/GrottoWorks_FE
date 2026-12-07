@@ -297,7 +297,6 @@ export function SeasonFormDialog({
             value={budgetValue ? String(budgetValue) : ''}
             onChange={(raw) => setValue('budget', parseMoneyDigits(raw) ?? 0, { shouldValidate: true })}
             showFormatted
-            className="h-[38px] text-sm"
           />
           {err(errors.budget?.message)}
         </div>

@@ -227,7 +227,6 @@ export function CloneSeasonDialog({ onClose }: { onClose: () => void }) {
             value={budget}
             onChange={(raw) => setBudget(raw)}
             showFormatted
-            className="h-[38px] text-sm"
           />
           {!budgetValid ? (
             <p className="mt-1 text-xs text-destructive">{t('features.season.budgetInvalid')}</p>
