@@ -157,6 +157,21 @@ export function useSubmitStocktake() {
   )
 }
 
+/**
+ * 07/12/2026 — "Lưu thật" phiên kiểm kê kho tổng: khoá số bản nháp + ghi điều chỉnh thừa/thiếu vào sổ kho.
+ * Không còn bước "gửi duyệt → người thứ hai duyệt" cho kho tổng.
+ *   POST /api/v1/stocktakes/{id}/finalize
+ */
+export function useFinalizeStocktake() {
+  return useStocktakeMutation((payload: { stocktakeId: string; version: number }) =>
+    api<{ data?: StocktakeDto } | StocktakeDto>(`/api/v1/stocktakes/${payload.stocktakeId}/finalize`, {
+      method: 'POST',
+      headers: { 'If-Match': `"${payload.version}"` },
+      body: JSON.stringify({ version: payload.version }),
+    }).then(unwrap),
+  )
+}
+
 export function useApproveStocktake() {
   return useStocktakeMutation(
     (payload: { stocktakeId: string; version: number; selfApprovalReason?: string | null }) =>

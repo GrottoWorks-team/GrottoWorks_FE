@@ -1,7 +1,7 @@
 // Kiểm kê vật tư cuối mùa (F-RES-22) — /community/stocktake (ban hành giáo).
 // Chỉ kho tổng giáo xứ được kiểm kê; khu vực/MO trả vật tư dư bằng phiếu trả vật tư.
-// Một phiên chụp tồn hệ thống, ban hành giáo đếm thực tế rồi duyệt (người duyệt phải
-// khác người đếm) thì mới ghi điều chỉnh thừa/thiếu vào sổ kho.
+// 07/12/2026: kho tổng KHÔNG còn bước duyệt — ban hành giáo đếm rồi **lưu nháp** (có thể mở lại sửa nhiều lần),
+// sau đó bấm **lưu thật** (finalize) để khoá số và ghi điều chỉnh thừa/thiếu vào sổ kho.
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertCircle, ClipboardCheck, Plus } from 'lucide-react'
@@ -20,15 +20,14 @@ import { useMaterials } from '@/features/materials/api'
 import { useSeasonContext } from '@/features/season/season-context'
 import {
   useAddStocktakeItem,
-  useApproveStocktake,
+  useFinalizeStocktake,
   useOpenStocktake,
-  useRejectStocktake,
   useStocktakes,
-  useSubmitStocktake,
   useUpdateStocktakeCounts,
   type StocktakeDto,
   type StocktakeStatus,
 } from '../api'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 
 const SELECT_CLS =
   'flex h-9 rounded-md border border-border bg-card px-2.5 py-1 text-xs text-foreground transition-colors focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/30'
@@ -137,7 +136,8 @@ function CountDialog({
   const { t } = useTranslation()
   const toast = useToast()
   const update = useUpdateStocktakeCounts()
-  const submit = useSubmitStocktake()
+  const finalize = useFinalizeStocktake()
+  const [confirmFinalize, setConfirmFinalize] = useState(false)
   const [lines, setLines] = useState<Record<string, CountState>>(() =>
     Object.fromEntries(
       stocktake.items.map((item) => [
@@ -155,30 +155,44 @@ function CountDialog({
   const patch = (itemId: string, values: Partial<CountState>) =>
     setLines((current) => ({ ...current, [itemId]: { ...current[itemId], ...values } }))
 
-  const save = async (andSubmit: boolean) => {
+  /** Lưu số đếm hiện tại; trả về phiên đã lưu (version mới) để bước sau dùng. */
+  const persist = async () => {
+    return update.mutateAsync({
+      stocktakeId: stocktake.id,
+      version: stocktake.version,
+      items: stocktake.items.map((item) => ({
+        itemId: item.id,
+        countedUsable: lines[item.id]?.usable === '' ? null : Number(lines[item.id]?.usable),
+        countedDamaged: Number(lines[item.id]?.damaged || 0),
+        countedLost: Number(lines[item.id]?.lost || 0),
+        varianceReason: lines[item.id]?.reason.trim() || null,
+      })),
+    })
+  }
+
+  const saveDraft = async () => {
     try {
-      const saved = await update.mutateAsync({
-        stocktakeId: stocktake.id,
-        version: stocktake.version,
-        items: stocktake.items.map((item) => ({
-          itemId: item.id,
-          countedUsable: lines[item.id]?.usable === '' ? null : Number(lines[item.id]?.usable),
-          countedDamaged: Number(lines[item.id]?.damaged || 0),
-          countedLost: Number(lines[item.id]?.lost || 0),
-          varianceReason: lines[item.id]?.reason.trim() || null,
-        })),
-      })
-      if (andSubmit) {
-        await submit.mutateAsync({ stocktakeId: saved.id, version: saved.version })
-        toast(t('features.stocktake.submitted'))
-      } else {
-        toast(t('features.stocktake.saved'))
-      }
+      await persist()
+      toast(t('features.stocktake.saveDraftDone'))
       onClose()
     } catch (error) {
       toast(error instanceof Error ? error.message : t('common.error'), 'alert')
     }
   }
+
+  /** "Lưu thật": lưu số đếm rồi khoá phiên (ghi điều chỉnh thừa/thiếu vào sổ kho). */
+  const finalizeNow = async () => {
+    try {
+      const saved = await persist()
+      await finalize.mutateAsync({ stocktakeId: saved.id, version: saved.version })
+      toast(t('features.stocktake.finalized'))
+      onClose()
+    } catch (error) {
+      toast(error instanceof Error ? error.message : t('common.error'), 'alert')
+    }
+  }
+
+  const busy = update.isPending || finalize.isPending
 
   return (
     <Dialog
@@ -195,11 +209,11 @@ function CountDialog({
           </Button>
           {!readOnly && (
             <>
-              <Button variant="outline" onClick={() => void save(false)} disabled={update.isPending}>
-                {t('features.stocktake.saveCounts')}
+              <Button variant="outline" onClick={() => void saveDraft()} disabled={busy}>
+                {t('features.stocktake.saveDraft')}
               </Button>
-              <Button onClick={() => void save(true)} disabled={update.isPending || submit.isPending}>
-                {t('features.stocktake.submit')}
+              <Button onClick={() => setConfirmFinalize(true)} disabled={busy}>
+                {t('features.stocktake.finalize')}
               </Button>
             </>
           )}
@@ -301,51 +315,17 @@ function CountDialog({
           </table>
         </div>
       </div>
-    </Dialog>
-  )
-}
 
-function RejectDialog({ stocktake, onClose }: { stocktake: StocktakeDto; onClose: () => void }) {
-  const { t } = useTranslation()
-  const toast = useToast()
-  const reject = useRejectStocktake()
-  const [reason, setReason] = useState('')
-
-  const submit = async () => {
-    try {
-      await reject.mutateAsync({ stocktakeId: stocktake.id, version: stocktake.version, reason: reason.trim() })
-      toast(t('features.stocktake.rejected'))
-      onClose()
-    } catch (error) {
-      toast(error instanceof Error ? error.message : t('common.error'), 'alert')
-    }
-  }
-
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      title={t('features.stocktake.rejectTitle')}
-      footer={
-        <>
-          <Button variant="outline" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button onClick={() => void submit()} disabled={reject.isPending || !reason.trim()}>
-            {t('common.save')}
-          </Button>
-        </>
-      }
-    >
-      <div>
-        <Label htmlFor="stocktake-reject-reason">{t('features.stocktake.reason')}</Label>
-        <Textarea
-          id="stocktake-reject-reason"
-          rows={3}
-          value={reason}
-          onChange={(event) => setReason(event.target.value)}
+      {confirmFinalize && (
+        <ConfirmDialog
+          open
+          title={t('features.stocktake.finalizeTitle')}
+          description={t('features.stocktake.finalizeHint')}
+          confirmLabel={t('features.stocktake.finalize')}
+          onConfirm={() => void finalizeNow()}
+          onClose={() => setConfirmFinalize(false)}
         />
-      </div>
+      )}
     </Dialog>
   )
 }
@@ -412,61 +392,8 @@ function AddItemDialog({ stocktake, onClose }: { stocktake: StocktakeDto; onClos
   )
 }
 
-function ApproveDialog({ stocktake, onClose }: { stocktake: StocktakeDto; onClose: () => void }) {
-  const { t } = useTranslation()
-  const toast = useToast()
-  const approve = useApproveStocktake()
-  const [reason, setReason] = useState('')
-  const tooShort = reason.trim().length < 10
-
-  const submit = async () => {
-    try {
-      await approve.mutateAsync({
-        stocktakeId: stocktake.id,
-        version: stocktake.version,
-        selfApprovalReason: reason.trim(),
-      })
-      toast(t('features.stocktake.approved'))
-      onClose()
-    } catch (error) {
-      toast(error instanceof Error ? error.message : t('common.error'), 'alert')
-    }
-  }
-
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      title={t('features.stocktake.selfApprovalTitle')}
-      footer={
-        <>
-          <Button variant="outline" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button onClick={() => void submit()} disabled={approve.isPending || tooShort}>
-            {t('features.stocktake.approve')}
-          </Button>
-        </>
-      }
-    >
-      <div className="space-y-2">
-        <p className="text-sm text-muted-foreground">{t('features.stocktake.selfApprovalHint')}</p>
-        <Label htmlFor="stocktake-self-approval-reason">{t('features.stocktake.reason')}</Label>
-        <Textarea
-          id="stocktake-self-approval-reason"
-          rows={3}
-          value={reason}
-          onChange={(event) => setReason(event.target.value)}
-        />
-        {tooShort && <p className="text-xs text-destructive">{t('features.stocktake.selfApprovalTooShort')}</p>}
-      </div>
-    </Dialog>
-  )
-}
-
 export default function StocktakePage() {
   const { t } = useTranslation()
-  const toast = useToast()
   const { user } = useAuth()
   const { seasonId: headerSeasonId } = useSeasonContext()
   const { data: seasons = [] } = useSeasons()
@@ -477,8 +404,6 @@ export default function StocktakePage() {
   const pageSize = 15
   const [openOpen, setOpenOpen] = useState(false)
   const [counting, setCounting] = useState<StocktakeDto | null>(null)
-  const [rejecting, setRejecting] = useState<StocktakeDto | null>(null)
-  const [approving, setApproving] = useState<StocktakeDto | null>(null)
   const [addingItem, setAddingItem] = useState<StocktakeDto | null>(null)
 
   useEffect(() => {
@@ -495,27 +420,11 @@ export default function StocktakePage() {
     { seasonId: seasonId || undefined, status: status || undefined, page, size: pageSize },
     { enabled: Boolean(seasonId) },
   )
-  const approve = useApproveStocktake()
 
   const rows = data?.data ?? []
   const info = data?.page ?? { page: 1, size: pageSize, totalItems: 0, totalPages: 1 }
   const isParish = user?.role === 'COMMUNITY'
   const canCount = isParish
-
-  const onApprove = async (stocktake: StocktakeDto) => {
-    // P1-1: whoever counted the stock must justify approving it themselves.
-    if (stocktake.countedBy === user?.id) {
-      setApproving(stocktake)
-      return
-    }
-
-    try {
-      await approve.mutateAsync({ stocktakeId: stocktake.id, version: stocktake.version })
-      toast(t('features.stocktake.approved'))
-    } catch (error) {
-      toast(error instanceof Error ? error.message : t('common.error'), 'alert')
-    }
-  }
 
   return (
     <div className="space-y-6">
@@ -640,28 +549,7 @@ export default function StocktakePage() {
                               </Button>
                             </>
                           )}
-                          {stocktake.status === 'SUBMITTED' && isParish && (
-                            <>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="h-8 text-xs text-emerald-700"
-                                onClick={() => void onApprove(stocktake)}
-                                disabled={approve.isPending}
-                              >
-                                {t('features.stocktake.approve')}
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-8 text-xs text-destructive"
-                                onClick={() => setRejecting(stocktake)}
-                              >
-                                {t('features.stocktake.reject')}
-                              </Button>
-                            </>
-                          )}
-                          {stocktake.status !== 'DRAFT' && stocktake.status !== 'SUBMITTED' && (
+                          {stocktake.status !== 'DRAFT' && (
                             <Button
                               variant="ghost"
                               size="sm"
@@ -720,8 +608,6 @@ export default function StocktakePage() {
           onClose={() => setCounting(null)}
         />
       )}
-      {rejecting && <RejectDialog stocktake={rejecting} onClose={() => setRejecting(null)} />}
-      {approving && <ApproveDialog stocktake={approving} onClose={() => setApproving(null)} />}
       {addingItem && <AddItemDialog stocktake={addingItem} onClose={() => setAddingItem(null)} />}
     </div>
   )
