@@ -146,7 +146,7 @@ function OpeningStockDialog({
       open={open}
       onClose={onClose}
       title={t('features.warehouse.openingTitle')}
-      size="lg"
+      size="xl"
       footer={
         <>
           <Button variant="outline" onClick={onClose}>
@@ -171,14 +171,14 @@ function OpeningStockDialog({
           <p className="text-sm text-destructive">{t('features.warehouse.openingPreviousLoadError')}</p>
         ) : (
           <div className="max-h-[45vh] overflow-auto rounded-md border border-border">
-            <table className="w-full min-w-[720px] text-left text-sm">
+            <table className="w-full min-w-[480px] table-fixed text-left text-sm">
               <thead className="sticky top-0 border-b border-border bg-muted text-xs text-muted-foreground">
                 <tr>
-                  <th className="px-3 py-2">{t('features.warehouse.material')}</th>
-                  <th className="px-3 py-2 text-right">{t('features.warehouse.previousQuantity')}</th>
-                  <th className="px-3 py-2">{t('features.warehouse.remainingQuantity')}</th>
+                  <th className="w-[32%] px-3 py-2">{t('features.warehouse.material')}</th>
+                  <th className="w-[16%] px-3 py-2 text-right">{t('features.warehouse.previousQuantity')}</th>
+                  <th className="w-[18%] px-3 py-2">{t('features.warehouse.remainingQuantity')}</th>
                   <th className="px-3 py-2">{t('features.warehouse.differenceReason')}</th>
-                  <th className="w-10 px-2 py-2" />
+                  <th className="w-12 px-2 py-2" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
