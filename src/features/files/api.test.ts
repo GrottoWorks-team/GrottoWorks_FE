@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import {
   createUploadRequest,
   uploadToStorage,
@@ -8,6 +8,7 @@ import {
   deleteFile,
   uploadFile,
   computeFileChecksum,
+  fetchFileContent,
 } from './api'
 import * as apiModule from '@/lib/api'
 
@@ -18,6 +19,10 @@ vi.mock('@/lib/api', () => ({
 describe('files API client', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
   })
 
   it('createUploadRequest calls POST /api/v1/files/upload-requests', async () => {
@@ -113,6 +118,91 @@ describe('files API client', () => {
     const res = await getFileDownloadUrl('f-123')
     expect(res).toEqual(mockDownload)
     expect(apiModule.api).toHaveBeenCalledWith('/api/v1/files/f-123/download-url')
+  })
+
+  it('shares an in-flight content download for the same file', async () => {
+    const content = new ArrayBuffer(8)
+    let resolveResponse!: (response: Response) => void
+    const fetchMock = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveResponse = resolve
+        }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    vi.stubGlobal('localStorage', { getItem: () => null })
+
+    const first = fetchFileContent('file-1')
+    const second = fetchFileContent('file-1')
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    resolveResponse({
+      ok: true,
+      arrayBuffer: async () => content,
+    } as Response)
+
+    await expect(first).resolves.toBe(content)
+    await expect(second).resolves.toBe(content)
+  })
+
+  it('retries content download after the shared request fails', async () => {
+    const content = new ArrayBuffer(4)
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 404, statusText: 'Not Found' })
+      .mockResolvedValueOnce({ ok: true, arrayBuffer: async () => content })
+    vi.stubGlobal('fetch', fetchMock)
+    vi.stubGlobal('localStorage', { getItem: () => null })
+
+    await expect(fetchFileContent('file-2')).rejects.toThrow('HTTP 404 Not Found')
+    await expect(fetchFileContent('file-2')).resolves.toBe(content)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('limits concurrent content downloads and starts queued files as slots free up', async () => {
+    const resolvers: Array<(response: Response) => void> = []
+    const fetchMock = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolvers.push(resolve)
+        }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    vi.stubGlobal('localStorage', { getItem: () => null })
+
+    const downloads = Array.from({ length: 5 }, (_, index) =>
+      fetchFileContent(`queued-file-${index}`),
+    )
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+
+    const response = (): Response =>
+      ({
+        ok: true,
+        arrayBuffer: async () => new ArrayBuffer(1),
+      }) as Response
+    resolvers[0](response())
+    resolvers[1](response())
+    resolvers[2](response())
+    await Promise.all(downloads.slice(0, 3))
+
+    expect(fetchMock).toHaveBeenCalledTimes(5)
+    resolvers[3](response())
+    resolvers[4](response())
+    await Promise.all(downloads)
+  })
+
+  it('reuses completed file content within the cache budget', async () => {
+    const content = new ArrayBuffer(8)
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      arrayBuffer: async () => content,
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    vi.stubGlobal('localStorage', { getItem: () => null })
+
+    await expect(fetchFileContent('cached-file')).resolves.toBe(content)
+    await expect(fetchFileContent('cached-file')).resolves.toBe(content)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('deleteFile calls DELETE /api/v1/files/{id}', async () => {
