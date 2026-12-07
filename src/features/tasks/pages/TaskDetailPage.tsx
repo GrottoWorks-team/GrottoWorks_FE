@@ -19,6 +19,7 @@ import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
+import { CriteriaEditor } from '../components/CriteriaEditor'
 import { useAreas } from '@/features/areas/api'
 import { useMaterials } from '@/features/materials/api'
 import {
@@ -1741,14 +1742,10 @@ export default function TaskDetailPage() {
         >
           <div className="space-y-2">
             <Label htmlFor="task-completion-criteria">{t('features.tasks.completionCriteriaSub')}</Label>
-            <textarea
+            <CriteriaEditor
               id="task-completion-criteria"
-              rows={4}
-              maxLength={4000}
-              placeholder={t('features.tasks.completionCriteriaPlaceholder')}
-              className={TEXTAREA_CLS}
               value={criteriaValue}
-              onChange={(e) => setCriteriaValue(e.target.value)}
+              onChange={setCriteriaValue}
             />
           </div>
         </Dialog>

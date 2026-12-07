@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { CriteriaEditor } from '../components/CriteriaEditor'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
 import { useScopedAreas } from '@/features/areas/api'
@@ -124,6 +125,7 @@ export function TaskFormDialog({
     register,
     handleSubmit,
     watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -344,12 +346,10 @@ export function TaskFormDialog({
 
           <div className="space-y-1.5">
             <Label htmlFor="task-criteria">{t('features.tasks.completionCriteria')} *</Label>
-            <textarea
+            <CriteriaEditor
               id="task-criteria"
-              rows={3}
-              className="w-full rounded-md border border-border bg-card px-3 py-2 text-sm"
-              placeholder={t('features.tasks.completionCriteriaHint')}
-              {...register('submittedNotes')}
+              value={watch('submittedNotes') ?? ''}
+              onChange={(text) => setValue('submittedNotes', text, { shouldValidate: true })}
             />
             {err(errors.submittedNotes?.message)}
           </div>
