@@ -193,10 +193,11 @@ export default function OfficerOverview() {
     },
     {
       label: t('features.dashboards.kpiStock'),
-      value: formatQuantity(
-        allLines.reduce((sum, line) => sum + line.confirmedAvailable, 0),
-        undefined,
-        0,
+      // 07/12/2026: đếm theo mặt hàng — không cộng lẫn mét/bao/cuộn thành con số vô nghĩa.
+      value: String(
+        new Set(
+          allLines.filter((line) => line.confirmedAvailable > 0).map((line) => line.materialId),
+        ).size,
       ),
       hint: t('features.dashboards.kpiUnits'),
       icon: <Warehouse />,

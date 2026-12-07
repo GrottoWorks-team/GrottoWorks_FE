@@ -477,10 +477,12 @@ export default function DistributionListPage() {
 
   const receivedCount = rows.filter((row) => row.status === 'RECEIVED').length
   const waitingCount = rows.filter((row) => row.status === 'IN_TRANSIT').length
-  const issuedQty = rows.reduce(
-    (sum, row) => sum + row.items.reduce((lineSum, item) => lineSum + item.issuedQuantity, 0),
-    0,
-  )
+  // 07/12/2026: "vật tư đã xuất" đếm theo MẶT HÀNG — không cộng lẫn đơn vị (mét + bao + cuộn…).
+  const issuedMaterialCount = new Set(
+    rows.flatMap((row) =>
+      row.items.filter((item) => item.issuedQuantity > 0).map((item) => item.materialId),
+    ),
+  ).size
 
   const overview = [
     {
@@ -503,8 +505,8 @@ export default function DistributionListPage() {
     },
     {
       key: 'quantity',
-      label: t('features.warehouse.ovQuantity', { defaultValue: 'Vật tư đã xuất' }),
-      value: formatQuantity(issuedQty),
+      label: t('features.warehouse.ovQuantity', { defaultValue: 'Mặt hàng đã xuất' }),
+      value: String(issuedMaterialCount),
       tone: 'text-[#0B2E1F]',
     },
   ]
