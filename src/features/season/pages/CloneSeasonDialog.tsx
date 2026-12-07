@@ -10,8 +10,10 @@ import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { MoneyInput } from '@/components/ui/money'
 import { useToast } from '@/components/ui/toast'
 import { ApiError } from '@/lib/api'
+import { parseMoneyDigits } from '@/lib/money'
 import { useSeasons, useCloneSeason } from '../api'
 import { useSeasonAreas } from '@/features/areas/api'
 import type { Season } from '@/types'
@@ -47,6 +49,8 @@ export function CloneSeasonDialog({ onClose }: { onClose: () => void }) {
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
   const [budget, setBudget] = useState('')
+  // Trống = dùng ngân sách mặc định của BE; nhập thì phải là số nguyên > 0 (VNĐ).
+  const budgetValid = budget === '' || (parseMoneyDigits(budget) ?? 0) > 0
   const [dateShift, setDateShift] = useState<'NONE' | 'SAME_DAY_OF_SEASON'>(
     'SAME_DAY_OF_SEASON',
   )
@@ -61,7 +65,7 @@ export function CloneSeasonDialog({ onClose }: { onClose: () => void }) {
     setYear(nextYear)
     setStartDate(shiftYear(source.startDate, 1))
     setEndDate(shiftYear(source.endDate, 1))
-    setBudget(String(source.budget ?? 0))
+    setBudget(source.budget ? String(source.budget) : '')
   }, [source, t])
 
   useEffect(() => {
@@ -80,10 +84,15 @@ export function CloneSeasonDialog({ onClose }: { onClose: () => void }) {
     Boolean(endDate) &&
     startDate < endDate &&
     selectedAreas.length > 0 &&
+    budgetValid &&
     !clone.isPending
 
   const onSubmit = async () => {
     if (!source) return
+    if (!budgetValid) {
+      toast(t('features.season.budgetInvalid'), 'alert')
+      return
+    }
     try {
       const result = await clone.mutateAsync({
         sourceSeasonId: source.id,
@@ -91,7 +100,7 @@ export function CloneSeasonDialog({ onClose }: { onClose: () => void }) {
         year,
         startDate,
         endDate,
-        budget: budget === '' ? null : Number(budget),
+        budget: budget === '' ? null : parseMoneyDigits(budget),
         description: source.description ?? null,
         dateShift,
         copyAssignments,
@@ -211,13 +220,18 @@ export function CloneSeasonDialog({ onClose }: { onClose: () => void }) {
 
         <div>
           <Label htmlFor="clone-budget">{t('features.season.budget')}</Label>
-          <Input
+          {/* 07/12/2026: tiền được cấp phải là số nguyên > 0; MoneyInput hiện luôn số đã nhập. */}
+          <MoneyInput
             id="clone-budget"
-            type="number"
-            min={0}
+            ariaLabel={t('features.season.budget')}
             value={budget}
-            onChange={(event) => setBudget(event.target.value)}
+            onChange={(raw) => setBudget(raw)}
+            showFormatted
+            className="h-[38px] text-sm"
           />
+          {!budgetValid ? (
+            <p className="mt-1 text-xs text-destructive">{t('features.season.budgetInvalid')}</p>
+          ) : null}
         </div>
 
         <div className="space-y-2 rounded-card border border-border p-3">
