@@ -13,6 +13,7 @@ import { useToast } from '@/components/ui/toast'
 import { useAuth } from '@/lib/auth'
 import { useScopedAreas } from '@/features/areas/api'
 import { useInventory, useMaterials } from '@/features/materials/api'
+import { useSeasonContext } from '@/features/season/season-context'
 import {
   useApproveSupportMaterialSource,
   usePendingSourceOffers,
@@ -33,7 +34,9 @@ function OfferPanel() {
   const { user } = useAuth()
   const { data: areas = [] } = useScopedAreas()
   const { data: materials = [] } = useMaterials()
-  const { data: requests = [] } = useSupportRequests({ supportType: 'MATERIAL' })
+  // 07/12/2026: chỉ đề nghị chuyển vật tư cho yêu cầu của mùa đang chọn.
+  const { seasonId } = useSeasonContext()
+  const { data: requests = [] } = useSupportRequests({ supportType: 'MATERIAL', seasonId })
   const respond = useRespondMaterialSupport()
 
   const myAreas = useMemo(() => areas.filter((a) => a.officerId === user?.id), [areas, user?.id])

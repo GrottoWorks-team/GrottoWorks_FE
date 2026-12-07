@@ -72,7 +72,8 @@ export default function SupportListPage() {
     return allAreas.filter((a) => a.officerId === user.id)
   }, [allAreas, canManage, user])
   const { data: materials = [] } = useMaterials()
-  const { data: requests = [], isPending } = useSupportRequests()
+  // 07/12/2026: lọc theo mùa đang chọn — trước đây gọi useSupportRequests() trơn nên hiện cả mùa trước.
+  const { data: requests = [], isPending } = useSupportRequests({ seasonId })
   // support-summary chỉ BE-PARISH/ADMIN đọc được → leader/MO không gọi (tránh 403).
   const { data: summary } = useSupportSummary(!canManage ? (seasonId ?? undefined) : undefined)
   const [creating, setCreating] = useState(false)
