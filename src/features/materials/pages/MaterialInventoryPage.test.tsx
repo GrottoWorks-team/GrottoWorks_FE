@@ -91,9 +91,18 @@ vi.mock('@/features/warehouse/api', () => ({
   useParishDistributions: vi.fn(() => ({ data: { data: [] } })),
 }))
 
+vi.mock('@/features/tasks/api', () => ({
+  useTasks: vi.fn(() => ({ data: [] })),
+}))
+
+vi.mock('@/features/users/api', () => ({
+  useUsers: vi.fn(() => ({ data: [] })),
+}))
+
 vi.mock('../selfPurchaseApi', () => ({
   useSelfPurchases: vi.fn(() => ({ data: [] })),
   useRecordSelfPurchase: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
+  useRecordTaskLeaderReimbursement: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
 }))
 
 vi.mock('@/features/season/api', () => ({

@@ -492,7 +492,7 @@ export default function AllocationPage() {
                         </div>
                         {stockRow && (
                           <p className="mt-1 font-mono text-[9px] text-[#3F7F5B]">
-                            {t('features.allocations.available', { n: stockRow.unallocated })}
+                            {t('features.allocations.available', { n: formatQuantity(stockRow.unallocated) })}
                           </p>
                         )}
                         {need !== undefined && (
@@ -503,8 +503,8 @@ export default function AllocationPage() {
                             )}
                           >
                             {t('features.allocations.taskNeedRemaining', {
-                              n: need,
-                              required: requirement?.requiredQuantity ?? 0,
+                              n: formatQuantity(need),
+                              required: formatQuantity(requirement?.requiredQuantity ?? 0),
                             })}
                           </p>
                         )}
@@ -532,16 +532,16 @@ export default function AllocationPage() {
                           <li key={row.materialId} className="flex items-center justify-between gap-2">
                             <span className="truncate text-[10px] text-[#233A2E]">
                               {material?.name ?? row.materialId}
-                              <span className="font-mono text-[9px] text-[#A3B4A9]"> ×{row.requiredQuantity}</span>
+                              <span className="font-mono text-[9px] text-[#A3B4A9]"> ×{formatQuantity(row.requiredQuantity)}</span>
                             </span>
                             <span className="shrink-0 font-mono text-[9px] text-[#7C9287]">
                               {allocated > 0
                                 ? t('features.allocations.taskAllocated', {
-                                    allocated,
-                                    required: row.requiredQuantity,
+                                    allocated: formatQuantity(allocated),
+                                    required: formatQuantity(row.requiredQuantity),
                                   })
                                 : inStock
-                                  ? t('features.allocations.available', { n: inStock.unallocated })
+                                  ? t('features.allocations.available', { n: formatQuantity(inStock.unallocated) })
                                   : '—'}
                             </span>
                           </li>

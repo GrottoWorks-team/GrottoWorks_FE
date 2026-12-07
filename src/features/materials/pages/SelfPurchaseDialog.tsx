@@ -2,7 +2,7 @@
 // MO nhập người đã trả tiền, nhà cung cấp, ngày, từng dòng vật tư + đơn giá và
 // BẮT BUỘC đính ảnh hoá đơn. Ảnh được đọc thử bằng OCR (lib/invoiceOcr) để gợi ý
 // nhà cung cấp / ngày / tổng tiền — người dùng vẫn kiểm tra lại trước khi lưu.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FileImage, Loader2, Plus, ScanLine, Trash2 } from 'lucide-react'
 import { Dialog } from '@/components/ui/dialog'
@@ -18,7 +18,7 @@ import { MAX_PAGE_SIZE } from '@/lib/paging'
 import { uploadFileViaGateway } from '@/features/files/api'
 import { OcrUnavailableError, readInvoice } from '@/lib/invoiceOcr'
 import { useMaterialCatalog } from '../api'
-import { useRecordSelfPurchase } from '../selfPurchaseApi'
+import { useRecordSelfPurchase, useRecordTaskLeaderReimbursement } from '../selfPurchaseApi'
 
 interface LineState {
   materialId: string
@@ -31,25 +31,35 @@ interface InvoiceFile {
   fileName: string
 }
 
+export interface TaskReimbursementOption {
+  id: string
+  title: string
+  leaderName: string
+}
+
 const today = () => new Date().toISOString().slice(0, 10)
 
 export function SelfPurchaseDialog({
   workAreaId,
   workAreaName,
+  taskReimbursementOptions,
   open,
   onClose,
 }: {
   workAreaId: string
   workAreaName?: string
+  taskReimbursementOptions?: TaskReimbursementOption[]
   open: boolean
   onClose: () => void
 }) {
   const { t } = useTranslation()
   const toast = useToast()
   const record = useRecordSelfPurchase()
+  const recordReimbursement = useRecordTaskLeaderReimbursement()
   const { data: catalog } = useMaterialCatalog({ page: 1, size: MAX_PAGE_SIZE, status: 'ACTIVE' })
   const materials = catalog?.data ?? []
 
+  const [taskId, setTaskId] = useState('')
   const [buyerName, setBuyerName] = useState('')
   const [supplierName, setSupplierName] = useState('')
   const [purchaseDate, setPurchaseDate] = useState(today())
@@ -60,6 +70,11 @@ export function SelfPurchaseDialog({
   const [scanning, setScanning] = useState(false)
   const [scanHint, setScanHint] = useState<string | null>(null)
   const [receiptOpen, setReceiptOpen] = useState(false)
+
+  const selectedTask = taskReimbursementOptions?.find((task) => task.id === taskId)
+  useEffect(() => {
+    if (selectedTask) setBuyerName(selectedTask.leaderName)
+  }, [selectedTask?.id, selectedTask?.leaderName])
 
   const total = lines.reduce((sum, line) => sum + Number(line.quantity || 0) * Number(line.unitPrice || 0), 0)
 
@@ -112,6 +127,10 @@ export function SelfPurchaseDialog({
       toast(t('features.selfPurchase.errBuyer'), 'alert')
       return
     }
+    if (taskReimbursementOptions && !selectedTask) {
+      toast(t('features.selfPurchase.errTask'), 'alert')
+      return
+    }
     if (items.length === 0) {
       toast(t('features.selfPurchase.errItems'), 'alert')
       return
@@ -126,7 +145,7 @@ export function SelfPurchaseDialog({
       return
     }
     try {
-      await record.mutateAsync({
+      const input = {
         workAreaId,
         buyerName: buyerName.trim(),
         supplierName: supplierName.trim() || null,
@@ -134,8 +153,13 @@ export function SelfPurchaseDialog({
         items,
         invoiceFileIds: invoices.map((invoice) => invoice.fileId),
         note: note.trim() || null,
-      })
-      toast(t('features.selfPurchase.saved'))
+      }
+      if (selectedTask) {
+        await recordReimbursement.mutateAsync({ ...input, taskId: selectedTask.id })
+      } else {
+        await record.mutateAsync(input)
+      }
+      toast(t(selectedTask ? 'features.selfPurchase.taskReimbursementSaved' : 'features.selfPurchase.saved'))
       onClose()
     } catch (error) {
       toast(error instanceof Error ? error.message : t('common.error'), 'alert')
@@ -147,14 +171,14 @@ export function SelfPurchaseDialog({
       open={open}
       onClose={onClose}
       size="lg"
-      title={t('features.selfPurchase.title')}
+      title={t(taskReimbursementOptions ? 'features.selfPurchase.taskReimbursementTitle' : 'features.selfPurchase.title')}
       footer={
         <>
           <Button variant="outline" onClick={onClose}>
             {t('common.cancel')}
           </Button>
-          <Button onClick={() => void submit()} disabled={record.isPending || uploading || scanning}>
-            {record.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
+          <Button onClick={() => void submit()} disabled={record.isPending || recordReimbursement.isPending || uploading || scanning}>
+            {record.isPending || recordReimbursement.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
             {t('common.save')}
           </Button>
         </>
@@ -162,8 +186,29 @@ export function SelfPurchaseDialog({
     >
       <div className="space-y-4">
         <p className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-          {t('features.selfPurchase.hint', { area: workAreaName ?? '' })}
+          {t(taskReimbursementOptions ? 'features.selfPurchase.taskReimbursementHint' : 'features.selfPurchase.hint', {
+            area: workAreaName ?? '',
+          })}
         </p>
+
+        {taskReimbursementOptions ? (
+          <div>
+            <Label htmlFor="sp-task">{t('features.selfPurchase.task')}</Label>
+            <select
+              id="sp-task"
+              className="mt-1 h-10 w-full rounded-md border border-border bg-card px-3 text-sm"
+              value={taskId}
+              onChange={(event) => setTaskId(event.target.value)}
+            >
+              <option value="">{t('features.selfPurchase.chooseTask')}</option>
+              {taskReimbursementOptions.map((task) => (
+                <option key={task.id} value={task.id}>
+                  {task.title}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
 
         {/* Hoá đơn: bắt buộc — dùng cho cả bằng chứng lẫn OCR gợi ý */}
         <div className="space-y-2">
@@ -286,7 +331,7 @@ export function SelfPurchaseDialog({
                           ariaLabel={t('features.selfPurchase.unitPrice')}
                           value={line.unitPrice}
                           onChange={(raw) => updateLine(index, { unitPrice: raw })}
-                          className="h-8 w-28"
+                          className="w-28"
                         />
                       </td>
                       <td className="tabular px-3 py-2 text-right text-sm">

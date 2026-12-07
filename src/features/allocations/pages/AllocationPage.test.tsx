@@ -41,6 +41,7 @@ const mockTasks: Task[] = [
     volunteersNeeded: 2,
     estimateHours: 4,
     submittedPhotos: 0,
+    materialRequirements: [{ materialId: 'm12', requiredQuantity: 2.5 }],
   },
 ]
 
@@ -72,7 +73,7 @@ const mockInventory = {
       required: 50,
       confirmedAvailable: 40,
       allocated: 0,
-      unallocated: 40,
+      unallocated: 40.5,
       shortage: 10,
     },
   ],
@@ -126,7 +127,8 @@ test('qty vượt khả dụng → lỗi zod, không POST', async () => {
   fireEvent.change(await screen.findByLabelText('Nhiệm vụ'), { target: { value: 't17' } })
   const material = await screen.findByLabelText('Vật tư')
   fireEvent.change(material, { target: { value: 'm12' } })
-  expect(await screen.findByText('Khả dụng: 40')).toBeDefined()
+  expect(await screen.findByText('Khả dụng: 40,5')).toBeDefined()
+  expect(await screen.findByText('×2,5')).toBeDefined()
 
   fireEvent.change(screen.getByLabelText('Số lượng'), { target: { value: '41' } })
   fireEvent.submit(document.getElementById('allocation-form')!)

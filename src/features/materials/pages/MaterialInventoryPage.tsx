@@ -12,6 +12,7 @@ import {
   History,
   Layers,
   Plus,
+  Receipt,
   SlidersHorizontal,
 } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
@@ -26,11 +27,13 @@ import { useSeasons } from '@/features/season/api'
 import { useSeasonContext, useSeasonLocked } from '@/features/season/season-context'
 import { useAreas } from '@/features/areas/api'
 import { useCommunities } from '@/features/communities/api'
+import { useUsers } from '@/features/users/api'
+import { useTasks } from '@/features/tasks/api'
 import { useAuth } from '@/lib/auth'
 import { formatVnd } from '@/lib/format'
 import { InventoryAdjustDialog } from './InventoryAdjustDialog'
 import { MaterialHistoryDrawer } from './MaterialHistoryDrawer'
-import { SelfPurchaseDialog } from './SelfPurchaseDialog'
+import { SelfPurchaseDialog, type TaskReimbursementOption } from './SelfPurchaseDialog'
 import { useSelfPurchases } from '../selfPurchaseApi'
 import { AreaDetailDialog } from '@/features/areas/components/AreaDetailDialog'
 import { useParishDistributions } from '@/features/warehouse/api'
@@ -54,6 +57,7 @@ export default function MaterialInventoryPage() {
   // Sub-dialog & Drawer state
   const [adjustOpen, setAdjustOpen] = useState(false)
   const [selfPurchaseOpen, setSelfPurchaseOpen] = useState(false)
+  const [taskReimbursementOpen, setTaskReimbursementOpen] = useState(false)
   const [historyTarget, setHistoryTarget] = useState<InventoryBalanceDto | null>(null)
   const [detailAreaId, setDetailAreaId] = useState<string | null>(null)
 
@@ -112,6 +116,15 @@ export default function MaterialInventoryPage() {
   })
   const selfPurchaseTotal = selfPurchases.reduce((sum, receipt) => sum + receipt.totalCost, 0)
   const selectedAreaName = areas.find((area) => area.id === selectedWorkArea)?.name
+  const { data: areaTasks = [] } = useTasks(selectedWorkArea || undefined)
+  const { data: users = [] } = useUsers({ enabled: taskReimbursementOpen, withSkills: false })
+  const taskReimbursementOptions: TaskReimbursementOption[] = areaTasks
+    .filter((task) => task.backendStatus === 'IN_PROGRESS')
+    .map((task) => ({
+      id: task.id,
+      title: task.title,
+      leaderName: users.find((candidate) => candidate.id === task.createdByUserId)?.name ?? '',
+    }))
 
   const rows = inventoryResult?.data || []
   const pageInfo = inventoryResult?.page || {
@@ -167,6 +180,22 @@ export default function MaterialInventoryPage() {
             >
               <Plus className="size-[13px] text-[#F2D07A]" aria-hidden />
               {t('features.selfPurchase.entryBtn')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setTaskReimbursementOpen(true)}
+              disabled={!selectedWorkArea || taskReimbursementOptions.length === 0 || seasonLocked}
+              title={
+                !selectedWorkArea
+                  ? t('features.selfPurchase.chooseAreaFirst')
+                  : taskReimbursementOptions.length === 0
+                    ? t('features.selfPurchase.noRunningTasks')
+                    : undefined
+              }
+              className="flex h-[38px] items-center gap-[7px] rounded-[11px] border border-[#DBE5D6] bg-white px-3 text-[12px] font-semibold text-[#2C463A] transition-colors hover:bg-[#F4F8F1] disabled:opacity-55"
+            >
+              <Receipt className="size-[13px] text-[#3F7F5B]" aria-hidden />
+              {t('features.selfPurchase.taskReimbursementEntryBtn')}
             </button>
           </>
         }
@@ -476,6 +505,15 @@ export default function MaterialInventoryPage() {
             setSelfPurchaseOpen(false)
             refetch()
           }}
+        />
+      )}
+      {taskReimbursementOpen && selectedWorkArea && (
+        <SelfPurchaseDialog
+          workAreaId={selectedWorkArea}
+          workAreaName={selectedAreaName}
+          taskReimbursementOptions={taskReimbursementOptions}
+          open
+          onClose={() => setTaskReimbursementOpen(false)}
         />
       )}
     </div>

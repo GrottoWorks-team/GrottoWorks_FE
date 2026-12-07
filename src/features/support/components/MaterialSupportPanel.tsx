@@ -14,6 +14,7 @@ import { useAuth } from '@/lib/auth'
 import { useScopedAreas } from '@/features/areas/api'
 import { useInventory, useMaterials } from '@/features/materials/api'
 import { useSeasonContext } from '@/features/season/season-context'
+import { formatQuantity } from '@/lib/format'
 import {
   useApproveSupportMaterialSource,
   usePendingSourceOffers,
@@ -106,7 +107,7 @@ function OfferPanel() {
               <p className="truncate text-xs font-semibold">{areaName(request.workAreaId)}</p>
               <p className="truncate text-[11px] text-muted-foreground">
                 {(request.materials ?? [])
-                  .map((row) => `${materialName(row.materialId)} × ${row.requiredQuantity}`)
+                  .map((row) => `${materialName(row.materialId)} × ${formatQuantity(row.requiredQuantity)}`)
                   .join(' · ')}
               </p>
             </div>

@@ -1,6 +1,6 @@
-// Trưởng khu báo cáo vật tư dư sau khi việc đã xong (02/12/2026):
-//   POST /api/v1/tasks/{taskId}/material-reports   (LEADER của khu / TNV của việc)
-// MO nghiệm thu báo cáo thì phần dư mới nhập lại tồn của khu (TASK_RETURN) — không phải chuyển về kho tổng.
+// Trưởng nhóm/tình nguyện viên báo cáo vật tư còn lại sau khi việc đã xong:
+//   POST /api/v1/tasks/{taskId}/material-reports   (leader của task / TNV được phân công)
+// MO nghiệm thu thì phần dư từ cấp phát và mua trực tiếp cho task mới nhập lại tồn khu (TASK_RETURN).
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Dialog } from '@/components/ui/dialog'
@@ -13,7 +13,9 @@ import { formatQuantity } from '@/lib/format'
 import { useSubmitMaterialReport, useTaskAllocationLines } from '@/features/materialReports/api'
 
 interface Line {
-  allocationItemId: string
+  key: string
+  materialAllocationItemId?: string
+  selfPurchaseItemId?: string
   materialName: string
   unit: string
   allocated: number
@@ -35,15 +37,22 @@ export function TaskMaterialReportDialog({ taskId, onClose }: { taskId: string; 
 
   const lines: Line[] = useMemo(
     () =>
-      allocationLines.map((item) => ({
-        allocationItemId: item.materialAllocationItemId,
-        materialName: item.materialName,
-        unit: item.unit,
-        allocated: item.allocatedQuantity,
-        remaining: values[item.materialAllocationItemId]?.remaining ?? '',
-        damaged: values[item.materialAllocationItemId]?.damaged ?? '0',
-        lost: values[item.materialAllocationItemId]?.lost ?? '0',
-      })),
+      allocationLines.map((item) => {
+        const key = item.selfPurchaseItemId
+          ? `purchase:${item.selfPurchaseItemId}`
+          : `allocation:${item.materialAllocationItemId}`
+        return {
+          key,
+          materialAllocationItemId: item.materialAllocationItemId ?? undefined,
+          selfPurchaseItemId: item.selfPurchaseItemId ?? undefined,
+          materialName: item.materialName,
+          unit: item.unit,
+          allocated: item.allocatedQuantity,
+          remaining: values[key]?.remaining ?? '',
+          damaged: values[key]?.damaged ?? '0',
+          lost: values[key]?.lost ?? '0',
+        }
+      }),
     [allocationLines, values],
   )
 
@@ -68,7 +77,9 @@ export function TaskMaterialReportDialog({ taskId, onClose }: { taskId: string; 
         taskId,
         note: note.trim() || null,
         items: lines.map((line) => ({
-          materialAllocationItemId: line.allocationItemId,
+          ...(line.selfPurchaseItemId
+            ? { selfPurchaseItemId: line.selfPurchaseItemId }
+            : { materialAllocationItemId: line.materialAllocationItemId }),
           remainingQuantity: Number(line.remaining || 0),
           damagedQuantity: Number(line.damaged || 0),
           lostQuantity: Number(line.lost || 0),
@@ -121,9 +132,14 @@ export function TaskMaterialReportDialog({ taskId, onClose }: { taskId: string; 
         ) : (
           <div className="space-y-2">
             {lines.map((line) => (
-              <div key={line.allocationItemId} className="rounded-md border border-border p-2">
+              <div key={line.key} className="rounded-md border border-border p-2">
                 <p className="text-sm font-semibold">
                   {line.materialName}{' '}
+                  {line.selfPurchaseItemId ? (
+                    <span className="text-xs font-normal text-primary">
+                      {t('features.tasks.materialReport.taskPurchased', { defaultValue: 'Mua trực tiếp cho task' })}
+                    </span>
+                  ) : null}
                   <span className="text-xs font-normal text-muted-foreground">
                     {t('features.tasks.materialReport.allocated', {
                       quantity: `${formatQuantity(line.allocated)} ${line.unit}`,
@@ -132,41 +148,41 @@ export function TaskMaterialReportDialog({ taskId, onClose }: { taskId: string; 
                 </p>
                 <div className="mt-1 grid grid-cols-3 gap-2">
                   <div>
-                    <Label htmlFor={`remaining-${line.allocationItemId}`}>
+                    <Label htmlFor={`remaining-${line.key}`}>
                       {t('features.tasks.materialReport.remaining')}
                     </Label>
                     <Input
-                      id={`remaining-${line.allocationItemId}`}
+                      id={`remaining-${line.key}`}
                       type="number"
                       min="0"
                       max={line.allocated}
                       step="0.01"
                       value={line.remaining}
-                      onChange={(event) => patch(line.allocationItemId, 'remaining', event.target.value)}
+                      onChange={(event) => patch(line.key, 'remaining', event.target.value)}
                     />
                   </div>
                   <div>
-                    <Label htmlFor={`damaged-${line.allocationItemId}`}>
+                    <Label htmlFor={`damaged-${line.key}`}>
                       {t('features.tasks.materialReport.damaged')}
                     </Label>
                     <Input
-                      id={`damaged-${line.allocationItemId}`}
+                      id={`damaged-${line.key}`}
                       type="number"
                       min="0"
                       step="0.01"
                       value={line.damaged}
-                      onChange={(event) => patch(line.allocationItemId, 'damaged', event.target.value)}
+                      onChange={(event) => patch(line.key, 'damaged', event.target.value)}
                     />
                   </div>
                   <div>
-                    <Label htmlFor={`lost-${line.allocationItemId}`}>{t('features.tasks.materialReport.lost')}</Label>
+                    <Label htmlFor={`lost-${line.key}`}>{t('features.tasks.materialReport.lost')}</Label>
                     <Input
-                      id={`lost-${line.allocationItemId}`}
+                      id={`lost-${line.key}`}
                       type="number"
                       min="0"
                       step="0.01"
                       value={line.lost}
-                      onChange={(event) => patch(line.allocationItemId, 'lost', event.target.value)}
+                      onChange={(event) => patch(line.key, 'lost', event.target.value)}
                     />
                   </div>
                 </div>
