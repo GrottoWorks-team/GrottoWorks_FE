@@ -12,7 +12,7 @@ import { Dialog } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
 import { useAuth } from '@/lib/auth'
-import { viDateTime, formatVnd } from '@/lib/format'
+import { viDateTime } from '@/lib/format'
 import { useSeasonLocked } from '@/features/season/season-context'
 import {
   usePurchaseRequest,
@@ -305,15 +305,6 @@ export default function PurchaseDetailPage() {
               <p className="py-8 text-center text-[11px] text-[#A3B4A9]">{t('features.purchases.noItems')}</p>
             )}
 
-            <div className="flex w-full items-center justify-between gap-3 border-t border-[#ECF1E9] px-4 py-[11px]">
-              <span className="text-[10.5px] text-[#96AAA0]">{t('features.purchases.estimatedCost')}</span>
-              <span className="font-mono text-[12px] font-extrabold text-[#0B2E1F]">
-                {t('features.purchases.estimatedTotal', {
-                  defaultValue: 'Tổng dự toán {{amount}}',
-                  amount: formatVnd(request.estimatedTotal.amount),
-                })}
-              </span>
-            </div>
           </section>
         </div>
 

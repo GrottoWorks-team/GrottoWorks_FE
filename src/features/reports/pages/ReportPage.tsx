@@ -38,10 +38,33 @@ const TYPES: ReportType[] = [
   'FINANCE',
 ]
 
-function formatValue(value: unknown): string {
-  if (value === null || value === undefined) return '—'
+function humanizeEnum(value: string): string {
+  const spaced = value.replace(/_/g, ' ').toLowerCase()
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1)
+}
+
+/** Dịch trạng thái/loại sang nhãn dễ đọc; ID dài chỉ hiện 8 ký tự đầu. */
+const ID_KEYS = new Set(['purchaseRequestId', 'donorId', 'volunteerUserId', 'recordedBy', 'paidByUserId'])
+const ENUM_BASE: Record<string, string> = {
+  status: 'status',
+  type: 'features.reports.typeValue',
+  kind: 'features.reports.kindValue',
+  category: 'features.fundLedger.category',
+  donationType: 'features.reports.donationTypeValue',
+  hasAccount: 'features.reports.boolValue',
+}
+
+function formatValue(value: unknown, key?: string): string {
+  if (value === null || value === undefined || value === '') return '—'
   if (typeof value === 'boolean') return i18n.t(value ? 'features.reports.boolYes' : 'features.reports.boolNo')
   if (typeof value === 'number') return value.toLocaleString(i18n.language === 'en' ? 'en-US' : 'vi-VN')
+  if (typeof value === 'string') {
+    if (key && ID_KEYS.has(key)) return `#${value.slice(0, 8)}`
+    if (key && ENUM_BASE[key]) {
+      return i18n.t(`${ENUM_BASE[key]}.${value}`, { defaultValue: humanizeEnum(value) })
+    }
+    return value
+  }
   return String(value)
 }
 
@@ -264,58 +287,33 @@ function buildReportChartConfig(
     }
 
     case 'PURCHASES': {
-      const requests = toNonNegNum(totals?.requests)
-      const pendingApproval = toNonNegNum(totals?.pendingApproval)
-      const rejected = toNonNegNum(totals?.rejected)
-      const estimatedApproved = toNonNegNum(totals?.estimatedApproved)
-      const actualCost = toNonNegNum(totals?.actualCost)
-      const spendPercent = estimatedApproved > 0 ? (actualCost / estimatedApproved) * 100 : 0
+      // 07/12/2026: không còn purchase request / dự toán — chỉ các phiếu chi mua vật tư đã ghi sổ quỹ.
+      const receipts = toNonNegNum(totals?.receipts)
+      const paidAmount = toNonNegNum(totals?.paidAmount)
+      const average = receipts > 0 ? Math.round(paidAmount / receipts) : 0
       return {
         sectionId: 'report-charts-purchases',
         kpiId: 'report-chart-purchases-kpi',
-        kpiColumns: 4,
+        kpiColumns: 3,
         kpis: [
           {
-            label: t('features.reports.kpiPurchasesRequests'),
-            value: formatNumber(requests),
-            hint: t('features.reports.kpiPurchasesRequestsHint'),
+            label: t('features.reports.kpiPurchaseReceipts', { defaultValue: 'Phiếu chi mua vật tư' }),
+            value: formatNumber(receipts),
+            hint: t('features.reports.kpiPurchaseReceiptsHint', {
+              defaultValue: 'Phiếu nhập kho tổng hoặc hoàn tiền vật tư tự mua',
+            }),
           },
           {
-            label: t('features.reports.kpiPurchasesPending'),
-            value: formatNumber(pendingApproval),
-            hint: pendingApproval
-              ? t('features.reports.kpiPurchasesPendingHint')
-              : t('features.reports.kpiPurchasesNoPendingHint'),
-            tone: pendingApproval ? 'warn' : undefined,
+            label: t('features.reports.kpiPurchasePaid', { defaultValue: 'Tổng tiền đã chi' }),
+            value: compactVnd(paidAmount, t),
+            hint: formatVnd(paidAmount),
           },
           {
-            label: t('features.reports.kpiPurchasesRejected'),
-            value: formatNumber(rejected),
-            hint: t('features.reports.kpiPurchasesRejectedHint'),
-            tone: rejected ? 'danger' : undefined,
-          },
-          {
-            label: t('features.reports.kpiPurchasesActual'),
-            value: compactVnd(actualCost, t),
-            hint: formatVnd(actualCost),
+            label: t('features.reports.kpiPurchaseAverage', { defaultValue: 'Bình quân mỗi phiếu' }),
+            value: compactVnd(average, t),
+            hint: formatVnd(average),
           },
         ],
-        sideCard: {
-          id: 'report-chart-purchases-budget',
-          title: t('features.reports.chartPurchasesTitle'),
-          sub:
-            estimatedApproved > 0
-              ? t('features.reports.chartPurchasesSub', { estimate: formatVnd(estimatedApproved) })
-              : t('features.reports.chartPurchasesNoEstimate'),
-          percent: spendPercent,
-          ringLabel: t('features.reports.ringSpent'),
-          legendLayout: 'stack',
-          ariaLabel: t('features.reports.chartPurchasesTitle'),
-          legend: [
-            { label: t('features.reports.legendActualCost'), value: formatVnd(actualCost), tone: 'dark' },
-            { label: t('features.reports.legendEstimatedApproved'), value: formatVnd(estimatedApproved), tone: 'light' },
-          ],
-        },
       }
     }
 
@@ -819,14 +817,14 @@ export default function ReportPage() {
                               typeof row[column.key] === 'number' && 'tabular',
                             )}
                           >
-                            {formatValue(row[column.key])}
+                            {formatValue(row[column.key], column.key)}
                           </td>
                         ))}
                       </tr>
                     ))
                   )}
                 </tbody>
-                {Object.keys(data.totals ?? {}).length > 0 && (
+                {data.columns.some((column) => column.key in (data.totals ?? {})) && (
                   <tfoot className="border-t border-[#ECF1E9] bg-[#FBFAF6]">
                     <tr>
                       {data.columns.map((column, index) => (
@@ -839,7 +837,7 @@ export default function ReportPage() {
                         >
                           {index === 0
                             ? t('features.reports.totals')
-                            : formatValue((data.totals as Record<string, unknown>)[column.key])}
+                            : formatValue((data.totals as Record<string, unknown>)[column.key], column.key)}
                         </td>
                       ))}
                     </tr>

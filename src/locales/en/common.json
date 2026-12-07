@@ -1539,7 +1539,7 @@
   "features.materialReports.countChip": "{{count}} reports",
   "features.materialReports.colTask": "Task",
   "features.materialReports.emptyHint": "Post-construction reports from volunteers will show up here for you to confirm.",
-  "features.materialReports.footNote": "Only reports of completed tasks (BR-44) are counted.",
+  "features.materialReports.footNote": "Only reports of completed tasks are counted.",
   "features.warehouse.distributionLinesCol": "Materials issued",
   "features.warehouse.distributionFoot": "sourced from purchases",
   "features.dashboards.chartStockTitle": "Stock vs. required",

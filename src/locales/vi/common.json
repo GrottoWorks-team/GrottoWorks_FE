@@ -1539,7 +1539,7 @@
   "features.materialReports.countChip": "{{count}} báo cáo",
   "features.materialReports.colTask": "Nhiệm vụ",
   "features.materialReports.emptyHint": "Báo cáo sau thi công của tình nguyện viên sẽ xuất hiện tại đây để bạn xác nhận.",
-  "features.materialReports.footNote": "Chỉ tính báo cáo của việc đã hoàn thành (BR-44).",
+  "features.materialReports.footNote": "Chỉ tính báo cáo của việc đã hoàn thành.",
   "features.warehouse.distributionLinesCol": "Vật tư phân xuống",
   "features.warehouse.distributionFoot": "nguồn từ mua hàng",
   "features.dashboards.chartStockTitle": "Tồn kho so với yêu cầu",

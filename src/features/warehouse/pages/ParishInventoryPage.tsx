@@ -758,7 +758,14 @@ export default function ParishInventoryPage() {
               </p>
               <p className="mt-1 text-[10.5px] text-[#8AA298]">{t('features.warehouse.purchaseRecentHint')}</p>
             </div>
-            <table className="w-full text-left">
+            <table className="w-full table-fixed text-left">
+              <colgroup>
+                <col className="w-[92px]" />
+                <col className="w-[28%]" />
+                <col />
+                <col className="w-[118px]" />
+                <col className="w-[74px]" />
+              </colgroup>
               <thead className="bg-[#F7F9F5]">
                 <tr>
                   {[
@@ -785,9 +792,12 @@ export default function ParishInventoryPage() {
                       ) : null}
                     </td>
                     <td className="px-4 py-[11px] text-[10.5px] text-[#5C7468]">
-                      {receipt.items.map((item) => (
-                        <div key={item.materialId}>
-                          {item.materialName} × {formatQuantity(item.quantity)} {item.unit}
+                      {receipt.items.length===0 ? (
+                        <span className="text-[#A3B4A9]">{t('features.warehouse.purchaseItemsEmpty', { defaultValue: 'Chưa ghi dòng vật tư' })}</span>
+                      ) : receipt.items.map((item) => (
+                        <div key={item.materialId} className="truncate">
+                          {item.materialName || item.materialCode || `#${item.materialId.slice(0, 8)}`}
+                          {' × '}{formatQuantity(item.quantity)}{item.unit ? ` ${item.unit}` : ''}
                         </div>
                       ))}
                     </td>

@@ -54,18 +54,13 @@ const mockReports: Record<ReportType, ReportData> = {
     scope: 'PARISH',
     filters: { seasonId: 's1' },
     columns: [
-      { key: 'workArea', label: 'Khu vực' },
-      { key: 'estimatedTotal', label: 'Dự toán', unit: 'VND' },
-      { key: 'actualCost', label: 'Chi phí thực tế', unit: 'VND' },
+      { key: 'date', label: 'Ngày' },
+      { key: 'description', label: 'Nội dung' },
+      { key: 'counterparty', label: 'Nhà cung cấp / người nhận' },
+      { key: 'amount', label: 'Số tiền', unit: 'VND' },
     ],
-    rows: [{ workArea: 'Khu A', estimatedTotal: 200_000_000, actualCost: 50_000_000 }],
-    totals: {
-      requests: 8,
-      pendingApproval: 2,
-      rejected: 1,
-      estimatedApproved: 200_000_000,
-      actualCost: 50_000_000,
-    },
+    rows: [{ date: '2025-11-10', description: 'Nhập vật tư cho kho tổng', counterparty: 'NCC', amount: 50_000_000 }],
+    totals: { receipts: 8, paidAmount: 50_000_000 },
     notes: [],
   },
   CONTRIBUTIONS: {
@@ -254,21 +249,17 @@ test('render chart MATERIALS từ totals (KPI 3 + PercentRing tỉ lệ đã đ�
   expect(within(ringCard).queryByText('Kho tổng')).toBeNull()
 })
 
-test('render chart PURCHASES từ totals (KPI 4 + PercentRing chi thực tế / dự toán)', async () => {
+test('render chart PURCHASES từ totals phiếu chi mua vật tư (không còn dự toán)', async () => {
   mountPage()
   fireEvent.click(screen.getByRole('button', { name: 'Mua hàng' }))
 
-  expect(await screen.findByText('Yêu cầu mua')).toBeDefined()
+  expect(await screen.findByText('Phiếu chi mua vật tư')).toBeDefined()
   const kpiBox = document.getElementById('report-chart-purchases-kpi')!
   expect(within(kpiBox).getByText('8')).toBeDefined()
-  expect(within(kpiBox).getByText('2')).toBeDefined()
-  expect(within(kpiBox).getByText('1')).toBeDefined()
   expect(within(kpiBox).getByText('50tr')).toBeDefined()
   expect(within(kpiBox).getByText('50.000.000 ₫')).toBeDefined()
-
-  const ringCard = document.getElementById('report-chart-purchases-budget')!
-  expect(within(ringCard).getByText('25%')).toBeDefined()
-  expect(within(ringCard).getByText('200.000.000 ₫')).toBeDefined()
+  expect(within(kpiBox).getByText('6tr')).toBeDefined()
+  expect(document.getElementById('report-chart-purchases-spend')).toBeNull()
 })
 
 test('render chart CONTRIBUTIONS chỉ gồm KPI 4 và không trộn đơn vị vào vòng/thanh', async () => {
