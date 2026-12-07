@@ -19,7 +19,7 @@ import { useTasks } from '@/features/tasks/api'
 import { useUsers } from '@/features/users/api'
 import { useAuth } from '@/lib/auth'
 import { exportCsv } from '@/lib/csv'
-import { viDate } from '@/lib/format'
+import { formatQuantity, viDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useAllocations, useCreateAllocation } from '../api'
 import { useSeasonLocked } from '@/features/season/season-context'
@@ -38,6 +38,7 @@ type FormData = {
 
 interface AllocationRow {
   key: string
+  materialId: string
   materialName: string
   unit: string
   qty: number
@@ -175,6 +176,7 @@ export default function AllocationPage() {
       allocations.flatMap((allocation) =>
         allocation.items.map((item) => ({
           key: `${allocation.id}:${item.materialId}`,
+          materialId: item.materialId,
           materialName: item.materialName,
           unit: item.unit,
           qty: item.allocatedQuantity,
@@ -187,7 +189,12 @@ export default function AllocationPage() {
     [allocations],
   )
 
-  const totalAllocatedQty = useMemo(() => rows.reduce((s, r) => s + r.qty, 0), [rows])
+  // 07/12/2026: "tổng số lượng" cộng lẫn bao/tấm/mét/cuộn là con số vô nghĩa (float còn ra
+  // 419.9000000000001) → đếm theo MẶT HÀNG, số lượng chính xác nằm ở từng dòng.
+  const allocatedMaterialCount = useMemo(
+    () => new Set(rows.map((row) => row.materialId)).size,
+    [rows],
+  )
   const activeStockCount = useMemo(
     () => stock.filter((row) => row.unallocated > 0).length,
     [stock],
@@ -223,9 +230,9 @@ export default function AllocationPage() {
       key: 'qty',
       icon: Package,
       label: t('features.allocations.statQty'),
-      value: totalAllocatedQty,
+      value: allocatedMaterialCount,
       unit: t('features.allocations.statQtyUnit'),
-      hint: t('features.allocations.statQtyHint', { defaultValue: 'Cộng mọi dòng vật tư' }),
+      hint: t('features.allocations.statQtyHint', { defaultValue: 'Đếm theo mặt hàng, không cộng lẫn đơn vị' }),
     },
     {
       key: 'stock',
@@ -326,7 +333,7 @@ export default function AllocationPage() {
                     <span className="font-mono text-[9px] text-[#A3B4A9]">{r.unit}</span>
                   </span>
                   <span className="w-[90px] shrink-0 text-right font-mono text-[11px] font-bold text-[#0B2E1F]">
-                    {r.qty}
+                    {formatQuantity(r.qty)}
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-[11px] text-[#233A2E]">{r.taskName ?? r.areaName}</span>

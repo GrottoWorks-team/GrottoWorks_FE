@@ -482,45 +482,51 @@ export default function ParishInventoryPage() {
   const rows = inventory?.data ?? []
   const pageInfo = inventory?.page ?? { page: 1, size: 100, totalItems: 0, totalPages: 1 }
   const canWrite = user?.role === 'COMMUNITY'
-  const totalAvailable = useMemo(() => rows.reduce((sum, row) => sum + row.confirmedAvailable, 0), [rows])
-  const issuedTotal = useMemo(
-    () =>
-      (distributions?.data ?? []).reduce(
-        (sum, distribution) =>
-          sum + distribution.items.reduce((lineSum, item) => lineSum + item.issuedQuantity, 0),
-        0,
-      ),
-    [distributions],
+  // 07/12/2026: không cộng số lượng của các đơn vị khác nhau (bao + tấm + mét + cuộn = 312 là
+  // con số vô nghĩa) — tổng vật tư tính theo MẶT HÀNG; số lượng chính xác xem ở từng dòng.
+  const inStockCount = useMemo(
+    () => rows.filter((row) => row.confirmedAvailable > 0).length,
+    [rows],
   )
+  const outOfStockCount = rows.length - inStockCount
+  const issuedMaterialCount = useMemo(() => {
+    const materialIds = new Set<string>()
+    for (const distribution of distributions?.data ?? []) {
+      for (const item of distribution.items) {
+        if (item.issuedQuantity > 0) materialIds.add(item.materialId)
+      }
+    }
+    return materialIds.size
+  }, [distributions])
 
   const stats = [
     {
       key: 'total',
       icon: Boxes,
-      label: t('features.warehouse.statTotal', { defaultValue: 'Tổng tồn' }),
-      value: formatQuantity(totalAvailable),
-      hint: t('features.warehouse.statTotalHint', { defaultValue: 'Tổng số lượng trong kho' }),
+      label: t('features.warehouse.statTotal', { defaultValue: 'Mặt hàng còn tồn' }),
+      value: String(inStockCount),
+      hint: t('features.warehouse.statTotalHint', { defaultValue: 'Đếm theo mặt hàng, không cộng lẫn đơn vị' }),
       warn: false,
     },
     {
       key: 'lines',
       icon: Layers,
-      label: t('features.warehouse.statLines', { defaultValue: 'Mặt hàng' }),
-      value: String(pageInfo.totalItems),
-      hint: pageInfo.totalItems
-        ? t('features.warehouse.statLinesHint', { defaultValue: 'Mặt hàng đang có trong kho' })
-        : t('features.warehouse.statLinesEmpty', { defaultValue: 'Chưa có mặt hàng' }),
-      warn: false,
+      label: t('features.warehouse.statLines', { defaultValue: 'Mặt hàng đã hết' }),
+      value: String(outOfStockCount),
+      hint: outOfStockCount
+        ? t('features.warehouse.statLinesHint', { defaultValue: 'Cần nhập thêm vật tư' })
+        : t('features.warehouse.statLinesEmpty', { defaultValue: 'Không có mặt hàng nào hết' }),
+      warn: outOfStockCount > 0,
     },
     {
       key: 'issued',
       icon: Send,
       label: t('features.warehouse.statIssued', { defaultValue: 'Đã phân xuống' }),
-      value: formatQuantity(issuedTotal),
-      hint: issuedTotal
-        ? t('features.warehouse.statIssuedHint', { defaultValue: 'Xuất xuống khu trong mùa' })
+      value: String(issuedMaterialCount),
+      hint: issuedMaterialCount
+        ? t('features.warehouse.statIssuedHint', { defaultValue: 'Mặt hàng đã xuất xuống khu trong mùa' })
         : t('features.warehouse.statIssuedNone', { defaultValue: 'Chưa phân xuống khu' }),
-      warn: issuedTotal > 0,
+      warn: false,
     },
   ]
 
@@ -600,8 +606,8 @@ export default function ParishInventoryPage() {
               </span>
               <span className="flex w-fit items-center rounded-full bg-[#F1F6EE] px-[9px] py-1 text-[10px] font-bold text-[#4F7A61]">
                 {t('features.warehouse.stockChip', {
-                  defaultValue: 'Tổng tồn: {{quantity}}',
-                  quantity: formatQuantity(totalAvailable),
+                  defaultValue: '{{count}} mặt hàng',
+                  count: inStockCount,
                 })}
               </span>
             </div>

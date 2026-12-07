@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { MoneyInput } from '@/components/ui/money'
 import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/components/ui/toast'
 import { useAuth } from '@/lib/auth'
@@ -287,7 +288,7 @@ function RecordDialog({
   const [reference, setReference] = useState('')
   const [description, setDescription] = useState('')
 
-  const parsed = Number(amount.replace(/[.,\s]/g, ''))
+  const parsed = Number(amount)
   const valid = useMemo(() => {
     if (!Number.isFinite(parsed) || parsed <= 0) return false
     if (description.trim().length < 3) return false
@@ -366,12 +367,12 @@ function RecordDialog({
         <div className="grid grid-cols-2 gap-3">
           <div>
             <Label htmlFor="fund-amount">{t('features.fundLedger.amount')}</Label>
-            <Input
+            <MoneyInput
               id="fund-amount"
-              inputMode="numeric"
+              ariaLabel={t('features.fundLedger.amount')}
               value={amount}
-              onChange={(event) => setAmount(event.target.value)}
-              placeholder="250000"
+              onChange={setAmount}
+              showFormatted
             />
           </div>
           <div>
