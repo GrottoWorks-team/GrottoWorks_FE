@@ -1,6 +1,7 @@
 // 07/12/2026 — cơ chế nhắc role biết ĐÃ ĐẾN LÚC thu dọn / kết mùa.
-// Hiện khi mùa đang chọn ở giai đoạn READY (mọi việc xong, chuẩn bị chốt) hoặc COMPLETED (còn quyết toán/ký).
-// Mỗi role thấy đúng việc của mình + link tới màn hình tương ứng.
+//   • Mùa READY  → checklist việc của từng role trước khi chốt mùa.
+//   • Mùa COMPLETED nhưng CHƯA ký tất toán (`settledAt` trống) → chỉ nhắc "ký tất toán & lưu trữ".
+//   • Mùa đã ký tất toán hoặc đã ARCHIVED → không hiện gì (tránh cảnh báo sai).
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ArrowRight, CalendarCheck, Info } from 'lucide-react'
@@ -32,6 +33,11 @@ const ROLE_STEPS: Partial<Record<Role, Step[]>> = {
   ],
 }
 
+/** Sau khi mùa đã chốt, việc còn lại là ký tất toán/lưu trữ — chỉ Ban hành giáo bấm được. */
+const SETTLE_STEPS: Partial<Record<Role, Step[]>> = {
+  COMMUNITY: [{ labelKey: 'features.season.closeoutSettleStep', to: '/community/seasons' }],
+}
+
 export function SeasonCloseoutBanner() {
   const { t } = useTranslation()
   const { user } = useAuth()
@@ -39,16 +45,25 @@ export function SeasonCloseoutBanner() {
   const { data: seasons = [] } = useSeasons()
 
   const role = user?.role
-  const steps = role ? ROLE_STEPS[role] : undefined
-  if (!steps?.length) return null
 
   const selected = seasons.find((season) => season.id === seasonId)
   const latest = [...seasons].sort((a, b) => b.year - a.year)[0]
   const season = selected ?? latest
   const status = String(season?.status ?? '').toUpperCase()
-  if (!season || (status !== 'READY' && status !== 'COMPLETED')) return null
+  if (!season) return null
+
+  // Mùa đã lưu trữ hoặc đã chốt VÀ đã ký tất toán ⇒ không còn việc gì để nhắc.
+  if (status === 'ARCHIVED') return null
+  if (status === 'COMPLETED' && season.settledAt) return null
 
   const ready = status === 'READY'
+  const completed = status === 'COMPLETED'
+  if (!ready && !completed) return null
+
+  const steps = role ? (ready ? ROLE_STEPS[role] : SETTLE_STEPS[role]) : undefined
+  // Giai đoạn READY mà role không có việc cụ thể ⇒ không chiếm chỗ.
+  if (ready && !steps?.length) return null
+
   return (
     <div className="mb-4 w-full rounded-[14px] border border-[#E7DDBE] bg-[#FBF7E9] px-4 py-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -58,14 +73,14 @@ export function SeasonCloseoutBanner() {
           <Info className="size-4 text-[#8A6412]" aria-hidden />
         )}
         <p className="text-[12px] font-bold text-[#6B4E0C]">
-          {ready ? t('features.season.closeoutBannerReady') : t('features.season.closeoutBannerCompleted')}
+          {ready ? t('features.season.closeoutBannerReady') : t('features.season.closeoutBannerSettle')}
         </p>
         <span className="rounded-full bg-white px-2 py-0.5 font-mono text-[10px] font-semibold text-[#8A6412]">
           {season.name ?? season.year}
         </span>
       </div>
       <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-        {steps.map((step, index) => (
+        {(steps ?? []).map((step, index) => (
           <li key={`${step.to}-${index}`} className="flex items-center gap-1 text-[11.5px] text-[#6B4E0C]">
             <span className="size-1.5 rounded-full bg-[#C7A64A]" aria-hidden />
             <Link className="underline decoration-[#C7A64A] underline-offset-2 hover:text-[#4E3909]" to={step.to}>
