@@ -423,7 +423,7 @@ export default function TaskDetailPage() {
                 <div className="flex flex-wrap gap-1.5">
                   {displaySkills.length ? (
                     displaySkills.map((s) => (
-                      <span key={s} className="inline-flex items-center gap-1 rounded-full bg-brand-gold/15 px-3 py-1 text-xs font-semibold text-amber-900 dark:text-amber-200">
+                      <span key={s} className="inline-flex items-center gap-1 rounded-full border border-[#EAD9A8] bg-[#FCF3DE] px-3 py-1 text-xs font-semibold text-[#8A6412]">
                         {s}
                       </span>
                     ))
@@ -506,7 +506,7 @@ export default function TaskDetailPage() {
                     {allocatedMaterials.map((row) => (
                       <span
                         key={row.materialId}
-                        className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300"
+                        className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700"
                       >
                         {row.name}
                         <span className="tabular">×{row.quantity}</span>
@@ -635,7 +635,7 @@ export default function TaskDetailPage() {
                     )}
                     <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
                       {entry.isSubmission && (
-                        <span className="rounded-full bg-brand-gold/20 px-2 py-0.5 font-semibold text-amber-900 dark:text-amber-200">
+                        <span className="rounded-full border border-[#EAD9A8] bg-[#FCF3DE] px-2 py-0.5 font-semibold text-[#8A6412]">
                           {t('features.tasks.progressSubmission')}
                         </span>
                       )}
