@@ -128,6 +128,24 @@ export default function MaterialReportsPage() {
     setVerifying(report)
   }
 
+  // 09/12/2026: MO không được nghiệm thu quá phần vật tư còn thực sự ở hiện trường (BE cũng chặn).
+  const reportableOf = (item: ReportRow['items'][number]) => item.reportableQuantity ?? item.allocatedQuantity
+  const verifyError: string | null = verifying
+    ? (verifying.items
+        .map((item) => {
+          const values = quantities[item.id]
+          const numbers = [values?.remaining, values?.damaged, values?.lost].map((value) => Number(value === '' || value === undefined ? '0' : value))
+          if (numbers.some((value) => !Number.isFinite(value) || value < 0)) {
+            return t('features.materialReports.quantityNegative')
+          }
+          if (numbers[0] + numbers[1] + numbers[2] > reportableOf(item)) {
+            return t('features.materialReports.quantityTooLarge', { quantity: reportableOf(item) })
+          }
+          return null
+        })
+        .find((error) => error !== null) ?? null)
+    : null
+
   const submitVerify = async () => {
     if (!verifying) return
     try {
@@ -336,7 +354,7 @@ export default function MaterialReportsPage() {
               <Button variant="outline" onClick={() => setVerifying(null)}>
                 {t('common.cancel')}
               </Button>
-              <Button onClick={() => void submitVerify()} disabled={verify.isPending}>
+              <Button onClick={() => void submitVerify()} disabled={verify.isPending || verifyError !== null}>
                 {t('features.materialReports.verify')}
               </Button>
             </>
@@ -344,6 +362,11 @@ export default function MaterialReportsPage() {
         >
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">{verifying.taskName}</p>
+            {verifying.taskType === 'DISMANTLE' && (
+              <p className="rounded-md border border-[#EDD9A6] bg-[#FCF3DE] px-3 py-2 text-xs text-[#9A6A0C]">
+                {t('features.materialReports.dismantleHint')}
+              </p>
+            )}
             <div className="space-y-2">
               {verifying.items.map((item) => (
                 <div key={item.id} className="rounded-md border border-border/60 p-2">
@@ -352,6 +375,9 @@ export default function MaterialReportsPage() {
                   </p>
                   <p className="mb-2 text-xs text-muted-foreground">
                     {t('features.materialReports.allocated', { n: item.allocatedQuantity })}
+                    {reportableOf(item) !== item.allocatedQuantity
+                      ? ` · ${t('features.materialReports.reportable', { n: reportableOf(item) })}`
+                      : ''}
                   </p>
                   <div className="grid grid-cols-3 gap-2">
                     {(['remaining', 'damaged', 'lost'] as const).map((field) => (
@@ -363,6 +389,7 @@ export default function MaterialReportsPage() {
                           id={`${item.id}-${field}`}
                           type="number"
                           min={0}
+                          max={reportableOf(item)}
                           step="0.01"
                           value={quantities[item.id]?.[field] ?? '0'}
                           onChange={(e) =>
@@ -378,6 +405,7 @@ export default function MaterialReportsPage() {
                 </div>
               ))}
             </div>
+            {verifyError && <p className="text-xs font-semibold text-red-600">{verifyError}</p>}
           </div>
         </Dialog>
       )}

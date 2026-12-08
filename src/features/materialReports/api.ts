@@ -14,6 +14,8 @@ export interface TaskMaterialReportItemDto {
   materialName: string
   unit?: string | null
   allocatedQuantity: number
+  /** 09/12/2026: số còn thực sự ở hiện trường — trần của remaining + damaged + lost (việc thu dọn trừ phần đã trả dư). */
+  reportableQuantity?: number
   reportedRemainingQuantity: number
   reportedDamagedQuantity: number
   reportedLostQuantity: number
@@ -58,6 +60,8 @@ export interface TaskAllocationLineDto {
   materialName: string
   unit: string
   allocatedQuantity: number
+  /** 09/12/2026: số còn ở hiện trường để đối chiếu (trần báo cáo); việc thu dọn nhỏ hơn số đã cấp. */
+  reportableQuantity?: number
 }
 
 /**

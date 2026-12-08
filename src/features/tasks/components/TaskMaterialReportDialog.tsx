@@ -19,6 +19,8 @@ interface Line {
   materialName: string
   unit: string
   allocated: number
+  /** 09/12/2026: trần báo cáo — phần còn thực sự ở hiện trường (đã trừ dư mà nhiệm vụ xây dựng trả về). */
+  reportable: number
   remaining: string
   damaged: string
   lost: string
@@ -48,6 +50,7 @@ export function TaskMaterialReportDialog({ taskId, onClose }: { taskId: string; 
           materialName: item.materialName,
           unit: item.unit,
           allocated: item.allocatedQuantity,
+          reportable: item.reportableQuantity ?? item.allocatedQuantity,
           remaining: values[key]?.remaining ?? '',
           damaged: values[key]?.damaged ?? '0',
           lost: values[key]?.lost ?? '0',
@@ -69,7 +72,17 @@ export function TaskMaterialReportDialog({ taskId, onClose }: { taskId: string; 
 
   // 03/12/2026: việc thu dọn không được cấp vật tư vẫn phải nộp báo cáo trống ("không có vật tư thu hồi")
   // thì TaskExecution mới cho nghiệm thu hoàn thành.
-  const valid = lines.length === 0 || lines.every((line) => line.remaining !== '' && Number(line.remaining) >= 0)
+  // 09/12/2026: chặn ngay trên form khi dư + hỏng + mất vượt số còn thực sự ở hiện trường (BE cũng chặn).
+  const lineError = (line: Line): string | null => {
+    const numbers = [line.remaining, line.damaged, line.lost].map((value) => Number(value === '' ? '0' : value))
+    if (numbers.some((value) => !Number.isFinite(value) || value < 0)) return t('features.tasks.materialReport.quantityNegative')
+    if (numbers.some((value) => value > line.reportable)) return t('features.tasks.materialReport.quantityTooLarge')
+    if (numbers[0] + numbers[1] + numbers[2] > line.reportable) return t('features.tasks.materialReport.quantityTooLarge')
+    return null
+  }
+
+  const firstError = lines.map(lineError).find((error) => error !== null) ?? null
+  const valid = lines.length === 0 || (firstError === null && lines.every((line) => line.remaining !== ''))
 
   const send = async () => {
     try {
@@ -132,8 +145,7 @@ export function TaskMaterialReportDialog({ taskId, onClose }: { taskId: string; 
         ) : (
           <div className="space-y-2">
             {lines.map((line) => (
-              <div key={line.key} className="rounded-md border border-border p-2">
-                <p className="text-sm font-semibold">
+              <div key={line.key} className="rounded-md border border-border p-2">                <p className="text-sm font-semibold">
                   {line.materialName}{' '}
                   {line.selfPurchaseItemId ? (
                     <span className="text-xs font-normal text-primary">
@@ -145,6 +157,13 @@ export function TaskMaterialReportDialog({ taskId, onClose }: { taskId: string; 
                       quantity: `${formatQuantity(line.allocated)} ${line.unit}`,
                     })}
                   </span>
+                  {line.reportable < line.allocated && (
+                    <span className="ml-1 text-xs font-normal text-[#9A6A0C]">
+                      {t('features.tasks.materialReport.reportable', {
+                        quantity: `${formatQuantity(line.reportable)} ${line.unit}`,
+                      })}
+                    </span>
+                  )}
                 </p>
                 <div className="mt-1 grid grid-cols-3 gap-2">
                   <div>
@@ -155,7 +174,7 @@ export function TaskMaterialReportDialog({ taskId, onClose }: { taskId: string; 
                       id={`remaining-${line.key}`}
                       type="number"
                       min="0"
-                      max={line.allocated}
+                      max={line.reportable}
                       step="0.01"
                       value={line.remaining}
                       onChange={(event) => patch(line.key, 'remaining', event.target.value)}
@@ -169,6 +188,7 @@ export function TaskMaterialReportDialog({ taskId, onClose }: { taskId: string; 
                       id={`damaged-${line.key}`}
                       type="number"
                       min="0"
+                      max={line.reportable}
                       step="0.01"
                       value={line.damaged}
                       onChange={(event) => patch(line.key, 'damaged', event.target.value)}
@@ -180,12 +200,16 @@ export function TaskMaterialReportDialog({ taskId, onClose }: { taskId: string; 
                       id={`lost-${line.key}`}
                       type="number"
                       min="0"
+                      max={line.reportable}
                       step="0.01"
                       value={line.lost}
                       onChange={(event) => patch(line.key, 'lost', event.target.value)}
                     />
                   </div>
                 </div>
+                {lineError(line) && (
+                  <p className="mt-1 text-xs font-semibold text-red-600">{lineError(line)}</p>
+                )}
               </div>
             ))}
             <div>
