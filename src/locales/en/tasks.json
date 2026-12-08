@@ -157,7 +157,7 @@
   "features.tasks.release": "Release task",
   "features.tasks.released": "Released \"{{name}}\"",
   "features.tasks.progressTitle": "Progress & completion review",
-  "features.tasks.progressSub": "Progress reports submitted by volunteers (mobile app)",
+  "features.tasks.progressSub": "Progress reports submitted by volunteers",
   "features.tasks.progressEmpty": "No progress report yet.",
   "features.tasks.progressSubmission": "Submitted for review",
   "features.tasks.progressEvidence": "{{n}} evidence file(s)",

@@ -158,7 +158,7 @@
   "features.tasks.release": "Phát hành việc",
   "features.tasks.released": "Đã phát hành \"{{name}}\"",
   "features.tasks.progressTitle": "Tiến độ & nghiệm thu",
-  "features.tasks.progressSub": "Các lần báo tiến độ của tình nguyện viên (app mobile)",
+  "features.tasks.progressSub": "Các lần báo tiến độ của tình nguyện viên",
   "features.tasks.progressEmpty": "Chưa có báo cáo tiến độ nào.",
   "features.tasks.progressSubmission": "Nộp nghiệm thu",
   "features.tasks.progressEvidence": "{{n}} tệp minh chứng",
