@@ -244,7 +244,9 @@ export function AreaFormDialog({
           seasonId: area.seasonId ?? initialSeasonId,
           name: area.name,
           type: area.type,
-          level: area.level,
+          // 08/12/2026: BE không trả `level` cho khu vực, nên suy ra từ cộng đoàn đang gán. Trước đây để nguyên
+          // `area.level` (undefined) → ô chọn cộng đoàn bị ẩn và không thể đổi giáo khu phụ trách.
+          level: area.communityId ? 'COMMUNITY' : 'PARISH',
           communityId: area.communityId ?? (isCommunity ? (user?.communityId ?? '') : ''),
           categoryId: area.categoryId ?? '',
           leaderId: area.leaderId,
@@ -272,6 +274,9 @@ export function AreaFormDialog({
 
   // 02/12/2026: chỉ ban hành giáo (form này) nhập ước lượng, và chỉ khi mùa còn PLANNING — BE chặn ở trạng thái khác.
   const estimateEditable = seasons.find((s) => s.id === currentSeasonId)?.status === 'PLANNING'
+
+  // 08/12/2026: cộng đoàn phụ trách chỉ đổi được khi mùa CHƯA KÍCH HOẠT (BE trả 409 SEASON_INVALID_STATE sau đó).
+  const communityLocked = seasons.find((s) => s.id === currentSeasonId)?.status !== 'PLANNING'
 
   // Chỉ hiện trưởng khu/MO thuộc đúng giáo xứ của mùa đang chọn (BE trả
   // `PARISH_ACCESS_DENIED` nếu lệch). Giữ lại người đang gán khi SỬA để không
@@ -393,6 +398,13 @@ export function AreaFormDialog({
     // PARISH: update gửi null để mock PATCH xoá communityId cũ (shallow merge
     // giữ key); create bỏ key (undefined khỏi JSON).
     const rawCommunityId = isCommunity ? (user?.communityId ?? '') : data.communityId
+    // 08/12/2026: mùa đã kích hoạt → BE khoá đổi cộng đoàn, nên KHÔNG gửi (undefined = không đổi) thay vì để
+    // request 409 làm cả lần lưu thất bại.
+    const communityForUpdate = communityLocked
+      ? undefined
+      : data.level === 'COMMUNITY'
+        ? (rawCommunityId || null)
+        : null
     const communityId = data.level === 'COMMUNITY' ? rawCommunityId : null
     // Tiêu chí sẵn sàng: bắt buộc khi TẠO khu vực — thiếu tiêu chí thì KHÔNG tạo khu vực
     // (tránh khu vực tồn tại mà không có gì để LEADER nộp minh chứng).
@@ -422,7 +434,7 @@ export function AreaFormDialog({
           startDate: data.startDate || undefined,
           deadline: data.deadline || undefined,
           categoryId: data.categoryId || undefined,
-          communityId,
+          communityId: communityForUpdate,
           leaderId: data.leaderId || undefined,
           officerId: data.officerId || undefined,
           // Ghim khu trên sơ đồ (BE lưu trong work area); `null` = bỏ ghim.
@@ -586,13 +598,19 @@ export function AreaFormDialog({
                 <Label htmlFor="area-level" className={LBL}>
                   {t('features.areas.level')}
                 </Label>
-                <select id="area-level" className={FIELD} {...register('level')}>
+                <select id="area-level" className={FIELD} disabled={communityLocked} {...register('level')}>
                   {LEVELS.map((v) => (
                     <option key={v} value={v}>
                       {t(`features.areas.level.${v}`)}
                     </option>
                   ))}
                 </select>
+                {/* 08/12/2026: cộng đoàn phụ trách chỉ đổi được khi mùa chưa kích hoạt — nói rõ thay vì im lặng khoá. */}
+                {communityLocked ? (
+                  <p className="w-full text-[10px] leading-[15px] text-[#96AAA0]">
+                    {t('features.areas.communityLockedHint')}
+                  </p>
+                ) : null}
               </div>
             </div>
 
@@ -629,7 +647,7 @@ export function AreaFormDialog({
                 <select
                   id="area-community"
                   className={FIELD}
-                  disabled={isCommunity}
+                  disabled={isCommunity || communityLocked}
                   {...register('communityId')}
                   value={watch('communityId') || ''}
                 >
@@ -640,6 +658,9 @@ export function AreaFormDialog({
                     </option>
                   ))}
                 </select>
+                {communityLocked ? (
+                  <p className={CHINT}>{t('features.areas.communityLockedHint')}</p>
+                ) : null}
                 {err(errors.communityId?.message)}
               </div>
             )}

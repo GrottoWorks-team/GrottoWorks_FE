@@ -93,7 +93,9 @@ export function ParishPurchaseDialog({
       }))
     if (items.length === 0) return setError(t('features.warehouse.purchaseItemsRequired'))
     if (items.some((item) => !(item.quantity > 0))) return setError(t('features.warehouse.purchaseQuantityInvalid'))
-    if (items.some((item) => !(item.unitPrice >= 0))) return setError(t('features.warehouse.purchasePriceInvalid'))
+    if (items.some((item) => !Number.isInteger(item.unitPrice) || item.unitPrice <= 0)) {
+      return setError(t('features.warehouse.purchasePriceInvalid'))
+    }
     if (invoices.length === 0) return setError(t('features.warehouse.purchaseInvoiceRequired'))
 
     try {

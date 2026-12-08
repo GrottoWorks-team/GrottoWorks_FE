@@ -29,7 +29,7 @@ export function formatVnd(value: number | null | undefined): string {
 export function formatQuantity(
   value: number | null | undefined,
   unit?: string | null,
-  digits = 2,
+  digits = 1,
 ): string {
   if (!isNum(value)) return MISSING
   const safe = value < 0 ? 0 : value
@@ -38,7 +38,7 @@ export function formatQuantity(
 }
 
 /** Phần trăm (giá trị 0..100): `42%`. Thiếu dữ liệu → '—'. */
-export function formatPercent(value: number | null | undefined, digits = 0): string {
+export function formatPercent(value: number | null | undefined, digits = 1): string {
   if (!isNum(value)) return MISSING
   return `${nf(digits).format(value)}%`
 }

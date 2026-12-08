@@ -7,18 +7,23 @@ import { api } from '@/lib/api'
 
 export interface TaskMaterialReportItemDto {
   id: string
-  materialAllocationItemId: string
+  materialAllocationItemId?: string | null
+  selfPurchaseItemId?: string | null
   materialId: string
   materialCode?: string | null
   materialName: string
   unit?: string | null
   allocatedQuantity: number
+  /** 09/12/2026: số còn thực sự ở hiện trường — trần của remaining + damaged + lost (việc thu dọn trừ phần đã trả dư). */
+  reportableQuantity?: number
   reportedRemainingQuantity: number
   reportedDamagedQuantity: number
   reportedLostQuantity: number
   verifiedRemainingQuantity?: number | null
   verifiedDamagedQuantity?: number | null
   verifiedLostQuantity?: number | null
+  /** BE trả `usedQuantity` = đã cấp − còn lại − hỏng − mất (chỉ có sau khi nghiệm thu). */
+  usedQuantity?: number | null
   note?: string | null
 }
 
@@ -46,20 +51,22 @@ export const materialReportKeys = {
   linesByTask: (taskId: string) => ['material-report-lines', taskId] as const,
 }
 
-/** Một dòng cấp phát của việc (`GET /tasks/{id}/material-allocations`). */
+/** Một dòng vật tư cấp phát hoặc mua trực tiếp cho task (`GET /tasks/{id}/material-allocations`). */
 export interface TaskAllocationLineDto {
-  materialAllocationItemId: string
+  materialAllocationItemId?: string | null
+  selfPurchaseItemId?: string | null
   materialId: string
   materialCode: string
   materialName: string
   unit: string
   allocatedQuantity: number
+  /** 09/12/2026: số còn ở hiện trường để đối chiếu (trần báo cáo); việc thu dọn nhỏ hơn số đã cấp. */
+  reportableQuantity?: number
 }
 
 /**
- * Dòng vật tư phải khai trong báo cáo của một việc (05/12/2026).
- * BE trả đúng các dòng cấp cho việc đó — riêng việc **thu dọn cuối mùa** thì trả toàn bộ vật tư đã phân cho công
- * trình (mọi nhiệm vụ của khu) trừ dòng đã có trong báo cáo khác (06/12/2026), nên client không tự lọc lại.
+ * Dòng vật tư phải khai trong báo cáo của một việc: vật tư đã cấp và mua trực tiếp cho task.
+ * Việc **thu dọn cuối mùa** nhận toàn bộ dòng của các task trong khu; client không tự lọc lại.
  */
 export function useTaskAllocationLines(taskId?: string, enabled = true) {
   return useQuery({
@@ -105,7 +112,8 @@ function useMaterialReportMutation<TVars, TResult>(fn: (vars: TVars) => Promise<
 }
 
 export interface ReportedLineInput {
-  materialAllocationItemId: string
+  materialAllocationItemId?: string
+  selfPurchaseItemId?: string
   remainingQuantity: number
   damagedQuantity: number
   lostQuantity: number
@@ -113,8 +121,8 @@ export interface ReportedLineInput {
 }
 
 /**
- * POST /tasks/{taskId}/material-reports — TNV của việc, hoặc **trưởng khu** (người giữ vật tư dư) báo cáo sau khi việc xong.
- * MO nghiệm thu thì phần dư mới nhập lại kho của khu.
+ * POST /tasks/{taskId}/material-reports — TNV của việc hoặc leader báo cáo sau khi việc xong.
+ * MO nghiệm thu thì phần dư từ cấp phát và mua task mới nhập lại kho của khu.
  */
 export function useSubmitMaterialReport() {
   return useMaterialReportMutation(

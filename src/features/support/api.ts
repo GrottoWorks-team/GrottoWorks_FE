@@ -32,17 +32,26 @@ export function useSupportRequests(params?: SupportQuery) {
   return useQuery({
     queryKey: [...supportKeys.all, params ?? {}],
     queryFn: async () => {
-      const q = new URLSearchParams({ size: String(params?.size ?? 100) })
-      if (params?.seasonId) q.set('seasonId', params.seasonId)
-      if (params?.workAreaId) q.set('workAreaId', params.workAreaId)
-      if (params?.supportType) q.set('supportType', params.supportType)
-      if (params?.status) q.set('status', params.status)
-      const res = await apiPaged<SupportRequest>(`/api/v1/support-requests?${q.toString()}`)
+      const res = await apiPaged<SupportRequest>(`/api/v1/support-requests?${buildSupportRequestQuery(params)}`)
       return res.data
     },
     enabled: params?.enabled ?? true,
     refetchInterval: params?.refetchInterval ?? 5000,
   })
+}
+
+/**
+ * Dựng query string cho `GET /support-requests`. Tách riêng để test được: mỗi màn hình
+ * PHẢI truyền `seasonId` của mùa đang chọn, nếu không BE trả yêu cầu của MỌI mùa
+ * (bug 07/12/2026: danh sách hiện cả yêu cầu 2022–2024 trong khi đang xem 2025).
+ */
+export function buildSupportRequestQuery(params?: SupportQuery): string {
+  const q = new URLSearchParams({ size: String(params?.size ?? 100) })
+  if (params?.seasonId) q.set('seasonId', params.seasonId)
+  if (params?.workAreaId) q.set('workAreaId', params.workAreaId)
+  if (params?.supportType) q.set('supportType', params.supportType)
+  if (params?.status) q.set('status', params.status)
+  return q.toString()
 }
 
 export function useSupportRequest(id?: string) {

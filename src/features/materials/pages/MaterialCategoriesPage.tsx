@@ -10,6 +10,8 @@ import { z } from 'zod'
 import { AlertCircle, Ban, CheckCircle2, Pencil, Plus, RefreshCw, Search } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { DetailDialog } from '@/components/shared/DetailDialog'
+import { CLICKABLE_ROW, isInteractiveTarget } from '@/components/shared/rowActivation'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -46,6 +48,7 @@ export default function MaterialCategoriesPage() {
 
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingCategory, setEditingCategory] = useState<MaterialCategoryDto | null>(null)
+  const [detailCategory, setDetailCategory] = useState<MaterialCategoryDto | null>(null)
   const [query, setQuery] = useState('')
 
   const { data: categories = [], isPending, isError, error, refetch } = useMaterialCategories()
@@ -233,7 +236,18 @@ export default function MaterialCategoriesPage() {
             {filtered.map((cat) => (
               <li
                 key={cat.id}
-                className="flex w-full items-center gap-3 border-b border-[#F0F4EC] px-4 py-[11px] last:border-0"
+                onClick={(event) => {
+                  if (isInteractiveTarget(event.target)) return
+                  setDetailCategory(cat)
+                }}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter' && event.key !== ' ') return
+                  if (isInteractiveTarget(event.target)) return
+                  event.preventDefault()
+                  setDetailCategory(cat)
+                }}
+                tabIndex={0}
+                className={`flex w-full items-center gap-3 border-b border-[#F0F4EC] px-4 py-[11px] last:border-0 ${CLICKABLE_ROW}`}
               >
                 <span className="w-[130px] shrink-0">
                   <span className="rounded-[5px] bg-[#F3F6F1] px-[6px] py-[2px] font-mono text-[9px] font-bold tracking-[0.5px] text-[#52705F]">
@@ -360,6 +374,29 @@ export default function MaterialCategoriesPage() {
           </div>
         </form>
       </Dialog>
+
+      <DetailDialog
+        open={detailCategory !== null}
+        onClose={() => setDetailCategory(null)}
+        title={t('features.materials.categories.detailTitle')}
+        subtitle={detailCategory?.code}
+        fields={
+          detailCategory
+            ? [
+                { label: t('features.materials.categories.code'), value: detailCategory.code },
+                { label: t('features.materials.categories.name'), value: detailCategory.name },
+                {
+                  label: t('common.status'),
+                  value:
+                    detailCategory.status === 'ACTIVE'
+                      ? t('features.materials.categories.statusActive')
+                      : t('features.materials.categories.statusInactive'),
+                },
+                { label: t('features.materials.categories.desc'), value: detailCategory.description || '—' },
+              ]
+            : []
+        }
+      />
     </div>
   )
 }

@@ -5,6 +5,8 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CheckCircle2, PackageOpen, RotateCcw, ShieldAlert, X } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
+import { DetailDialog } from '@/components/shared/DetailDialog'
+import { CLICKABLE_ROW, rowActivation } from '@/components/shared/rowActivation'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -354,6 +356,7 @@ export default function BorrowedListPage() {
   const [returning, setReturning] = useState<BorrowedItem | null>(null)
   const [incident, setIncident] = useState<BorrowedItem | null>(null)
   const [assigning, setAssigning] = useState<BorrowedItem | null>(null)
+  const [detailItem, setDetailItem] = useState<BorrowedItem | null>(null)
 
   const borrowable = useMemo(() => items.filter((item) => item.status !== 'OFFERED'), [items])
 
@@ -408,7 +411,8 @@ export default function BorrowedListPage() {
                 {offers.map((o) => (
                   <li
                     key={o.id}
-                    className="flex w-full items-center gap-3 border-b border-[#F0F4EC] px-4 py-[11px] last:border-0"
+                    {...rowActivation(o, setDetailItem)}
+                    className={`flex w-full items-center gap-3 border-b border-[#F0F4EC] px-4 py-[11px] last:border-0 ${CLICKABLE_ROW}`}
                   >
                     <span className="min-w-0 flex-1 truncate text-[11.5px] font-bold text-[#0B2E1F]">{o.itemName}</span>
                     <span className="min-w-0 flex-1 truncate text-[11px] text-[#5C7468]">{o.ownerName}</span>
@@ -488,7 +492,8 @@ export default function BorrowedListPage() {
                 {borrowable.map((i) => (
                   <li
                     key={i.id}
-                    className="flex w-full items-center gap-3 border-b border-[#F0F4EC] px-4 py-[11px] last:border-0"
+                    {...rowActivation(i, setDetailItem)}
+                    className={`flex w-full items-center gap-3 border-b border-[#F0F4EC] px-4 py-[11px] last:border-0 ${CLICKABLE_ROW}`}
                   >
                     <span className="min-w-0 flex-1 truncate text-[11.5px] font-bold text-[#0B2E1F]">{i.itemName}</span>
                     <span className="min-w-0 flex-1 truncate text-[11px] text-[#5C7468]">{i.ownerName}</span>
@@ -606,6 +611,80 @@ export default function BorrowedListPage() {
           }}
         />
       )}
+
+      <DetailDialog
+        open={detailItem !== null}
+        onClose={() => setDetailItem(null)}
+        title={t('features.borrowed.detailTitle')}
+        subtitle={detailItem?.itemName}
+        fields={
+          detailItem
+            ? [
+                { label: t('features.borrowed.name'), value: detailItem.itemName },
+                { label: t('features.borrowed.owner'), value: detailItem.ownerName },
+                { label: t('features.borrowed.contact'), value: detailItem.ownerPhone || '—' },
+                { label: t('features.borrowed.ownerAddressLabel'), value: detailItem.ownerAddress || '—' },
+                { label: t('features.allocations.qty'), value: detailItem.quantity },
+                { label: t('features.borrowed.expectedReturn'), value: viDate(detailItem.expectedReturnDate) },
+                {
+                  label: t('common.status'),
+                  value: t(`status.${detailItem.status}`, { defaultValue: detailItem.status }),
+                },
+                { label: t('features.borrowed.initialConditionLabel'), value: detailItem.initialCondition || '—' },
+                { label: t('features.borrowed.descriptionLabel'), value: detailItem.description || '—' },
+                { label: t('features.borrowed.ownerNoteLabel'), value: detailItem.ownerNote || '—' },
+                { label: t('features.borrowed.rejectionReasonLabel'), value: detailItem.rejectionReason || '—' },
+                { label: t('features.borrowed.createdAtLabel'), value: viDate(detailItem.createdAt) },
+              ]
+            : []
+        }
+      >
+        {detailItem ? (
+          <div className="space-y-2">
+            <p className="font-mono text-[9.5px] font-semibold uppercase tracking-[1px] text-[#8C9F94]">
+              {t('features.borrowed.transactionsTitle')}
+            </p>
+            {detailItem.transactions.length === 0 ? (
+              <p className="text-xs text-muted-foreground">{t('features.borrowed.transactionsEmpty')}</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-border text-xs uppercase text-muted-foreground">
+                    <tr>
+                      <th className="px-2 py-2">{t('features.borrowed.transactionDate')}</th>
+                      <th className="px-2 py-2">{t('features.borrowed.transactionKind')}</th>
+                      <th className="px-2 py-2 text-right">{t('features.allocations.qty')}</th>
+                      <th className="px-2 py-2">{t('features.borrowed.condition')}</th>
+                      <th className="px-2 py-2">{t('features.borrowed.reason')}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {detailItem.transactions.map((transaction) => (
+                      <tr key={transaction.id}>
+                        <td className="px-2 py-2 text-xs text-muted-foreground">{viDate(transaction.borrowDate)}</td>
+                        <td className="px-2 py-2">
+                          {t(`features.borrowed.transactionKind.${transaction.kind}`, {
+                            defaultValue: transaction.kind,
+                          })}
+                        </td>
+                        <td className="px-2 py-2 text-right font-mono tabular">{transaction.quantity ?? '—'}</td>
+                        <td className="px-2 py-2">
+                          {transaction.condition
+                            ? t(`features.borrowed.condition.${transaction.condition}`, {
+                                defaultValue: transaction.condition,
+                              })
+                            : '—'}
+                        </td>
+                        <td className="px-2 py-2 text-xs text-muted-foreground">{transaction.note || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        ) : null}
+      </DetailDialog>
     </div>
   )
 }

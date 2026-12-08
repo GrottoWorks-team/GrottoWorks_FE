@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next'
 import { AlertCircle, Boxes, Layers, Package, Plus, Send, ShoppingCart, SlidersHorizontal, X } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { DetailDialog } from '@/components/shared/DetailDialog'
+import { CLICKABLE_ROW, rowActivation } from '@/components/shared/rowActivation'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -27,6 +29,7 @@ import {
   useRecordParishOpeningStock,
   type ParishInventoryBalanceDto,
   type ParishInventoryTransactionDto,
+  type ParishPurchaseReceiptDto,
 } from '../api'
 import { ParishPurchaseDialog } from './ParishPurchaseDialog'
 
@@ -146,7 +149,7 @@ function OpeningStockDialog({
       open={open}
       onClose={onClose}
       title={t('features.warehouse.openingTitle')}
-      size="lg"
+      size="xl"
       footer={
         <>
           <Button variant="outline" onClick={onClose}>
@@ -171,14 +174,14 @@ function OpeningStockDialog({
           <p className="text-sm text-destructive">{t('features.warehouse.openingPreviousLoadError')}</p>
         ) : (
           <div className="max-h-[45vh] overflow-auto rounded-md border border-border">
-            <table className="w-full min-w-[720px] text-left text-sm">
+            <table className="w-full min-w-[480px] table-fixed text-left text-sm">
               <thead className="sticky top-0 border-b border-border bg-muted text-xs text-muted-foreground">
                 <tr>
-                  <th className="px-3 py-2">{t('features.warehouse.material')}</th>
-                  <th className="px-3 py-2 text-right">{t('features.warehouse.previousQuantity')}</th>
-                  <th className="px-3 py-2">{t('features.warehouse.remainingQuantity')}</th>
+                  <th className="w-[32%] px-3 py-2">{t('features.warehouse.material')}</th>
+                  <th className="w-[16%] px-3 py-2 text-right">{t('features.warehouse.previousQuantity')}</th>
+                  <th className="w-[18%] px-3 py-2">{t('features.warehouse.remainingQuantity')}</th>
                   <th className="px-3 py-2">{t('features.warehouse.differenceReason')}</th>
-                  <th className="w-10 px-2 py-2" />
+                  <th className="w-12 px-2 py-2" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -398,43 +401,66 @@ function HistoryDialog({
   }
 
   return (
-    <Dialog open={open} onClose={onClose} title={t('features.warehouse.historyTitle', { name: row?.materialName ?? '' })} size="lg">
-      {isPending ? (
-        <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
-      ) : history.length === 0 ? (
-        <EmptyState text={t('features.warehouse.historyEmpty')} />
-      ) : (
-        <div className="max-h-[60vh] overflow-y-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-border text-xs uppercase text-muted-foreground">
-              <tr>
-                <th className="px-2 py-2">{t('features.warehouse.time')}</th>
-                <th className="px-2 py-2">{t('features.warehouse.type')}</th>
-                <th className="px-2 py-2 text-right">{t('features.warehouse.quantity')}</th>
-                <th className="px-2 py-2">{t('features.warehouse.note')}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {history.map((transaction) => (
-                <tr key={transaction.id}>
-                  <td className="px-2 py-2 text-xs text-muted-foreground">{viDateTime(transaction.transactionDate)}</td>
-                  <td className="px-2 py-2">{labelOf(transaction)}</td>
-                  <td
-                    className={`px-2 py-2 text-right font-mono tabular ${
-                      transaction.quantity >= 0 ? 'text-emerald-600' : 'text-red-600'
-                    }`}
-                  >
-                    {transaction.quantity > 0 ? '+' : ''}
-                    {formatQuantity(transaction.quantity)}
-                  </td>
-                  <td className="px-2 py-2 text-xs text-muted-foreground">{transaction.note ?? '—'}</td>
+    <DetailDialog
+      open={open}
+      onClose={onClose}
+      title={t('features.warehouse.historyTitle', { name: row?.materialName ?? '' })}
+      subtitle={row ? `${row.materialCode} · ${row.unit}` : undefined}
+      fields={
+        row
+          ? [
+              { label: t('features.warehouse.materialCode'), value: row.materialCode },
+              { label: t('features.warehouse.materialName'), value: row.materialName },
+              { label: t('features.warehouse.unit'), value: row.unit },
+              {
+                label: t('features.warehouse.inStock'),
+                value: `${formatQuantity(row.confirmedAvailable)} ${row.unit}`,
+              },
+            ]
+          : []
+      }
+    >
+      <div className="space-y-2">
+        <p className="font-mono text-[9.5px] font-semibold uppercase tracking-[1px] text-[#8C9F94]">
+          {t('features.warehouse.detailHistory')}
+        </p>
+        {isPending ? (
+          <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+        ) : history.length === 0 ? (
+          <EmptyState text={t('features.warehouse.historyEmpty')} />
+        ) : (
+          <div className="max-h-[50vh] overflow-y-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-border text-xs uppercase text-muted-foreground">
+                <tr>
+                  <th className="px-2 py-2">{t('features.warehouse.time')}</th>
+                  <th className="px-2 py-2">{t('features.warehouse.type')}</th>
+                  <th className="px-2 py-2 text-right">{t('features.warehouse.quantity')}</th>
+                  <th className="px-2 py-2">{t('features.warehouse.note')}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </Dialog>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {history.map((transaction) => (
+                  <tr key={transaction.id}>
+                    <td className="px-2 py-2 text-xs text-muted-foreground">{viDateTime(transaction.transactionDate)}</td>
+                    <td className="px-2 py-2">{labelOf(transaction)}</td>
+                    <td
+                      className={`px-2 py-2 text-right font-mono tabular ${
+                        transaction.quantity >= 0 ? 'text-emerald-600' : 'text-red-600'
+                      }`}
+                    >
+                      {transaction.quantity > 0 ? '+' : ''}
+                      {formatQuantity(transaction.quantity)}
+                    </td>
+                    <td className="px-2 py-2 text-xs text-muted-foreground">{transaction.note ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </DetailDialog>
   )
 }
 
@@ -455,6 +481,7 @@ export default function ParishInventoryPage() {
   const [adjustOpen, setAdjustOpen] = useState(false)
   const [purchaseOpen, setPurchaseOpen] = useState(false)
   const [historyRow, setHistoryRow] = useState<ParishInventoryBalanceDto | null>(null)
+  const [detailPurchase, setDetailPurchase] = useState<ParishPurchaseReceiptDto | null>(null)
 
   const selectedSeason = seasons.find((season) => season.id === seasonId)
   const previousSeason = selectedSeason
@@ -482,45 +509,51 @@ export default function ParishInventoryPage() {
   const rows = inventory?.data ?? []
   const pageInfo = inventory?.page ?? { page: 1, size: 100, totalItems: 0, totalPages: 1 }
   const canWrite = user?.role === 'COMMUNITY'
-  const totalAvailable = useMemo(() => rows.reduce((sum, row) => sum + row.confirmedAvailable, 0), [rows])
-  const issuedTotal = useMemo(
-    () =>
-      (distributions?.data ?? []).reduce(
-        (sum, distribution) =>
-          sum + distribution.items.reduce((lineSum, item) => lineSum + item.issuedQuantity, 0),
-        0,
-      ),
-    [distributions],
+  // 07/12/2026: không cộng số lượng của các đơn vị khác nhau (bao + tấm + mét + cuộn = 312 là
+  // con số vô nghĩa) — tổng vật tư tính theo MẶT HÀNG; số lượng chính xác xem ở từng dòng.
+  const inStockCount = useMemo(
+    () => rows.filter((row) => row.confirmedAvailable > 0).length,
+    [rows],
   )
+  const outOfStockCount = rows.length - inStockCount
+  const issuedMaterialCount = useMemo(() => {
+    const materialIds = new Set<string>()
+    for (const distribution of distributions?.data ?? []) {
+      for (const item of distribution.items) {
+        if (item.issuedQuantity > 0) materialIds.add(item.materialId)
+      }
+    }
+    return materialIds.size
+  }, [distributions])
 
   const stats = [
     {
       key: 'total',
       icon: Boxes,
-      label: t('features.warehouse.statTotal', { defaultValue: 'Tổng tồn' }),
-      value: formatQuantity(totalAvailable),
-      hint: t('features.warehouse.statTotalHint', { defaultValue: 'Tổng số lượng trong kho' }),
+      label: t('features.warehouse.statTotal', { defaultValue: 'Mặt hàng còn tồn' }),
+      value: String(inStockCount),
+      hint: t('features.warehouse.statTotalHint', { defaultValue: 'Đếm theo mặt hàng, không cộng lẫn đơn vị' }),
       warn: false,
     },
     {
       key: 'lines',
       icon: Layers,
-      label: t('features.warehouse.statLines', { defaultValue: 'Mặt hàng' }),
-      value: String(pageInfo.totalItems),
-      hint: pageInfo.totalItems
-        ? t('features.warehouse.statLinesHint', { defaultValue: 'Mặt hàng đang có trong kho' })
-        : t('features.warehouse.statLinesEmpty', { defaultValue: 'Chưa có mặt hàng' }),
-      warn: false,
+      label: t('features.warehouse.statLines', { defaultValue: 'Mặt hàng đã hết' }),
+      value: String(outOfStockCount),
+      hint: outOfStockCount
+        ? t('features.warehouse.statLinesHint', { defaultValue: 'Cần nhập thêm vật tư' })
+        : t('features.warehouse.statLinesEmpty', { defaultValue: 'Không có mặt hàng nào hết' }),
+      warn: outOfStockCount > 0,
     },
     {
       key: 'issued',
       icon: Send,
       label: t('features.warehouse.statIssued', { defaultValue: 'Đã phân xuống' }),
-      value: formatQuantity(issuedTotal),
-      hint: issuedTotal
-        ? t('features.warehouse.statIssuedHint', { defaultValue: 'Xuất xuống khu trong mùa' })
+      value: String(issuedMaterialCount),
+      hint: issuedMaterialCount
+        ? t('features.warehouse.statIssuedHint', { defaultValue: 'Mặt hàng đã xuất xuống khu trong mùa' })
         : t('features.warehouse.statIssuedNone', { defaultValue: 'Chưa phân xuống khu' }),
-      warn: issuedTotal > 0,
+      warn: false,
     },
   ]
 
@@ -600,8 +633,8 @@ export default function ParishInventoryPage() {
               </span>
               <span className="flex w-fit items-center rounded-full bg-[#F1F6EE] px-[9px] py-1 text-[10px] font-bold text-[#4F7A61]">
                 {t('features.warehouse.stockChip', {
-                  defaultValue: 'Tổng tồn: {{quantity}}',
-                  quantity: formatQuantity(totalAvailable),
+                  defaultValue: '{{count}} mặt hàng',
+                  count: inStockCount,
                 })}
               </span>
             </div>
@@ -643,7 +676,8 @@ export default function ParishInventoryPage() {
                 {rows.map((row) => (
                   <li
                     key={row.materialId}
-                    className="flex w-full items-center gap-3 border-b border-[#F0F4EC] px-4 py-[11px] last:border-0"
+                    {...rowActivation(row, setHistoryRow)}
+                    className={`flex w-full items-center gap-3 border-b border-[#F0F4EC] px-4 py-[11px] last:border-0 ${CLICKABLE_ROW}`}
                   >
                     <div className="flex min-w-0 flex-1 items-center gap-[10px]">
                       <span className="grid size-7 shrink-0 place-items-center rounded-[9px] border border-[#DDE8D6] bg-[#EDF4EA]">
@@ -752,7 +786,14 @@ export default function ParishInventoryPage() {
               </p>
               <p className="mt-1 text-[10.5px] text-[#8AA298]">{t('features.warehouse.purchaseRecentHint')}</p>
             </div>
-            <table className="w-full text-left">
+            <table className="w-full table-fixed text-left">
+              <colgroup>
+                <col className="w-[92px]" />
+                <col className="w-[28%]" />
+                <col />
+                <col className="w-[118px]" />
+                <col className="w-[74px]" />
+              </colgroup>
               <thead className="bg-[#F7F9F5]">
                 <tr>
                   {[
@@ -770,7 +811,11 @@ export default function ParishInventoryPage() {
               </thead>
               <tbody>
                 {purchases.map((receipt) => (
-                  <tr key={receipt.id} className="border-t border-[#F0F4EC]">
+                  <tr
+                    key={receipt.id}
+                    {...rowActivation(receipt, setDetailPurchase)}
+                    className={`border-t border-[#F0F4EC] ${CLICKABLE_ROW}`}
+                  >
                     <td className="px-4 py-[11px] font-mono text-[10px] text-[#6B8175]">{receipt.purchaseDate}</td>
                     <td className="px-4 py-[11px]">
                       <span className="text-[11px] font-bold text-[#0B2E1F]">{receipt.buyerName}</span>
@@ -779,9 +824,12 @@ export default function ParishInventoryPage() {
                       ) : null}
                     </td>
                     <td className="px-4 py-[11px] text-[10.5px] text-[#5C7468]">
-                      {receipt.items.map((item) => (
-                        <div key={item.materialId}>
-                          {item.materialName} × {formatQuantity(item.quantity)} {item.unit}
+                      {receipt.items.length===0 ? (
+                        <span className="text-[#A3B4A9]">{t('features.warehouse.purchaseItemsEmpty', { defaultValue: 'Chưa ghi dòng vật tư' })}</span>
+                      ) : receipt.items.map((item) => (
+                        <div key={item.materialId} className="truncate">
+                          {item.materialName || item.materialCode || `#${item.materialId.slice(0, 8)}`}
+                          {' × '}{formatQuantity(item.quantity)}{item.unit ? ` ${item.unit}` : ''}
                         </div>
                       ))}
                     </td>
@@ -809,6 +857,62 @@ export default function ParishInventoryPage() {
         <ParishPurchaseDialog seasonId={seasonId} onClose={() => setPurchaseOpen(false)} />
       )}
       <HistoryDialog open={Boolean(historyRow)} seasonId={seasonId} row={historyRow} onClose={() => setHistoryRow(null)} />
+
+      <DetailDialog
+        open={detailPurchase !== null}
+        onClose={() => setDetailPurchase(null)}
+        title={t('features.warehouse.purchaseDetailTitle')}
+        subtitle={detailPurchase ? detailPurchase.purchaseDate : undefined}
+        fields={
+          detailPurchase
+            ? [
+                { label: t('features.warehouse.purchaseDate'), value: detailPurchase.purchaseDate },
+                { label: t('features.warehouse.purchaseBuyer'), value: detailPurchase.buyerName },
+                { label: t('features.warehouse.purchaseSupplier'), value: detailPurchase.supplierName || '—' },
+                { label: t('features.warehouse.purchaseTotal'), value: formatVnd(detailPurchase.totalCost) },
+                { label: t('features.warehouse.purchaseInvoice'), value: detailPurchase.invoiceFileIds.length },
+                { label: t('features.warehouse.purchaseNote'), value: detailPurchase.note || '—' },
+              ]
+            : []
+        }
+      >
+        {detailPurchase ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-border text-xs uppercase text-muted-foreground">
+                <tr>
+                  <th className="px-2 py-2">{t('features.warehouse.material')}</th>
+                  <th className="px-2 py-2 text-right">{t('features.warehouse.purchaseQuantity')}</th>
+                  <th className="px-2 py-2 text-right">{t('features.warehouse.purchaseUnitPrice')}</th>
+                  <th className="px-2 py-2 text-right">{t('features.warehouse.purchaseTotal')}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {detailPurchase.items.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="px-2 py-3 text-xs text-muted-foreground">
+                      {t('features.warehouse.purchaseItemsEmpty')}
+                    </td>
+                  </tr>
+                ) : (
+                  detailPurchase.items.map((item) => (
+                    <tr key={item.materialId}>
+                      <td className="px-2 py-2">
+                        {item.materialName || item.materialCode || `#${item.materialId.slice(0, 8)}`}
+                      </td>
+                      <td className="px-2 py-2 text-right font-mono tabular">
+                        {formatQuantity(item.quantity)} {item.unit}
+                      </td>
+                      <td className="px-2 py-2 text-right font-mono tabular">{formatVnd(item.unitPrice)}</td>
+                      <td className="px-2 py-2 text-right font-mono tabular">{formatVnd(item.totalPrice)}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+      </DetailDialog>
     </div>
   )
 }

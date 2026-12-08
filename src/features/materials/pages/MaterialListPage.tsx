@@ -7,6 +7,8 @@ import { useTranslation } from 'react-i18next'
 import { Ban, CheckCircle2, ChevronLeft, ChevronRight, FileDown, Pencil, Plus, Search } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { DetailDialog } from '@/components/shared/DetailDialog'
+import { CLICKABLE_ROW, isInteractiveTarget } from '@/components/shared/rowActivation'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
 import { exportCsv } from '@/lib/csv'
@@ -40,6 +42,7 @@ export default function MaterialListPage() {
 
   const [formOpen, setFormOpen] = useState(false)
   const [editingItem, setEditingItem] = useState<MaterialCatalogItemDto | null>(null)
+  const [detailItem, setDetailItem] = useState<MaterialCatalogItemDto | null>(null)
 
   const materials = catalogResult?.data || []
   const pageInfo = catalogResult?.page || {
@@ -221,7 +224,18 @@ export default function MaterialListPage() {
               {materials.map((m) => (
                 <li
                   key={m.id}
-                  className="flex w-full items-center gap-3 border-b border-[#F0F4EC] px-4 py-[11px] transition-colors last:border-0 hover:bg-[#FAFCF8]"
+                  onClick={(event) => {
+                    if (isInteractiveTarget(event.target)) return
+                    setDetailItem(m)
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'Enter' && event.key !== ' ') return
+                    if (isInteractiveTarget(event.target)) return
+                    event.preventDefault()
+                    setDetailItem(m)
+                  }}
+                  tabIndex={0}
+                  className={`flex w-full items-center gap-3 border-b border-[#F0F4EC] px-4 py-[11px] last:border-0 ${CLICKABLE_ROW}`}
                 >
                   <span className="w-[110px] shrink-0">
                     <span className="rounded-[5px] bg-[#F3F6F1] px-[6px] py-[2px] font-mono text-[9px] font-bold tracking-[0.5px] text-[#52705F]">
@@ -332,6 +346,34 @@ export default function MaterialListPage() {
 
       {/* Dialog create / edit material */}
       {formOpen && <MaterialCatalogFormDialog material={editingItem} onClose={() => setFormOpen(false)} />}
+
+      <DetailDialog
+        open={detailItem !== null}
+        onClose={() => setDetailItem(null)}
+        title={t('features.materials.catalog.detailTitle')}
+        subtitle={detailItem?.code}
+        fields={
+          detailItem
+            ? [
+                { label: t('features.materials.catalog.code'), value: detailItem.code },
+                { label: t('features.materials.catalog.name'), value: detailItem.name },
+                {
+                  label: t('features.materials.catalog.category'),
+                  value: categoryNameMap.get(detailItem.categoryId) || '—',
+                },
+                { label: t('features.materials.catalog.unitFullName'), value: detailItem.unit },
+                {
+                  label: t('common.status'),
+                  value:
+                    detailItem.status === 'ACTIVE'
+                      ? t('features.materials.catalog.statusActive')
+                      : t('features.materials.catalog.statusInactive'),
+                },
+                { label: t('features.materials.catalog.desc'), value: detailItem.description || '—' },
+              ]
+            : []
+        }
+      />
     </div>
   )
 }

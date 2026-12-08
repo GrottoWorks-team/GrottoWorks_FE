@@ -138,8 +138,8 @@ export function OpeningStockDialog({
         <p className="text-xs text-muted-foreground">{t('features.inventory.dialog.sub')}</p>
 
         {conflictError && (
-          <div className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
-            <AlertCircle className="mt-0.5 size-4 shrink-0 text-red-600 dark:text-red-400" />
+          <div className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800">
+            <AlertCircle className="mt-0.5 size-4 shrink-0 text-red-600" />
             <span>{conflictError}</span>
           </div>
         )}

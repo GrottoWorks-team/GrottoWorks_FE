@@ -42,6 +42,7 @@ export function MoneyInput({
   disabled,
   className,
   placeholder = '0',
+  showFormatted = false,
 }: {
   id?: string
   /** Chuỗi số thô (chỉ chữ số). */
@@ -51,27 +52,36 @@ export function MoneyInput({
   disabled?: boolean
   className?: string
   placeholder?: string
+  /** Hiện thêm một dòng nhỏ bên dưới: số tiền đã nhập (vd `1.500.000 ₫`). */
+  showFormatted?: boolean
 }) {
   const fallbackId = useId()
   return (
-    <span className="relative block w-full">
-      <input
-        id={id ?? fallbackId}
-        aria-label={ariaLabel}
-        inputMode="numeric"
-        autoComplete="off"
-        disabled={disabled}
-        placeholder={placeholder}
-        value={groupDigits(value)}
-        onChange={(event) => onChange(event.target.value.replace(/[^\d]/g, ''))}
-        className={cn(
-          'h-[34px] w-full rounded-[9px] border border-[#DFE7DC] bg-[#FBFCFA] pl-[10px] pr-7 text-right font-mono text-[11px] tabular-nums text-[#0B2E1F] transition-colors focus-visible:border-[#0A5C36] focus-visible:outline-none',
-          className,
-        )}
-      />
-      <span className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-[10.5px] text-[#8AA298]">
-        ₫
+    <span className="block w-full">
+      <span className="relative block w-full">
+        <input
+          id={id ?? fallbackId}
+          aria-label={ariaLabel}
+          inputMode="numeric"
+          autoComplete="off"
+          disabled={disabled}
+          placeholder={placeholder}
+          value={groupDigits(value)}
+          onChange={(event) => onChange(event.target.value.replace(/[^\d]/g, ''))}
+          className={cn(
+            'h-[34px] w-full rounded-[9px] border border-[#DFE7DC] bg-[#FBFCFA] pl-[10px] pr-7 text-right font-mono text-[11px] tabular-nums text-[#0B2E1F] transition-colors focus-visible:border-[#0A5C36] focus-visible:outline-none',
+            className,
+          )}
+        />
+        <span className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-[10.5px] text-[#8AA298]">
+          ₫
+        </span>
       </span>
+      {showFormatted && Number(value) > 0 ? (
+        <span className="mt-1 block text-right font-mono text-[10px] leading-[14px] text-[#8AA298] tabular-nums">
+          = {formatVnd(Number(value))}
+        </span>
+      ) : null}
     </span>
   )
 }

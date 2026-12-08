@@ -58,6 +58,14 @@ export function AdjustReceiptDialog({
       toast(t('features.donations.adjustReasonRequired'), 'alert')
       return
     }
+    // 07/12/2026: tiền điều chỉnh phải là số nguyên > 0.
+    if (donation.type === 'MONEY') {
+      const money = Number(amount)
+      if (!Number.isInteger(money) || money <= 0) {
+        toast(t('features.donations.monetaryInvalid'), 'alert')
+        return
+      }
+    }
     try {
       await adjust.mutateAsync({
         donationId: donation.id,
@@ -65,7 +73,7 @@ export function AdjustReceiptDialog({
         version: data?.version,
         reason: reason.trim(),
         receivedAmount:
-          donation.type === 'MONEY' ? Math.max(0, Number(amount) || 0) : undefined,
+          donation.type === 'MONEY' ? Number(amount) : undefined,
         items:
           donation.type === 'MATERIAL'
             ? current.items.map((item) => ({
@@ -122,12 +130,13 @@ export function AdjustReceiptDialog({
 
           {donation.type === 'MONEY' ? (
             <div className="space-y-1">
-              <Label htmlFor="adjust-amount">{t('features.donations.receivedCol')} (₫)</Label>
+              <Label htmlFor="adjust-amount">{t('features.donations.receivedCol')}</Label>
               <MoneyInput
                 id="adjust-amount"
                 ariaLabel={t('features.donations.receivedCol')}
                 value={amount}
                 onChange={setAmount}
+                showFormatted
               />
             </div>
           ) : (

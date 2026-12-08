@@ -10,6 +10,8 @@ import { useTranslation } from 'react-i18next'
 import { ArrowRight, Boxes, FileDown, Layers, Package, Plus, Trash2 } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { DetailDialog } from '@/components/shared/DetailDialog'
+import { CLICKABLE_ROW, rowActivation } from '@/components/shared/rowActivation'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
@@ -19,7 +21,7 @@ import { useTasks } from '@/features/tasks/api'
 import { useUsers } from '@/features/users/api'
 import { useAuth } from '@/lib/auth'
 import { exportCsv } from '@/lib/csv'
-import { viDate } from '@/lib/format'
+import { formatQuantity, viDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useAllocations, useCreateAllocation } from '../api'
 import { useSeasonLocked } from '@/features/season/season-context'
@@ -38,6 +40,8 @@ type FormData = {
 
 interface AllocationRow {
   key: string
+  allocationId: string
+  materialId: string
   materialName: string
   unit: string
   qty: number
@@ -68,6 +72,7 @@ export default function AllocationPage() {
   const [lines, setLines] = useState<Array<{ materialId: string; qty: string }>>([
     { materialId: '', qty: '' },
   ])
+  const [detailAllocationId, setDetailAllocationId] = useState<string | null>(null)
   const addLine = () => setLines((prev) => [...prev, { materialId: '', qty: '' }])
   const removeLine = (index: number) => setLines((prev) => prev.filter((_, i) => i !== index))
   const updateLine = (index: number, patch: Partial<{ materialId: string; qty: string }>) =>
@@ -175,6 +180,8 @@ export default function AllocationPage() {
       allocations.flatMap((allocation) =>
         allocation.items.map((item) => ({
           key: `${allocation.id}:${item.materialId}`,
+          allocationId: allocation.id,
+          materialId: item.materialId,
           materialName: item.materialName,
           unit: item.unit,
           qty: item.allocatedQuantity,
@@ -187,7 +194,18 @@ export default function AllocationPage() {
     [allocations],
   )
 
-  const totalAllocatedQty = useMemo(() => rows.reduce((s, r) => s + r.qty, 0), [rows])
+  // 08/12/2026: bấm một dòng để xem đủ phiếu cấp phát (mọi dòng vật tư, người cấp, ghi chú).
+  const detailAllocation = useMemo(
+    () => allocations.find((allocation) => allocation.id === detailAllocationId) ?? null,
+    [allocations, detailAllocationId],
+  )
+
+  // 07/12/2026: "tổng số lượng" cộng lẫn bao/tấm/mét/cuộn là con số vô nghĩa (float còn ra
+  // 419.9000000000001) → đếm theo MẶT HÀNG, số lượng chính xác nằm ở từng dòng.
+  const allocatedMaterialCount = useMemo(
+    () => new Set(rows.map((row) => row.materialId)).size,
+    [rows],
+  )
   const activeStockCount = useMemo(
     () => stock.filter((row) => row.unallocated > 0).length,
     [stock],
@@ -223,9 +241,9 @@ export default function AllocationPage() {
       key: 'qty',
       icon: Package,
       label: t('features.allocations.statQty'),
-      value: totalAllocatedQty,
+      value: allocatedMaterialCount,
       unit: t('features.allocations.statQtyUnit'),
-      hint: t('features.allocations.statQtyHint', { defaultValue: 'Cộng mọi dòng vật tư' }),
+      hint: t('features.allocations.statQtyHint', { defaultValue: 'Đếm theo mặt hàng, không cộng lẫn đơn vị' }),
     },
     {
       key: 'stock',
@@ -319,14 +337,15 @@ export default function AllocationPage() {
               {rows.map((r) => (
                 <li
                   key={r.key}
-                  className="flex w-full items-center gap-3 border-b border-[#F0F4EC] px-4 py-[11px] last:border-0"
+                  {...rowActivation(r, (row) => setDetailAllocationId(row.allocationId))}
+                  className={`flex w-full items-center gap-3 border-b border-[#F0F4EC] px-4 py-[11px] last:border-0 ${CLICKABLE_ROW}`}
                 >
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-[11.5px] font-bold text-[#0B2E1F]">{r.materialName}</span>
                     <span className="font-mono text-[9px] text-[#A3B4A9]">{r.unit}</span>
                   </span>
                   <span className="w-[90px] shrink-0 text-right font-mono text-[11px] font-bold text-[#0B2E1F]">
-                    {r.qty}
+                    {formatQuantity(r.qty)}
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-[11px] text-[#233A2E]">{r.taskName ?? r.areaName}</span>
@@ -485,7 +504,7 @@ export default function AllocationPage() {
                         </div>
                         {stockRow && (
                           <p className="mt-1 font-mono text-[9px] text-[#3F7F5B]">
-                            {t('features.allocations.available', { n: stockRow.unallocated })}
+                            {t('features.allocations.available', { n: formatQuantity(stockRow.unallocated) })}
                           </p>
                         )}
                         {need !== undefined && (
@@ -496,8 +515,8 @@ export default function AllocationPage() {
                             )}
                           >
                             {t('features.allocations.taskNeedRemaining', {
-                              n: need,
-                              required: requirement?.requiredQuantity ?? 0,
+                              n: formatQuantity(need),
+                              required: formatQuantity(requirement?.requiredQuantity ?? 0),
                             })}
                           </p>
                         )}
@@ -525,16 +544,16 @@ export default function AllocationPage() {
                           <li key={row.materialId} className="flex items-center justify-between gap-2">
                             <span className="truncate text-[10px] text-[#233A2E]">
                               {material?.name ?? row.materialId}
-                              <span className="font-mono text-[9px] text-[#A3B4A9]"> ×{row.requiredQuantity}</span>
+                              <span className="font-mono text-[9px] text-[#A3B4A9]"> ×{formatQuantity(row.requiredQuantity)}</span>
                             </span>
                             <span className="shrink-0 font-mono text-[9px] text-[#7C9287]">
                               {allocated > 0
                                 ? t('features.allocations.taskAllocated', {
-                                    allocated,
-                                    required: row.requiredQuantity,
+                                    allocated: formatQuantity(allocated),
+                                    required: formatQuantity(row.requiredQuantity),
                                   })
                                 : inStock
-                                  ? t('features.allocations.available', { n: inStock.unallocated })
+                                  ? t('features.allocations.available', { n: formatQuantity(inStock.unallocated) })
                                   : '—'}
                             </span>
                           </li>
@@ -561,6 +580,50 @@ export default function AllocationPage() {
           </section>
         </aside>
       </div>
+
+      <DetailDialog
+        open={detailAllocationId !== null}
+        onClose={() => setDetailAllocationId(null)}
+        title={t('features.allocations.detailTitle')}
+        subtitle={detailAllocation?.taskName ?? detailAllocation?.workAreaName}
+        fields={
+          detailAllocation
+            ? [
+                { label: t('features.allocations.area'), value: detailAllocation.workAreaName },
+                { label: t('features.allocations.task'), value: detailAllocation.taskName || '—' },
+                { label: t('features.allocations.date'), value: viDate(detailAllocation.allocationDate.slice(0, 10)) },
+                {
+                  label: t('features.allocations.by'),
+                  value: users.find((user) => user.id === detailAllocation.allocatedBy)?.name ?? '—',
+                },
+                { label: t('features.allocations.note'), value: detailAllocation.note || '—' },
+              ]
+            : []
+        }
+      >
+        {detailAllocation ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-border text-xs uppercase text-muted-foreground">
+                <tr>
+                  <th className="px-2 py-2">{t('features.allocations.material')}</th>
+                  <th className="px-2 py-2 text-right">{t('features.allocations.qty')}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {detailAllocation.items.map((item) => (
+                  <tr key={item.id}>
+                    <td className="px-2 py-2">{item.materialName || item.materialCode}</td>
+                    <td className="px-2 py-2 text-right font-mono tabular">
+                      {formatQuantity(item.allocatedQuantity)} {item.unit}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+      </DetailDialog>
     </div>
   )
 }

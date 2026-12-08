@@ -143,6 +143,7 @@
   "features.reports.generatedAt": "Generated at",
   "features.reports.noRows": "This report has no data rows.",
   "features.reports.totals": "Totals",
+  "features.reports.rowDetailTitle": "Report row details",
   "features.reports.empty": "Select a season to view reports.",
   "features.reports.error": "Could not load the report — check whether this season's data has been synced.",
   "features.reports.type.TASKS": "Tasks",

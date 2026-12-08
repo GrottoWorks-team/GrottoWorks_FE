@@ -7,9 +7,10 @@ import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Money } from '@/components/ui/money'
+import { Money, MoneyInput } from '@/components/ui/money'
 import { useToast } from '@/components/ui/toast'
 import { ApiError } from '@/lib/api'
+import { moneyField, parseMoneyDigits } from '@/lib/money'
 import { useCurrentParishId } from '@/features/parish/hooks'
 import { useParishes } from '@/features/parish/api'
 import { useAuth } from '@/lib/auth'
@@ -29,13 +30,12 @@ const schema = z
       .max(2035, 'features.season.yearRange'),
     startDate: z.string().min(1, 'common.required'),
     endDate: z.string().min(1, 'common.required'),
-    // Budget bắt buộc: trống → NaN → lỗi, KHÔNG âm thầm ép thành 0.
-    budget: z.preprocess(
-      (v) => (v === '' || v == null ? undefined : v),
-      z.coerce
-        .number({ invalid_type_error: 'features.season.budgetInvalid' })
-        .min(0, 'features.season.budgetInvalid'),
-    ),
+    // Budget bắt buộc: trống → lỗi, KHÔNG âm thầm ép thành 0. Tiền phải là số nguyên > 0.
+    budget: moneyField({
+      required: 'features.season.budgetInvalid',
+      invalid: 'features.season.budgetInvalid',
+      min: 1,
+    }),
     description: z.string().max(500, 'common.required').optional(),
     // ADMIN không thuộc giáo xứ nào → bắt buộc chọn giáo xứ khi tạo mùa
     // (nếu để trống FE rơi về giáo xứ đầu tiên trong hệ thống).
@@ -100,6 +100,7 @@ export function SeasonFormDialog({
   })
 
   const selectedParishId = watch('parishId')
+  const budgetValue = watch('budget')
 
   useEffect(() => {
     if (activeSeason) {
@@ -290,10 +291,13 @@ export function SeasonFormDialog({
 
         <div>
           <Label htmlFor="season-budget">{t('features.season.budget')}</Label>
-          <span className="relative block">
-            <Input id="season-budget" type="number" inputMode="numeric" min={0} className="pr-8" {...register('budget')} />
-            <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">₫</span>
-          </span>
+          <MoneyInput
+            id="season-budget"
+            ariaLabel={t('features.season.budget')}
+            value={budgetValue ? String(budgetValue) : ''}
+            onChange={(raw) => setValue('budget', parseMoneyDigits(raw) ?? 0, { shouldValidate: true })}
+            showFormatted
+          />
           {err(errors.budget?.message)}
         </div>
 

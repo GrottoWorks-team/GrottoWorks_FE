@@ -17,6 +17,7 @@ let taskType: string | undefined = undefined
 let teamLeaderAssignmentId: string | undefined = undefined
 let assignmentsMock: Array<{ id: string; volunteerId: string; status: string; version: number }> = []
 let materialReportsMock: Array<Record<string, unknown>> = []
+let reviewPackageMock: Record<string, unknown> | undefined
 let applicationsMock: Array<{
   id: string
   taskId: string
@@ -75,7 +76,7 @@ vi.mock('../api', () => ({
   useApproveTask: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useRequestTaskRevision: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useTaskProgress: () => ({ data: [], isPending: false }),
-  useTaskReviewPackage: () => ({ data: undefined, isPending: false }),
+  useTaskReviewPackage: () => ({ data: reviewPackageMock, isPending: false }),
   useTaskAssignments: () => ({ data: assignmentsMock, isPending: false }),
   useTaskApplications: () => ({ data: applicationsMock, isPending: false }),
   // 12/11/2026: điều kiện bắt đầu việc — test này không quan tâm panel đó.
@@ -167,6 +168,7 @@ beforeEach(() => {
   teamLeaderAssignmentId = undefined
   assignmentsMock = []
   materialReportsMock = []
+  reviewPackageMock = undefined
 })
 
 function renderDetail(path: string, route: string) {
@@ -219,6 +221,47 @@ test('hiện vật tư MO đã cấp cho việc', async () => {
   expect(screen.getByText('Đã cấp')).toBeDefined()
   expect(screen.getByText('Bóng đèn LED 9W')).toBeDefined()
   expect(screen.getByText('×5')).toBeDefined()
+})
+
+test('định dạng số lẻ trong báo cáo vật tư theo locale vi-VN', async () => {
+  materialReportsMock = [
+    {
+      id: 'r1',
+      taskId: 't6',
+      taskName: 'Gắn bạt che mưa phía sau hang',
+      workAreaId: 'a1',
+      reportedBy: 'u1',
+      status: 'VERIFIED',
+      reportedAt: '2026-12-05T10:00:00+00:00',
+      items: [
+        {
+          id: 'ri1',
+          materialName: 'Tấm bạt',
+          allocatedQuantity: 1.5,
+          reportedRemainingQuantity: 2.5,
+          reportedDamagedQuantity: 3.5,
+          reportedLostQuantity: 4.5,
+        },
+      ],
+      version: 1,
+    },
+  ]
+
+  renderDetail('/leader/tasks/t6', '/leader/tasks/:id')
+
+  expect(await screen.findByRole('cell', { name: '1,5' })).toBeDefined()
+  expect(screen.getByRole('cell', { name: '2,5' })).toBeDefined()
+  expect(screen.getByRole('cell', { name: '3,5' })).toBeDefined()
+  expect(screen.getByRole('cell', { name: '4,5' })).toBeDefined()
+})
+
+test('định dạng giờ được duyệt, không hiển thị chuỗi thập phân dài', async () => {
+  backendStatus = 'SUBMITTED'
+  reviewPackageMock = { approvedHours: 1 / 60, progress: [] }
+
+  renderDetail('/leader/tasks/t6', '/leader/tasks/:id')
+
+  expect(await screen.findByText('0,02 giờ được duyệt')).toBeDefined()
 })
 
 test('việc đã xong + đã chỉ định trưởng nhóm (TNV): trưởng khu TẠO việc vẫn nộp được báo cáo vật tư', async () => {

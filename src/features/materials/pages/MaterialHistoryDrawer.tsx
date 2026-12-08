@@ -67,25 +67,25 @@ export function MaterialHistoryDrawer({
         return {
           label: t('features.inventory.history.typeOpeningStock'),
           icon: Sparkles,
-          cls: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800',
+          cls: 'bg-emerald-50 text-emerald-700 border-emerald-200',
         }
       case 'PURCHASE_DELIVERY':
         return {
           label: t('features.inventory.history.typePurchaseDelivery'),
           icon: ArrowDownRight,
-          cls: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800',
+          cls: 'bg-blue-50 text-blue-700 border-blue-200',
         }
       case 'DONATION_RECEIPT':
         return {
           label: t('features.inventory.history.typeDonationReceipt'),
           icon: ArrowDownLeft,
-          cls: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800',
+          cls: 'bg-amber-50 text-amber-700 border-amber-200',
         }
       case 'TASK_RETURN':
         return {
           label: t('features.inventory.history.typeTaskReturn'),
           icon: RotateCcw,
-          cls: 'bg-cyan-50 text-cyan-700 border-cyan-200 dark:bg-cyan-950/40 dark:text-cyan-300 dark:border-cyan-800',
+          cls: 'bg-cyan-50 text-cyan-700 border-cyan-200',
         }
       case 'TRANSFER_IN':
         return {
@@ -103,19 +103,19 @@ export function MaterialHistoryDrawer({
         return {
           label: t('features.inventory.history.typeAdjustmentDamaged'),
           icon: ShieldAlert,
-          cls: 'bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950/40 dark:text-orange-300 dark:border-orange-800',
+          cls: 'bg-orange-50 text-orange-700 border-orange-200',
         }
       case 'ADJUSTMENT_LOST':
         return {
           label: t('features.inventory.history.typeAdjustmentLost'),
           icon: AlertCircle,
-          cls: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800',
+          cls: 'bg-red-50 text-red-700 border-red-200',
         }
       case 'ADJUSTMENT_DISPOSED':
         return {
           label: t('features.inventory.history.typeAdjustmentDisposed'),
           icon: X,
-          cls: 'bg-slate-50 text-slate-700 border-slate-200 dark:bg-slate-900/60 dark:text-slate-300 dark:border-slate-700',
+          cls: 'bg-slate-50 text-slate-700 border-slate-200',
         }
       default:
         return {
@@ -189,7 +189,7 @@ export function MaterialHistoryDrawer({
                 <p className="mt-3 text-xs">{t('common.loading')}</p>
               </div>
             ) : isError ? (
-              <div className="flex flex-col items-center justify-center rounded-lg border border-red-200 bg-red-50 p-6 text-center text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-300">
+              <div className="flex flex-col items-center justify-center rounded-lg border border-red-200 bg-red-50 p-6 text-center text-xs text-red-700">
                 <AlertCircle className="size-6 text-red-500" />
                 <p className="mt-2 font-medium">{t('features.inventory.history.loadError')}</p>
                 <Button variant="outline" size="sm" onClick={() => refetch()} className="mt-4">
@@ -223,7 +223,7 @@ export function MaterialHistoryDrawer({
                           </span>
                           <span
                             className={`tabular font-mono text-sm font-bold ${
-                              isPositive ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
+                              isPositive ? 'text-emerald-600' : 'text-red-600'
                             }`}
                           >
                             {isPositive ? `+${tx.quantity}` : tx.quantity}{' '}

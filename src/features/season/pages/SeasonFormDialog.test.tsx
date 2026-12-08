@@ -88,10 +88,23 @@ describe('SeasonFormDialog validation', () => {
     expect(await screen.findByText('Ngày kết thúc phải sau ngày mở')).toBeDefined()
   })
 
+  it('ngân sách 0 bị chặn — tiền phải lớn hơn 0', async () => {
+    setup()
+    const nameInput = screen.queryByLabelText(/Tên mùa/i)
+    if (nameInput) fireEvent.change(nameInput, { target: { value: 'Mùa 2026' } })
+    setDate('Ngày mở', '2026-09-15')
+    setDate('Ngày kết thúc', '2026-12-24')
+    submit()
+    expect(await screen.findByText('Ngân sách không hợp lệ')).toBeDefined()
+    expect((screen.getByRole('button', { name: 'Lưu' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
   it('không còn trường "Cộng đoàn tham gia" (BE không lưu) và end sau start → submit thành công', async () => {
     setup()
     const nameInput = screen.queryByLabelText(/Tên mùa/i)
     if (nameInput) fireEvent.change(nameInput, { target: { value: 'Mùa 2026' } })
+    // 07/12/2026: ngân sách phải > 0.
+    fireEvent.change(screen.getByLabelText(/Tiền được cấp cho mùa/i), { target: { value: '1000000' } })
 
     setDate('Ngày mở', '2026-09-15')
     setDate('Ngày kết thúc', '2026-12-24')

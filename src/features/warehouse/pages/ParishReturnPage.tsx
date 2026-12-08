@@ -6,6 +6,8 @@ import { useTranslation } from 'react-i18next'
 import { AlertCircle, PackageCheck, Plus, Undo2 } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { DetailDialog } from '@/components/shared/DetailDialog'
+import { CLICKABLE_ROW, rowActivation } from '@/components/shared/rowActivation'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -349,6 +351,7 @@ export default function ParishReturnPage() {
   const [createOpen, setCreateOpen] = useState(false)
   const [confirmTarget, setConfirmTarget] = useState<ParishReturnDto | null>(null)
   const [cancelTarget, setCancelTarget] = useState<ParishReturnDto | null>(null)
+  const [detailTarget, setDetailTarget] = useState<ParishReturnDto | null>(null)
 
   useEffect(() => {
     if (headerSeasonId) setSeasonId((current) => current || headerSeasonId)
@@ -446,7 +449,11 @@ export default function ParishReturnPage() {
               </thead>
               <tbody className="divide-y divide-border">
                 {rows.map((parishReturn) => (
-                  <tr key={parishReturn.id} className="transition-colors hover:bg-muted/30">
+                  <tr
+                    key={parishReturn.id}
+                    {...rowActivation(parishReturn, setDetailTarget)}
+                    className={CLICKABLE_ROW}
+                  >
                     <td className="px-4 py-3 text-xs text-muted-foreground">{viDateTime(parishReturn.issuedAt)}</td>
                     <td className="px-4 py-3 font-medium text-foreground">{parishReturn.sourceWorkAreaName}</td>
                     <td className="px-4 py-3">
@@ -536,6 +543,59 @@ export default function ParishReturnPage() {
       )}
       {confirmTarget && <ConfirmDialog parishReturn={confirmTarget} onClose={() => setConfirmTarget(null)} />}
       {cancelTarget && <CancelDialog parishReturn={cancelTarget} onClose={() => setCancelTarget(null)} />}
+
+      <DetailDialog
+        open={detailTarget !== null}
+        onClose={() => setDetailTarget(null)}
+        title={t('features.returns.detailTitle')}
+        subtitle={detailTarget?.sourceWorkAreaName}
+        fields={
+          detailTarget
+            ? [
+                { label: t('features.returns.issuedAt'), value: viDateTime(detailTarget.issuedAt) },
+                { label: t('features.returns.sourceArea'), value: detailTarget.sourceWorkAreaName },
+                { label: t('common.status'), value: t(`features.returns.status.${detailTarget.status}`) },
+                {
+                  label: t('features.returns.receivedConfirmedAtLabel'),
+                  value: detailTarget.receivedConfirmedAt ? viDateTime(detailTarget.receivedConfirmedAt) : '—',
+                },
+                { label: t('features.returns.note'), value: detailTarget.note || '—' },
+                { label: t('features.returns.cancelReasonLabel'), value: detailTarget.cancelReason || '—' },
+              ]
+            : []
+        }
+      >
+        {detailTarget ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-border text-xs uppercase text-muted-foreground">
+                <tr>
+                  <th className="px-2 py-2">{t('features.returns.material')}</th>
+                  <th className="px-2 py-2 text-right">{t('features.returns.returnedCol')}</th>
+                  <th className="px-2 py-2 text-right">{t('features.returns.usable')}</th>
+                  <th className="px-2 py-2 text-right">{t('features.returns.unusable')}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {detailTarget.items.map((item) => (
+                  <tr key={item.id}>
+                    <td className="px-2 py-2">{item.materialName}</td>
+                    <td className="px-2 py-2 text-right font-mono tabular">
+                      {formatQuantity(item.returnedQuantity)} {item.unit}
+                    </td>
+                    <td className="px-2 py-2 text-right font-mono tabular">
+                      {item.receivedUsableQuantity === null ? '—' : formatQuantity(item.receivedUsableQuantity)}
+                    </td>
+                    <td className="px-2 py-2 text-right font-mono tabular">
+                      {item.receivedUnusableQuantity === null ? '—' : formatQuantity(item.receivedUnusableQuantity)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+      </DetailDialog>
     </div>
   )
 }

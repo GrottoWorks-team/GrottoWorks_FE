@@ -196,11 +196,13 @@ export function useUpdateArea() {
         current = dto.version ?? current
       }
 
-      if (communityId) {
+      if (communityId !== undefined) {
+        // 08/12/2026: gửi cả `null` để BỎ cộng đoàn (trước đây chỉ gửi khi có id nên chuyển khu về cấp giáo xứ
+        // không xoá được cộng đoàn cũ).
         dto = await api<WorkAreaDto>(`/api/v1/work-areas/${id}/community`, {
           method: 'PUT',
           headers: ifMatch(current),
-          body: JSON.stringify({ communityId }),
+          body: JSON.stringify({ communityId: communityId ?? null }),
         })
         current = dto.version ?? current
       }

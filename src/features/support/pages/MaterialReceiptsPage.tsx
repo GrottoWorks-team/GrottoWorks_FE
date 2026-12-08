@@ -13,6 +13,7 @@ import { useToast } from '@/components/ui/toast'
 import { useMaterials } from '@/features/materials/api'
 import { useAreas } from '@/features/areas/api'
 import { useCommunities } from '@/features/communities/api'
+import { useSeasonContext } from '@/features/season/season-context'
 import { ApiError } from '@/lib/api'
 import { useConfirmSupportMaterialReceipt, useReconcileSupportMaterialReceipt, useSupportRequests, useSupportTransfer } from '../api'
 
@@ -34,7 +35,9 @@ const norm = (status: string) => status.toUpperCase()
 export default function MaterialReceiptsPage() {
   const { t } = useTranslation()
   const toast = useToast()
-  const { data: requests = [], isPending } = useSupportRequests({ size: 100 })
+  // 07/12/2026: chỉ lấy phiếu của mùa đang chọn (trước đây hiện cả vật tư các mùa trước).
+  const { seasonId } = useSeasonContext()
+  const { data: requests = [], isPending } = useSupportRequests({ size: 100, seasonId })
   const { data: materials = [] } = useMaterials()
   const { data: areas = [] } = useAreas()
   const { data: communities = [] } = useCommunities()

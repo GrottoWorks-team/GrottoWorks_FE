@@ -57,6 +57,12 @@ export interface RecordSelfPurchaseInput {
   note?: string | null
 }
 
+export interface RecordTaskLeaderReimbursementInput extends Omit<RecordSelfPurchaseInput, 'workAreaId'> {
+  taskId: string
+  /** 08/12/2026: người nhận tiền hoàn — trưởng nhóm hoặc TNV đã bỏ tiền mua. */
+  payeeUserId?: string | null
+}
+
 function queryString(params: SelfPurchaseFilter): string {
   const search = new URLSearchParams()
   if (params.workAreaId) search.set('workAreaId', params.workAreaId)
@@ -98,6 +104,30 @@ export function useRecordSelfPurchase() {
       void qc.invalidateQueries({ queryKey: ['selfPurchases'] })
       void qc.invalidateQueries({ queryKey: ['inventory'] })
       void qc.invalidateQueries({ queryKey: ['workAreaShortages'] })
+    },
+  })
+}
+
+/** MO records the leader's task expense; approval by PARISH is what posts the expense. */
+export function useRecordTaskLeaderReimbursement() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ taskId, ...body }: RecordTaskLeaderReimbursementInput) =>
+      api<SelfPurchaseReceiptDto>(`/api/v1/tasks/${taskId}/reimbursements`, {
+        method: 'POST',
+        body: JSON.stringify({
+          buyerName: body.buyerName,
+          supplierName: body.supplierName || null,
+          purchaseDate: body.purchaseDate || null,
+          items: body.items,
+          invoices: body.invoiceFileIds.map((id) => ({ id })),
+          note: body.note || null,
+          payeeUserId: body.payeeUserId || null,
+        }),
+      }),
+    onSuccess: (_receipt, input) => {
+      void qc.invalidateQueries({ queryKey: ['selfPurchases'] })
+      void qc.invalidateQueries({ queryKey: ['material-report-lines', input.taskId] })
     },
   })
 }

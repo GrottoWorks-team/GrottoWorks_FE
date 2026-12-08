@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ToastProvider } from '@/components/ui/toast'
 import MaterialInventoryPage from './MaterialInventoryPage'
@@ -91,9 +92,18 @@ vi.mock('@/features/warehouse/api', () => ({
   useParishDistributions: vi.fn(() => ({ data: { data: [] } })),
 }))
 
+vi.mock('@/features/tasks/api', () => ({
+  useTasks: vi.fn(() => ({ data: [] })),
+}))
+
+vi.mock('@/features/users/api', () => ({
+  useUsers: vi.fn(() => ({ data: [] })),
+}))
+
 vi.mock('../selfPurchaseApi', () => ({
   useSelfPurchases: vi.fn(() => ({ data: [] })),
   useRecordSelfPurchase: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
+  useRecordTaskLeaderReimbursement: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
 }))
 
 vi.mock('@/features/season/api', () => ({
@@ -159,6 +169,23 @@ describe('Group D: Material Inventory & History', () => {
     expect(await screen.findByText(/5 cuộn/i)).toBeDefined()
     // Sufficient row
     expect(await screen.findByText('features.inventory.sufficientBadge')).toBeDefined()
+  })
+
+  it('Mở chi tiết một dòng tồn kho khi bấm vào dòng', async () => {
+    const user = userEvent.setup()
+    render(
+      <ToastProvider>
+        <MaterialInventoryPage />
+      </ToastProvider>,
+    )
+
+    const cells = await screen.findAllByText('Dây LED vàng 10m')
+    await user.click(cells[0])
+
+    const dialog = await screen.findByRole('dialog', { name: /features\.inventory\.detailTitle/ })
+    const drawerOrDialog = dialog as HTMLElement
+    expect(drawerOrDialog.textContent).toContain('LED-WARM-10M')
+    expect(drawerOrDialog.textContent).toContain('features.inventory.colShortage')
   })
 
   it('D1: OpeningStockDialog hiển thị đầy đủ các trường và nút submit', async () => {

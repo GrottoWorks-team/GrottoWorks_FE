@@ -12,10 +12,13 @@ import {
   History,
   Layers,
   Plus,
+  Receipt,
   SlidersHorizontal,
 } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { DetailDialog } from '@/components/shared/DetailDialog'
+import { CLICKABLE_ROW, rowActivation } from '@/components/shared/rowActivation'
 import { Button } from '@/components/ui/button'
 import {
   useInventory,
@@ -26,11 +29,13 @@ import { useSeasons } from '@/features/season/api'
 import { useSeasonContext, useSeasonLocked } from '@/features/season/season-context'
 import { useAreas } from '@/features/areas/api'
 import { useCommunities } from '@/features/communities/api'
+import { useUsers } from '@/features/users/api'
+import { useTasks } from '@/features/tasks/api'
 import { useAuth } from '@/lib/auth'
-import { formatVnd } from '@/lib/format'
+import { formatQuantity, formatVnd } from '@/lib/format'
 import { InventoryAdjustDialog } from './InventoryAdjustDialog'
 import { MaterialHistoryDrawer } from './MaterialHistoryDrawer'
-import { SelfPurchaseDialog } from './SelfPurchaseDialog'
+import { SelfPurchaseDialog, type TaskReimbursementOption } from './SelfPurchaseDialog'
 import { useSelfPurchases } from '../selfPurchaseApi'
 import { AreaDetailDialog } from '@/features/areas/components/AreaDetailDialog'
 import { useParishDistributions } from '@/features/warehouse/api'
@@ -54,7 +59,9 @@ export default function MaterialInventoryPage() {
   // Sub-dialog & Drawer state
   const [adjustOpen, setAdjustOpen] = useState(false)
   const [selfPurchaseOpen, setSelfPurchaseOpen] = useState(false)
+  const [taskReimbursementOpen, setTaskReimbursementOpen] = useState(false)
   const [historyTarget, setHistoryTarget] = useState<InventoryBalanceDto | null>(null)
+  const [detailRow, setDetailRow] = useState<InventoryBalanceDto | null>(null)
   const [detailAreaId, setDetailAreaId] = useState<string | null>(null)
 
   // Đổi mùa ở header → đi theo (và bỏ khu vực đã chọn vì khu thuộc mùa cũ).
@@ -112,6 +119,16 @@ export default function MaterialInventoryPage() {
   })
   const selfPurchaseTotal = selfPurchases.reduce((sum, receipt) => sum + receipt.totalCost, 0)
   const selectedAreaName = areas.find((area) => area.id === selectedWorkArea)?.name
+  const { data: areaTasks = [] } = useTasks(selectedWorkArea || undefined)
+  const { data: users = [] } = useUsers({ enabled: taskReimbursementOpen, withSkills: false })
+  const taskReimbursementOptions: TaskReimbursementOption[] = areaTasks
+    .filter((task) => task.backendStatus === 'IN_PROGRESS')
+    .map((task) => ({
+      id: task.id,
+      title: task.title,
+      leaderName: users.find((candidate) => candidate.id === task.createdByUserId)?.name ?? '',
+      leaderUserId: task.createdByUserId,
+    }))
 
   const rows = inventoryResult?.data || []
   const pageInfo = inventoryResult?.page || {
@@ -167,6 +184,22 @@ export default function MaterialInventoryPage() {
             >
               <Plus className="size-[13px] text-[#F2D07A]" aria-hidden />
               {t('features.selfPurchase.entryBtn')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setTaskReimbursementOpen(true)}
+              disabled={!selectedWorkArea || taskReimbursementOptions.length === 0 || seasonLocked}
+              title={
+                !selectedWorkArea
+                  ? t('features.selfPurchase.chooseAreaFirst')
+                  : taskReimbursementOptions.length === 0
+                    ? t('features.selfPurchase.noRunningTasks')
+                    : undefined
+              }
+              className="flex h-[38px] items-center gap-[7px] rounded-[11px] border border-[#DBE5D6] bg-white px-3 text-[12px] font-semibold text-[#2C463A] transition-colors hover:bg-[#F4F8F1] disabled:opacity-55"
+            >
+              <Receipt className="size-[13px] text-[#3F7F5B]" aria-hidden />
+              {t('features.selfPurchase.taskReimbursementEntryBtn')}
             </button>
           </>
         }
@@ -332,7 +365,8 @@ export default function MaterialInventoryPage() {
                   return (
                     <li
                       key={`${row.workAreaId}-${row.materialId}`}
-                      className="flex w-full items-center gap-[10px] border-b border-[#F0F4EC] px-4 py-[11px] transition-colors last:border-0 hover:bg-[#FAFCF8]"
+                      {...rowActivation(row, setDetailRow)}
+                      className={`flex w-full items-center gap-[10px] border-b border-[#F0F4EC] px-4 py-[11px] last:border-0 ${CLICKABLE_ROW}`}
                     >
                       <span className="flex min-w-0 flex-1 items-center gap-[6px]">
                         <Layers className="size-[12px] shrink-0 text-[#A3B4A9]" aria-hidden />
@@ -466,6 +500,27 @@ export default function MaterialInventoryPage() {
       {/* Chi tiết khu vực & Nhu cầu vật tư (E1, E2, E3, E4) */}
       <AreaDetailDialog areaId={detailAreaId} open={Boolean(detailAreaId)} onClose={() => setDetailAreaId(null)} />
 
+      <DetailDialog
+        open={detailRow !== null}
+        onClose={() => setDetailRow(null)}
+        title={t('features.inventory.detailTitle')}
+        subtitle={detailRow ? `${detailRow.materialCode} · ${detailRow.workAreaName}` : undefined}
+        fields={
+          detailRow
+            ? [
+                { label: t('features.inventory.colWorkArea'), value: detailRow.workAreaName },
+                { label: t('features.inventory.colMaterial'), value: `${detailRow.materialCode} — ${detailRow.materialName}` },
+                { label: t('features.inventory.colUnit'), value: detailRow.unit },
+                { label: t('features.inventory.colRequired'), value: formatQuantity(detailRow.required) },
+                { label: t('features.inventory.colAvailable'), value: formatQuantity(detailRow.confirmedAvailable) },
+                { label: t('features.inventory.colAllocated'), value: formatQuantity(detailRow.allocated) },
+                { label: t('features.inventory.colUnallocated'), value: formatQuantity(detailRow.unallocated) },
+                { label: t('features.inventory.colShortage'), value: formatQuantity(detailRow.shortage) },
+              ]
+            : []
+        }
+      />
+
       {/* Vật tư người khác tự mua (26/11/2026) */}
       {selfPurchaseOpen && selectedWorkArea && (
         <SelfPurchaseDialog
@@ -476,6 +531,15 @@ export default function MaterialInventoryPage() {
             setSelfPurchaseOpen(false)
             refetch()
           }}
+        />
+      )}
+      {taskReimbursementOpen && selectedWorkArea && (
+        <SelfPurchaseDialog
+          workAreaId={selectedWorkArea}
+          workAreaName={selectedAreaName}
+          taskReimbursementOptions={taskReimbursementOptions}
+          open
+          onClose={() => setTaskReimbursementOpen(false)}
         />
       )}
     </div>

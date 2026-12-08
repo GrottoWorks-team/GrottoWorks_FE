@@ -91,6 +91,7 @@ interface Runtime {
   itemObjects: Map<string, THREE.Object3D>
   materials: Map<string, THREE.Material>
   templates: Map<string, THREE.Object3D>
+  templateLoads: Map<string, Promise<THREE.Object3D | null>>
   ghost: THREE.LineSegments
   /** Khung bao từng model đang chọn. */
   selections: THREE.BoxHelper[]
@@ -308,6 +309,7 @@ export function BuilderCanvas(props: BuilderCanvasProps) {
       itemObjects: new Map(),
       materials: new Map(),
       templates: new Map(),
+      templateLoads: new Map(),
       ghost,
       selections: [],
       ground,
@@ -911,39 +913,51 @@ export function BuilderCanvas(props: BuilderCanvasProps) {
 }
 
 /** Nạp & cache model GLB theo assetId (nhiều item dùng chung một model). */
-async function loadTemplate(
+function loadTemplate(
   rt: Runtime,
   def: AssetDefinition,
 ): Promise<THREE.Object3D | null> {
   const cached = rt.templates.get(def.id)
-  if (cached) return cached
-  if (!def.url) return null
-  try {
-    // 03/12/2026: mẫu từ catalog tải qua gateway (`/api/v1/files/{id}/content`) để không phụ thuộc
-    // CORS của bucket; GLTFLoader.load(url) không gửi được Bearer nên phải fetch bytes rồi parse.
-    const gltf = def.fileId
-      ? await new GLTFLoader().parseAsync(await fetchFileContent(def.fileId), '')
-      : await new GLTFLoader().loadAsync(def.url)
-    // 03/12/2026: chuẩn hoá model về KÍCH THƯỚC THẬT khai báo trong catalog (mét), để file .glb
-    // xuất theo đơn vị khác (cm, inch, scale 0.01…) vẫn dựng đúng. Không khai báo → giữ nguyên file.
-    if (def.realSize) {
-      const box = new THREE.Box3().setFromObject(gltf.scene)
-      if (!box.isEmpty()) {
-        const native = box.getSize(new THREE.Vector3())
-        const factor = (axis: number, target: number) =>
-          axis > 0.0001 && target > 0 ? target / axis : 1
-        gltf.scene.scale.set(
-          factor(native.x, def.realSize[0]),
-          factor(native.y, def.realSize[1]),
-          factor(native.z, def.realSize[2]),
-        )
-        gltf.scene.updateMatrixWorld(true)
+  if (cached) return Promise.resolve(cached)
+  const loading = rt.templateLoads.get(def.id)
+  if (loading) return loading
+  const url = def.url
+  if (!url) return Promise.resolve(null)
+
+  const request = (async (): Promise<THREE.Object3D | null> => {
+    try {
+      // 03/12/2026: mẫu từ catalog tải qua gateway (`/api/v1/files/{id}/content`) để không phụ thuộc
+      // CORS của bucket; GLTFLoader.load(url) không gửi được Bearer nên phải fetch bytes rồi parse.
+      const gltf = def.fileId
+        ? await new GLTFLoader().parseAsync(await fetchFileContent(def.fileId), '')
+        : await new GLTFLoader().loadAsync(url)
+      // 03/12/2026: chuẩn hoá model về KÍCH THƯỚC THẬT khai báo trong catalog (mét), để file .glb
+      // xuất theo đơn vị khác (cm, inch, scale 0.01…) vẫn dựng đúng. Không khai báo → giữ nguyên file.
+      if (def.realSize) {
+        const box = new THREE.Box3().setFromObject(gltf.scene)
+        if (!box.isEmpty()) {
+          const native = box.getSize(new THREE.Vector3())
+          const factor = (axis: number, target: number) =>
+            axis > 0.0001 && target > 0 ? target / axis : 1
+          gltf.scene.scale.set(
+            factor(native.x, def.realSize[0]),
+            factor(native.y, def.realSize[1]),
+            factor(native.z, def.realSize[2]),
+          )
+          gltf.scene.updateMatrixWorld(true)
+        }
       }
+      // Clone đầu tiên để anchor không làm lệch template gốc.
+      rt.templates.set(def.id, gltf.scene)
+      return gltf.scene
+    } catch {
+      return null
     }
-    // Clone đầu tiên để anchor không làm lệch template gốc.
-    rt.templates.set(def.id, gltf.scene)
-    return gltf.scene
-  } catch {
-    return null
-  }
+  })()
+
+  rt.templateLoads.set(def.id, request)
+  void request.then(() => {
+    if (rt.templateLoads.get(def.id) === request) rt.templateLoads.delete(def.id)
+  })
+  return request
 }

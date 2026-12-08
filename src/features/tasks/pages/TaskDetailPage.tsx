@@ -19,6 +19,8 @@ import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
+import { formatQuantity } from '@/lib/format'
+import { CriteriaEditor } from '../components/CriteriaEditor'
 import { useAreas } from '@/features/areas/api'
 import { useMaterials } from '@/features/materials/api'
 import {
@@ -40,7 +42,6 @@ import {
   useTask,
   useTaskApplications,
   useTaskAssignments,
-  useMarkAssignmentNoShow,
   useTaskProgress,
   useTaskReviewPackage,
   useTaskStartEligibility,
@@ -136,9 +137,6 @@ export default function TaskDetailPage() {
   const assignVolunteer = useAssignVolunteer()
   const { data: materialReports = [] } = useTaskMaterialReports(task?.id)
   const [materialReportOpen, setMaterialReportOpen] = useState(false)
-  const markNoShow = useMarkAssignmentNoShow()
-  const [noShowTarget, setNoShowTarget] = useState<{ id: string; version: number; name: string } | null>(null)
-  const [noShowReason, setNoShowReason] = useState('')
   const setTeamLeader = useSetTaskTeamLeader()
   const clearTeamLeader = useClearTaskTeamLeader()
   const cancelTask = useCancelTask()
@@ -425,7 +423,7 @@ export default function TaskDetailPage() {
                 <div className="flex flex-wrap gap-1.5">
                   {displaySkills.length ? (
                     displaySkills.map((s) => (
-                      <span key={s} className="inline-flex items-center gap-1 rounded-full bg-brand-gold/15 px-3 py-1 text-xs font-semibold text-amber-900 dark:text-amber-200">
+                      <span key={s} className="inline-flex items-center gap-1 rounded-full border border-[#EAD9A8] bg-[#FCF3DE] px-3 py-1 text-xs font-semibold text-[#8A6412]">
                         {s}
                       </span>
                     ))
@@ -481,7 +479,7 @@ export default function TaskDetailPage() {
                           <span className="size-1.5 rounded-full bg-brand-pine" />
                           {m.name}
                           {typeof m.requiredQuantity === 'number' && m.requiredQuantity > 0 ? (
-                            <span className="tabular font-semibold text-brand-pine">×{m.requiredQuantity}</span>
+                            <span className="tabular font-semibold text-brand-pine">×{formatQuantity(m.requiredQuantity)}</span>
                           ) : null}
                           <span className="text-muted-foreground font-normal">({m.unit})</span>
                           {allocated ? (
@@ -508,7 +506,7 @@ export default function TaskDetailPage() {
                     {allocatedMaterials.map((row) => (
                       <span
                         key={row.materialId}
-                        className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300"
+                        className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700"
                       >
                         {row.name}
                         <span className="tabular">×{row.quantity}</span>
@@ -604,7 +602,9 @@ export default function TaskDetailPage() {
               </div>
               {reviewPackage && (
                 <span className="tabular shrink-0 rounded-full bg-brand-pine/10 px-2.5 py-1 text-xs font-semibold text-brand-pine">
-                  {t('features.tasks.approvedHoursValue', { hours: reviewPackage.approvedHours })}
+                  {t('features.tasks.approvedHoursValue', {
+                    hours: formatQuantity(reviewPackage.approvedHours, undefined, 2),
+                  })}
                 </span>
               )}
             </div>
@@ -635,7 +635,7 @@ export default function TaskDetailPage() {
                     )}
                     <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
                       {entry.isSubmission && (
-                        <span className="rounded-full bg-brand-gold/20 px-2 py-0.5 font-semibold text-amber-900 dark:text-amber-200">
+                        <span className="rounded-full border border-[#EAD9A8] bg-[#FCF3DE] px-2 py-0.5 font-semibold text-[#8A6412]">
                           {t('features.tasks.progressSubmission')}
                         </span>
                       )}
@@ -814,27 +814,6 @@ export default function TaskDetailPage() {
                     </div>
                     <div className="flex shrink-0 items-center gap-1">
                     <StatusTag status={assignment.status} />
-                    {/* P2-2: người đã nhận việc nhưng không đến → trả suất cho người đang chờ. */}
-                    {!readOnly &&
-                      isAreaLeader &&
-                      (assignment.status === 'ACCEPTED' || assignment.status === 'IN_PROGRESS') && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-destructive"
-                          onClick={() => {
-                            setNoShowReason('')
-                            setNoShowTarget({
-                              id: assignment.id,
-                              version: assignment.version,
-                              name:
-                                userNameById.get(assignment.volunteerId) ?? assignment.volunteerId,
-                            })
-                          }}
-                        >
-                          {t('features.tasks.markNoShow')}
-                        </Button>
-                      )}
                     </div>
                   </li>
                 ))}
@@ -909,16 +888,23 @@ export default function TaskDetailPage() {
                           const verified = report.status === 'VERIFIED'
                           return (
                             <tr key={line.id} className="border-t border-border/40">
-                              <td className="py-1 pr-2">{line.materialName}</td>
-                              <td className="py-1 pr-2 text-right font-mono">{line.allocatedQuantity}</td>
+                              <td className="py-1 pr-2">
+                                {line.materialName}
+                                {line.selfPurchaseItemId ? (
+                                  <span className="ml-1 text-[10px] text-primary">
+                                    {t('features.tasks.materialReport.taskPurchased', { defaultValue: 'Mua trực tiếp cho task' })}
+                                  </span>
+                                ) : null}
+                              </td>
+                              <td className="py-1 pr-2 text-right font-mono">{formatQuantity(line.allocatedQuantity)}</td>
                               <td className="py-1 pr-2 text-right font-mono">
-                                {verified ? (line.verifiedRemainingQuantity ?? line.reportedRemainingQuantity) : line.reportedRemainingQuantity}
+                                {formatQuantity(verified ? (line.verifiedRemainingQuantity ?? line.reportedRemainingQuantity) : line.reportedRemainingQuantity)}
                               </td>
                               <td className="py-1 pr-2 text-right font-mono">
-                                {verified ? (line.verifiedDamagedQuantity ?? line.reportedDamagedQuantity) : line.reportedDamagedQuantity}
+                                {formatQuantity(verified ? (line.verifiedDamagedQuantity ?? line.reportedDamagedQuantity) : line.reportedDamagedQuantity)}
                               </td>
                               <td className="py-1 text-right font-mono">
-                                {verified ? (line.verifiedLostQuantity ?? line.reportedLostQuantity) : line.reportedLostQuantity}
+                                {formatQuantity(verified ? (line.verifiedLostQuantity ?? line.reportedLostQuantity) : line.reportedLostQuantity)}
                               </td>
                             </tr>
                           )
@@ -1340,53 +1326,6 @@ export default function TaskDetailPage() {
         <TaskMaterialReportDialog taskId={task.id} onClose={() => setMaterialReportOpen(false)} />
       )}
 
-      {/* Dialog: Ghi nhận vắng mặt — POST /task-assignments/{id}/no-show (P2-2) */}      {noShowTarget && (
-        <Dialog
-          open
-          onClose={() => setNoShowTarget(null)}
-          title={t('features.tasks.markNoShowTitle', { name: noShowTarget.name })}
-          footer={
-            <>
-              <Button variant="outline" onClick={() => setNoShowTarget(null)}>
-                {t('common.cancel')}
-              </Button>
-              <Button
-                variant="destructive"
-                disabled={noShowReason.trim().length === 0 || markNoShow.isPending}
-                onClick={async () => {
-                  try {
-                    await markNoShow.mutateAsync({
-                      taskId: task.id,
-                      assignmentId: noShowTarget.id,
-                      reason: noShowReason.trim(),
-                      version: noShowTarget.version,
-                    })
-                    toast(t('features.tasks.noShowSaved'))
-                    setNoShowTarget(null)
-                  } catch (error) {
-                    toast(error instanceof ApiError ? error.message : t('common.error'), 'alert')
-                  }
-                }}
-              >
-                {t('features.tasks.markNoShow')}
-              </Button>
-            </>
-          }
-        >
-          <div className="space-y-2">
-            <p className="text-sm text-muted-foreground">{t('features.tasks.markNoShowHint')}</p>
-            <Label htmlFor="no-show-reason">{t('features.tasks.noShowReason')}</Label>
-            <textarea
-              id="no-show-reason"
-              className={TEXTAREA_CLS}
-              rows={3}
-              value={noShowReason}
-              onChange={(e) => setNoShowReason(e.target.value)}
-            />
-          </div>
-        </Dialog>
-      )}
-
       {/* Dialog: Huỷ việc — POST /tasks/{taskId}/cancel */}
       {cancelOpen && (
         <Dialog
@@ -1738,14 +1677,10 @@ export default function TaskDetailPage() {
         >
           <div className="space-y-2">
             <Label htmlFor="task-completion-criteria">{t('features.tasks.completionCriteriaSub')}</Label>
-            <textarea
+            <CriteriaEditor
               id="task-completion-criteria"
-              rows={4}
-              maxLength={4000}
-              placeholder={t('features.tasks.completionCriteriaPlaceholder')}
-              className={TEXTAREA_CLS}
               value={criteriaValue}
-              onChange={(e) => setCriteriaValue(e.target.value)}
+              onChange={setCriteriaValue}
             />
           </div>
         </Dialog>

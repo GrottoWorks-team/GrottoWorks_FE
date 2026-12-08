@@ -91,20 +91,86 @@ export function fileContentPath(fileId: string): string {
   return `/api/v1/files/${fileId}/content`
 }
 
+const pendingFileContent = new Map<string, Promise<ArrayBuffer>>()
+const cachedFileContent = new Map<string, ArrayBuffer>()
+const MAX_ACTIVE_FILE_CONTENT_DOWNLOADS = 3
+const MAX_CACHED_FILE_CONTENT_BYTES = 32 * 1024 * 1024
+let activeFileContentDownloads = 0
+let cachedFileContentBytes = 0
+const queuedFileContentDownloads: Array<() => void> = []
+
+function downloadFileContent(fileId: string, token: string | null): Promise<ArrayBuffer> {
+  return new Promise((resolve, reject) => {
+    const start = () => {
+      activeFileContentDownloads += 1
+      void (async () => {
+        try {
+          const res = await fetch(fileContentPath(fileId), {
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+          })
+          if (!res.ok) {
+            throw new Error(`Không tải được nội dung tệp: HTTP ${res.status} ${res.statusText}`)
+          }
+          resolve(await res.arrayBuffer())
+        } catch (error) {
+          reject(error)
+        } finally {
+          activeFileContentDownloads -= 1
+          queuedFileContentDownloads.shift()?.()
+        }
+      })()
+    }
+
+    if (activeFileContentDownloads < MAX_ACTIVE_FILE_CONTENT_DOWNLOADS) start()
+    else queuedFileContentDownloads.push(start)
+  })
+}
+
+function cacheFileContent(key: string, content: ArrayBuffer): void {
+  if (content.byteLength > MAX_CACHED_FILE_CONTENT_BYTES) return
+
+  while (cachedFileContentBytes + content.byteLength > MAX_CACHED_FILE_CONTENT_BYTES) {
+    const oldestKey = cachedFileContent.keys().next().value
+    if (oldestKey === undefined) break
+    const oldestContent = cachedFileContent.get(oldestKey)
+    if (oldestContent) cachedFileContentBytes -= oldestContent.byteLength
+    cachedFileContent.delete(oldestKey)
+  }
+
+  cachedFileContent.set(key, content)
+  cachedFileContentBytes += content.byteLength
+}
+
 /**
  * 03/12/2026: tải NHỊ PHÂN file qua gateway (có Bearer) thay vì presigned URL của bucket.
  * Lý do: bucket R2/MinIO chỉ trả `Access-Control-Allow-Origin` khi được cấu hình CORS →
  * `fetch()` model `.glb` từ trình duyệt bị chặn dù URL presigned còn hiệu lực.
  */
-export async function fetchFileContent(fileId: string): Promise<ArrayBuffer> {
+export function fetchFileContent(fileId: string): Promise<ArrayBuffer> {
   const token = localStorage.getItem('grotto-token')
-  const res = await fetch(fileContentPath(fileId), {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-  })
-  if (!res.ok) {
-    throw new Error(`Không tải được nội dung tệp: HTTP ${res.status} ${res.statusText}`)
+  const requestKey = `${token ?? ''}\u0000${fileId}`
+  const cached = cachedFileContent.get(requestKey)
+  if (cached) {
+    cachedFileContent.delete(requestKey)
+    cachedFileContent.set(requestKey, cached)
+    return Promise.resolve(cached)
   }
-  return res.arrayBuffer()
+  const pending = pendingFileContent.get(requestKey)
+  if (pending) return pending
+
+  const request = downloadFileContent(fileId, token)
+
+  pendingFileContent.set(requestKey, request)
+  void request.then(
+    (content) => {
+      if (pendingFileContent.get(requestKey) === request) pendingFileContent.delete(requestKey)
+      cacheFileContent(requestKey, content)
+    },
+    () => {
+      if (pendingFileContent.get(requestKey) === request) pendingFileContent.delete(requestKey)
+    },
+  )
+  return request
 }
 
 /** Xoá file chưa gán vào nghiệp vụ (DELETE /api/v1/files/{fileId}) */

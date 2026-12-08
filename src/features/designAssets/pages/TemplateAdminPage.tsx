@@ -14,6 +14,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { StatusTag } from '@/components/shared/StatusTag'
+import { DetailDialog } from '@/components/shared/DetailDialog'
+import { CLICKABLE_ROW, rowActivation } from '@/components/shared/rowActivation'
 import { useToast } from '@/components/ui/toast'
 import { uploadFile } from '@/features/files/api'
 import { ApiError } from '@/lib/api'
@@ -73,6 +75,7 @@ export default function TemplateAdminPage() {
   const [thumbnailFile, setThumbnailFile] = useState<File | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [converting, setConverting] = useState(false)
+  const [detailAsset, setDetailAsset] = useState<(typeof assets)[number] | null>(null)
 
   const warningText = (warning: ModelWarning): string =>
     warning.code === 'OBJ_MISSING_TEXTURE'
@@ -302,7 +305,11 @@ export default function TemplateAdminPage() {
                   </thead>
                   <tbody>
                     {assets.map((asset) => (
-                      <tr key={asset.id} className="border-b border-border/60">
+                      <tr
+                        key={asset.id}
+                        {...rowActivation(asset, setDetailAsset)}
+                        className={`border-b border-border/60 ${CLICKABLE_ROW}`}
+                      >
                         <td className="py-1.5 pr-3 font-mono text-xs">{asset.code}</td>
                         <td className="py-1.5 pr-3">{asset.name}</td>
                         <td className="py-1.5 pr-3">{asset.category}</td>
@@ -342,6 +349,29 @@ export default function TemplateAdminPage() {
           </Card>
         </div>
       )}
+
+      <DetailDialog
+        open={detailAsset !== null}
+        onClose={() => setDetailAsset(null)}
+        title={t('designAssets.detailTitle')}
+        subtitle={detailAsset?.code}
+        fields={
+          detailAsset
+            ? [
+                { label: t('designAssets.code'), value: detailAsset.code },
+                { label: t('designAssets.name'), value: detailAsset.name },
+                { label: t('designAssets.category'), value: detailAsset.category },
+                {
+                  label: t('designAssets.dimensions'),
+                  value: `${detailAsset.realWidthM} × ${detailAsset.realHeightM} × ${detailAsset.realDepthM} m`,
+                },
+                { label: t('designAssets.statusLabel'), value: <StatusTag status={detailAsset.status} /> },
+                { label: t('designAssets.license'), value: detailAsset.license || '—' },
+                { label: t('designAssets.sourceUrl'), value: detailAsset.sourceUrl || '—' },
+              ]
+            : []
+        }
+      />
     </>
   )
 }

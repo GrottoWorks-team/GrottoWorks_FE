@@ -10,7 +10,9 @@ import { z } from 'zod'
 import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
 import { useToast } from '@/components/ui/toast'
+import { MoneyInput } from '@/components/ui/money'
 import { useAuth } from '@/lib/auth'
+import { moneyField, parseMoneyDigits } from '@/lib/money'
 import { cn } from '@/lib/utils'
 import { useScopedAreas } from '@/features/areas/api'
 import { useWorkAreaRequirements } from '@/features/materials/api'
@@ -36,7 +38,12 @@ const schema = z
     materialId: z.string(),
     qty: numberField('features.donations.qtyRequired', 'features.donations.qtyInvalid').optional(),
     seasonId: z.string(),
-    amount: numberField('features.donations.amountRequired', 'features.donations.monetaryInvalid').optional(),
+    // Tiền: số nguyên ≥ 1 (không nhận 10,5 hay số âm).
+    amount: moneyField({
+      required: 'features.donations.amountRequired',
+      invalid: 'features.donations.monetaryInvalid',
+      min: 1,
+    }).optional(),
     note: z.string(),
   })
   .superRefine((data, ctx) => {
@@ -88,6 +95,7 @@ export function DonationFormDialog({ open, onClose }: { open: boolean; onClose: 
   const kind = watch('kind')
   const areaId = watch('areaId')
   const appealId = watch('appealId')
+  const amountValue = watch('amount')
   // Chỉ được cam kết theo đợt kêu gọi vật tư ĐÃ PHÁT HÀNH của chính khu vực đó (luật BE 03/12/2026).
   const { data: requests = [] } = useSupportRequests({
     workAreaId: kind === 'MATERIAL' && areaId ? areaId : undefined,
@@ -276,13 +284,14 @@ export function DonationFormDialog({ open, onClose }: { open: boolean; onClose: 
               </label>
               <label className="flex w-full flex-col gap-1">
                 <span className={FLD}>{t('features.donations.monetary')}</span>
-                <input
-                  aria-label={t('features.donations.monetary')}
-                  type="number"
-                  min={1}
-                  step={1000}
-                  className={cn(FIELD, 'font-mono')}
-                  {...register('amount')}
+                <MoneyInput
+                  ariaLabel={t('features.donations.monetary')}
+                  value={amountValue ? String(amountValue) : ''}
+                  onChange={(raw) =>
+                    setValue('amount', parseMoneyDigits(raw) ?? undefined, { shouldValidate: true })
+                  }
+                  showFormatted
+                  className={cn(FIELD, 'text-right font-mono')}
                 />
                 {err(errors.amount?.message)}
               </label>

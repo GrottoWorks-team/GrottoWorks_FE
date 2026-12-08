@@ -14,6 +14,7 @@ import { useAuth } from '@/lib/auth'
 import { api } from '@/lib/api'
 import { roleHomePath } from '@/lib/roles'
 import { SeasonProvider, SeasonSelect } from '@/features/season/season-context'
+import { SeasonCloseoutBanner } from '@/features/season/components/SeasonCloseoutBanner'
 import { useUnreadNotificationCount } from '@/features/notifications/api'
 import { NAV, NAV_ALIASES } from './nav-config'
 import { resolveActiveNavTo } from './nav-active'
@@ -305,6 +306,7 @@ export function AppShell({ role }: { role?: Role }) {
             </div>
           </header>
           <main className="min-h-0 flex-1 overflow-y-auto bg-[#F4F6F1] p-6">
+            <SeasonCloseoutBanner />
             <Outlet />
           </main>
         </div>
