@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { AlertCircle, ClipboardCheck, Plus } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { CLICKABLE_ROW, rowActivation } from '@/components/shared/rowActivation'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -510,7 +511,11 @@ export default function StocktakePage() {
                   const remaining = stocktake.items.filter((item) => item.countedUsable === null).length
                   const variances = stocktake.items.filter((item) => item.variance !== 0).length
                   return (
-                    <tr key={stocktake.id} className="transition-colors hover:bg-muted/30">
+                    <tr
+                      key={stocktake.id}
+                      {...rowActivation(stocktake, setCounting)}
+                      className={CLICKABLE_ROW}
+                    >
                       <td className="px-4 py-3 text-xs text-muted-foreground">{viDateTime(stocktake.createdAt)}</td>
                       <td className="px-4 py-3 font-medium text-foreground">
                         {stocktake.workAreaName ?? t('features.stocktake.parishWarehouse')}
@@ -604,7 +609,7 @@ export default function StocktakePage() {
       {counting && (
         <CountDialog
           stocktake={counting}
-          readOnly={counting.status !== 'DRAFT'}
+          readOnly={counting.status !== 'DRAFT' || !canCount}
           onClose={() => setCounting(null)}
         />
       )}

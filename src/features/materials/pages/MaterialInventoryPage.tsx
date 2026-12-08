@@ -17,6 +17,8 @@ import {
 } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { DetailDialog } from '@/components/shared/DetailDialog'
+import { CLICKABLE_ROW, rowActivation } from '@/components/shared/rowActivation'
 import { Button } from '@/components/ui/button'
 import {
   useInventory,
@@ -30,7 +32,7 @@ import { useCommunities } from '@/features/communities/api'
 import { useUsers } from '@/features/users/api'
 import { useTasks } from '@/features/tasks/api'
 import { useAuth } from '@/lib/auth'
-import { formatVnd } from '@/lib/format'
+import { formatQuantity, formatVnd } from '@/lib/format'
 import { InventoryAdjustDialog } from './InventoryAdjustDialog'
 import { MaterialHistoryDrawer } from './MaterialHistoryDrawer'
 import { SelfPurchaseDialog, type TaskReimbursementOption } from './SelfPurchaseDialog'
@@ -59,6 +61,7 @@ export default function MaterialInventoryPage() {
   const [selfPurchaseOpen, setSelfPurchaseOpen] = useState(false)
   const [taskReimbursementOpen, setTaskReimbursementOpen] = useState(false)
   const [historyTarget, setHistoryTarget] = useState<InventoryBalanceDto | null>(null)
+  const [detailRow, setDetailRow] = useState<InventoryBalanceDto | null>(null)
   const [detailAreaId, setDetailAreaId] = useState<string | null>(null)
 
   // Đổi mùa ở header → đi theo (và bỏ khu vực đã chọn vì khu thuộc mùa cũ).
@@ -124,6 +127,7 @@ export default function MaterialInventoryPage() {
       id: task.id,
       title: task.title,
       leaderName: users.find((candidate) => candidate.id === task.createdByUserId)?.name ?? '',
+      leaderUserId: task.createdByUserId,
     }))
 
   const rows = inventoryResult?.data || []
@@ -361,7 +365,8 @@ export default function MaterialInventoryPage() {
                   return (
                     <li
                       key={`${row.workAreaId}-${row.materialId}`}
-                      className="flex w-full items-center gap-[10px] border-b border-[#F0F4EC] px-4 py-[11px] transition-colors last:border-0 hover:bg-[#FAFCF8]"
+                      {...rowActivation(row, setDetailRow)}
+                      className={`flex w-full items-center gap-[10px] border-b border-[#F0F4EC] px-4 py-[11px] last:border-0 ${CLICKABLE_ROW}`}
                     >
                       <span className="flex min-w-0 flex-1 items-center gap-[6px]">
                         <Layers className="size-[12px] shrink-0 text-[#A3B4A9]" aria-hidden />
@@ -494,6 +499,27 @@ export default function MaterialInventoryPage() {
 
       {/* Chi tiết khu vực & Nhu cầu vật tư (E1, E2, E3, E4) */}
       <AreaDetailDialog areaId={detailAreaId} open={Boolean(detailAreaId)} onClose={() => setDetailAreaId(null)} />
+
+      <DetailDialog
+        open={detailRow !== null}
+        onClose={() => setDetailRow(null)}
+        title={t('features.inventory.detailTitle')}
+        subtitle={detailRow ? `${detailRow.materialCode} · ${detailRow.workAreaName}` : undefined}
+        fields={
+          detailRow
+            ? [
+                { label: t('features.inventory.colWorkArea'), value: detailRow.workAreaName },
+                { label: t('features.inventory.colMaterial'), value: `${detailRow.materialCode} — ${detailRow.materialName}` },
+                { label: t('features.inventory.colUnit'), value: detailRow.unit },
+                { label: t('features.inventory.colRequired'), value: formatQuantity(detailRow.required) },
+                { label: t('features.inventory.colAvailable'), value: formatQuantity(detailRow.confirmedAvailable) },
+                { label: t('features.inventory.colAllocated'), value: formatQuantity(detailRow.allocated) },
+                { label: t('features.inventory.colUnallocated'), value: formatQuantity(detailRow.unallocated) },
+                { label: t('features.inventory.colShortage'), value: formatQuantity(detailRow.shortage) },
+              ]
+            : []
+        }
+      />
 
       {/* Vật tư người khác tự mua (26/11/2026) */}
       {selfPurchaseOpen && selectedWorkArea && (

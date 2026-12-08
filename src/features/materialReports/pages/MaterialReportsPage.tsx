@@ -6,6 +6,8 @@ import { useTranslation } from 'react-i18next'
 import { useQueries } from '@tanstack/react-query'
 import { CheckCircle2, ClipboardCheck, RotateCcw } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
+import { DetailDialog } from '@/components/shared/DetailDialog'
+import { CLICKABLE_ROW, rowActivation } from '@/components/shared/rowActivation'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -108,6 +110,7 @@ export default function MaterialReportsPage() {
   >({})
   const [revising, setRevising] = useState<ReportRow | null>(null)
   const [revisionReason, setRevisionReason] = useState('')
+  const [detailRow, setDetailRow] = useState<ReportRow | null>(null)
 
   const fail = (error: unknown) =>
     toast(error instanceof ApiError ? error.message : t('common.error'), 'alert')
@@ -242,7 +245,8 @@ export default function MaterialReportsPage() {
             {visibleRows.map((row) => (
               <li
                 key={row.id}
-                className="flex w-full items-center gap-3 border-b border-[#F0F4EC] px-4 py-[11px] last:border-0"
+                {...rowActivation(row, setDetailRow)}
+                className={`flex w-full items-center gap-3 border-b border-[#F0F4EC] px-4 py-[11px] last:border-0 ${CLICKABLE_ROW}`}
               >
                 <span className="flex min-w-0 flex-1 flex-col gap-[2px]">
                   <span className="flex min-w-0 items-center gap-2">
@@ -411,6 +415,63 @@ export default function MaterialReportsPage() {
           </div>
         </Dialog>
       )}
+
+      <DetailDialog
+        open={detailRow !== null}
+        onClose={() => setDetailRow(null)}
+        title={t('features.materialReports.detailTitle')}
+        subtitle={detailRow ? `${detailRow.taskName} · ${detailRow.areaName}` : undefined}
+        fields={
+          detailRow
+            ? [
+                { label: t('features.materialReports.colTask'), value: detailRow.taskName },
+                { label: t('features.materialReports.colTaskType'), value: typeLabel(detailRow.taskType) ?? '—' },
+                { label: t('features.materialReports.reportedAt'), value: viDateTime(detailRow.reportedAt) },
+                { label: t('common.status'), value: statusLabel(detailRow.status) },
+                { label: t('features.materialReports.lines'), value: detailRow.items.length },
+                { label: t('features.materialReports.noteLabel'), value: detailRow.note || '—' },
+                { label: t('features.materialReports.revisionReasonLabel'), value: detailRow.revisionReason || '—' },
+              ]
+            : []
+        }
+      >
+        {detailRow ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-border text-xs uppercase text-muted-foreground">
+                <tr>
+                  <th className="px-2 py-2">{t('features.materialReports.colMaterial')}</th>
+                  <th className="px-2 py-2 text-right">{t('features.materialReports.colAllocated')}</th>
+                  <th className="px-2 py-2 text-right">{t('features.materialReports.field.remaining')}</th>
+                  <th className="px-2 py-2 text-right">{t('features.materialReports.field.damaged')}</th>
+                  <th className="px-2 py-2 text-right">{t('features.materialReports.field.lost')}</th>
+                  <th className="px-2 py-2 text-right">{t('features.materialReports.colUsed')}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {detailRow.items.map((item) => (
+                  <tr key={item.id}>
+                    <td className="px-2 py-2">
+                      {item.materialName} <span className="text-xs text-muted-foreground">({item.unit})</span>
+                    </td>
+                    <td className="px-2 py-2 text-right font-mono tabular">{item.allocatedQuantity}</td>
+                    <td className="px-2 py-2 text-right font-mono tabular">
+                      {item.verifiedRemainingQuantity ?? item.reportedRemainingQuantity}
+                    </td>
+                    <td className="px-2 py-2 text-right font-mono tabular">
+                      {item.verifiedDamagedQuantity ?? item.reportedDamagedQuantity}
+                    </td>
+                    <td className="px-2 py-2 text-right font-mono tabular">
+                      {item.verifiedLostQuantity ?? item.reportedLostQuantity}
+                    </td>
+                    <td className="px-2 py-2 text-right font-mono tabular">{item.usedQuantity ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+      </DetailDialog>
     </div>
   )
 }

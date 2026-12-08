@@ -59,6 +59,8 @@ export interface RecordSelfPurchaseInput {
 
 export interface RecordTaskLeaderReimbursementInput extends Omit<RecordSelfPurchaseInput, 'workAreaId'> {
   taskId: string
+  /** 08/12/2026: người nhận tiền hoàn — trưởng nhóm hoặc TNV đã bỏ tiền mua. */
+  payeeUserId?: string | null
 }
 
 function queryString(params: SelfPurchaseFilter): string {
@@ -120,6 +122,7 @@ export function useRecordTaskLeaderReimbursement() {
           items: body.items,
           invoices: body.invoiceFileIds.map((id) => ({ id })),
           note: body.note || null,
+          payeeUserId: body.payeeUserId || null,
         }),
       }),
     onSuccess: (_receipt, input) => {

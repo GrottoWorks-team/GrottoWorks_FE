@@ -11,6 +11,7 @@ import { PageHeader } from '@/components/shared/PageHeader'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { ImageUploadDialog } from '@/components/shared/ImageUploadDialog'
 import { DataTable } from '@/components/shared/DataTable'
+import { DetailDialog } from '@/components/shared/DetailDialog'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { StatusTag } from '@/components/shared/StatusTag'
 import { Button } from '@/components/ui/button'
@@ -22,6 +23,7 @@ import { useScopedAreas } from '@/features/areas/api'
 import { useTasks } from '@/features/tasks/api'
 import { ReadinessItemsEditor } from '@/features/checklist/components/ReadinessItemsEditor'
 import { uploadFile } from '@/lib/files'
+import { viDateTime } from '@/lib/format'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/lib/auth'
@@ -157,6 +159,7 @@ export default function ChecklistPage() {
   const [correctiveTarget, setCorrectiveTarget] = useState<ReadinessItem | null>(null)
   const [correctiveTaskId, setCorrectiveTaskId] = useState('')
   const [creatingCorrective, setCreatingCorrective] = useState(false)
+  const [detailItem, setDetailItem] = useState<ReadinessItem | null>(null)
 
   const fail = (error: unknown) =>
     toast(error instanceof ApiError ? error.message : t('common.error'), 'alert')
@@ -584,7 +587,7 @@ export default function ChecklistPage() {
 
               {check && (
                 <div id="checklist-items-table" className="w-full">
-                  <DataTable rows={check.items} columns={columns} emptyText={t('features.checklist.itemRequired')} />
+                  <DataTable rows={check.items} columns={columns} emptyText={t('features.checklist.itemRequired')} onRowClick={setDetailItem} />
                 </div>
               )}
             </div>
@@ -753,6 +756,30 @@ export default function ChecklistPage() {
           }}
         />
       )}
+
+      <DetailDialog
+        open={detailItem !== null}
+        onClose={() => setDetailItem(null)}
+        title={t('features.checklist.itemDetailTitle')}
+        subtitle={detailItem?.name}
+        fields={
+          detailItem
+            ? [
+                { label: t('features.checklist.itemName'), value: detailItem.name },
+                { label: t('features.checklist.mandatory'), value: detailItem.mandatory ? t('common.yes') : '—' },
+                { label: t('common.status'), value: <StatusTag status={detailItem.status} /> },
+                {
+                  label: t('features.checklist.evidence'),
+                  value: detailItem.evidenceFileIds.length,
+                },
+                { label: t('features.checklist.descriptionLabel'), value: detailItem.description || '—' },
+                { label: t('features.checklist.noteLabel'), value: detailItem.note || '—' },
+                { label: t('features.checklist.checkedAtLabel'), value: detailItem.checkedAt ? viDateTime(detailItem.checkedAt) : '—' },
+                { label: t('features.checklist.correctiveTaskIdLabel'), value: detailItem.correctiveTaskId || '—' },
+              ]
+            : []
+        }
+      />
     </div>
   )
 }

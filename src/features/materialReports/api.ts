@@ -20,6 +20,8 @@ export interface TaskMaterialReportItemDto {
   verifiedRemainingQuantity?: number | null
   verifiedDamagedQuantity?: number | null
   verifiedLostQuantity?: number | null
+  /** BE trả `usedQuantity` = đã cấp − còn lại − hỏng − mất (chỉ có sau khi nghiệm thu). */
+  usedQuantity?: number | null
   note?: string | null
 }
 

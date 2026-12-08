@@ -10,6 +10,8 @@ import { useTranslation } from 'react-i18next'
 import { ArrowRight, Boxes, FileDown, Layers, Package, Plus, Trash2 } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { DetailDialog } from '@/components/shared/DetailDialog'
+import { CLICKABLE_ROW, rowActivation } from '@/components/shared/rowActivation'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
@@ -38,6 +40,7 @@ type FormData = {
 
 interface AllocationRow {
   key: string
+  allocationId: string
   materialId: string
   materialName: string
   unit: string
@@ -69,6 +72,7 @@ export default function AllocationPage() {
   const [lines, setLines] = useState<Array<{ materialId: string; qty: string }>>([
     { materialId: '', qty: '' },
   ])
+  const [detailAllocationId, setDetailAllocationId] = useState<string | null>(null)
   const addLine = () => setLines((prev) => [...prev, { materialId: '', qty: '' }])
   const removeLine = (index: number) => setLines((prev) => prev.filter((_, i) => i !== index))
   const updateLine = (index: number, patch: Partial<{ materialId: string; qty: string }>) =>
@@ -176,6 +180,7 @@ export default function AllocationPage() {
       allocations.flatMap((allocation) =>
         allocation.items.map((item) => ({
           key: `${allocation.id}:${item.materialId}`,
+          allocationId: allocation.id,
           materialId: item.materialId,
           materialName: item.materialName,
           unit: item.unit,
@@ -187,6 +192,12 @@ export default function AllocationPage() {
         })),
       ),
     [allocations],
+  )
+
+  // 08/12/2026: bấm một dòng để xem đủ phiếu cấp phát (mọi dòng vật tư, người cấp, ghi chú).
+  const detailAllocation = useMemo(
+    () => allocations.find((allocation) => allocation.id === detailAllocationId) ?? null,
+    [allocations, detailAllocationId],
   )
 
   // 07/12/2026: "tổng số lượng" cộng lẫn bao/tấm/mét/cuộn là con số vô nghĩa (float còn ra
@@ -326,7 +337,8 @@ export default function AllocationPage() {
               {rows.map((r) => (
                 <li
                   key={r.key}
-                  className="flex w-full items-center gap-3 border-b border-[#F0F4EC] px-4 py-[11px] last:border-0"
+                  {...rowActivation(r, (row) => setDetailAllocationId(row.allocationId))}
+                  className={`flex w-full items-center gap-3 border-b border-[#F0F4EC] px-4 py-[11px] last:border-0 ${CLICKABLE_ROW}`}
                 >
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-[11.5px] font-bold text-[#0B2E1F]">{r.materialName}</span>
@@ -568,6 +580,50 @@ export default function AllocationPage() {
           </section>
         </aside>
       </div>
+
+      <DetailDialog
+        open={detailAllocationId !== null}
+        onClose={() => setDetailAllocationId(null)}
+        title={t('features.allocations.detailTitle')}
+        subtitle={detailAllocation?.taskName ?? detailAllocation?.workAreaName}
+        fields={
+          detailAllocation
+            ? [
+                { label: t('features.allocations.area'), value: detailAllocation.workAreaName },
+                { label: t('features.allocations.task'), value: detailAllocation.taskName || '—' },
+                { label: t('features.allocations.date'), value: viDate(detailAllocation.allocationDate.slice(0, 10)) },
+                {
+                  label: t('features.allocations.by'),
+                  value: users.find((user) => user.id === detailAllocation.allocatedBy)?.name ?? '—',
+                },
+                { label: t('features.allocations.note'), value: detailAllocation.note || '—' },
+              ]
+            : []
+        }
+      >
+        {detailAllocation ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-border text-xs uppercase text-muted-foreground">
+                <tr>
+                  <th className="px-2 py-2">{t('features.allocations.material')}</th>
+                  <th className="px-2 py-2 text-right">{t('features.allocations.qty')}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {detailAllocation.items.map((item) => (
+                  <tr key={item.id}>
+                    <td className="px-2 py-2">{item.materialName || item.materialCode}</td>
+                    <td className="px-2 py-2 text-right font-mono tabular">
+                      {formatQuantity(item.allocatedQuantity)} {item.unit}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+      </DetailDialog>
     </div>
   )
 }

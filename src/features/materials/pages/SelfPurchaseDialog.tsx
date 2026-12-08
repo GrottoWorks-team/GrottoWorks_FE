@@ -19,6 +19,8 @@ import { uploadFileViaGateway } from '@/features/files/api'
 import { OcrUnavailableError, readInvoice } from '@/lib/invoiceOcr'
 import { useMaterialCatalog } from '../api'
 import { useRecordSelfPurchase, useRecordTaskLeaderReimbursement } from '../selfPurchaseApi'
+import { useTaskAssignments } from '@/features/tasks/api'
+import { useUsers } from '@/features/users/api'
 
 interface LineState {
   materialId: string
@@ -35,6 +37,8 @@ export interface TaskReimbursementOption {
   id: string
   title: string
   leaderName: string
+  /** 08/12/2026: id trưởng nhóm — người nhận tiền mặc định. */
+  leaderUserId?: string
 }
 
 const today = () => new Date().toISOString().slice(0, 10)
@@ -60,6 +64,7 @@ export function SelfPurchaseDialog({
   const materials = catalog?.data ?? []
 
   const [taskId, setTaskId] = useState('')
+  const [payeeUserId, setPayeeUserId] = useState('')
   const [buyerName, setBuyerName] = useState('')
   const [supplierName, setSupplierName] = useState('')
   const [purchaseDate, setPurchaseDate] = useState(today())
@@ -72,9 +77,47 @@ export function SelfPurchaseDialog({
   const [receiptOpen, setReceiptOpen] = useState(false)
 
   const selectedTask = taskReimbursementOptions?.find((task) => task.id === taskId)
+  // 08/12/2026: MO chọn người nhận tiền hoàn — trưởng nhóm (mặc định) hoặc TNV đã bỏ tiền mua trong nhiệm vụ.
+  const { data: users = [] } = useUsers({ enabled: Boolean(selectedTask), withSkills: false })
+  const { data: assignments = [] } = useTaskAssignments(selectedTask?.id)
+  const payeeOptions = (() => {
+    if (!selectedTask) return [] as { id: string; name: string; leader: boolean }[]
+    const accepted = new Set(['ACCEPTED', 'IN_PROGRESS', 'COMPLETED', 'APPROVED'])
+    const options = new Map<string, { id: string; name: string; leader: boolean }>()
+    if (selectedTask.leaderUserId) {
+      options.set(selectedTask.leaderUserId, {
+        id: selectedTask.leaderUserId,
+        name: selectedTask.leaderName || users.find((user) => user.id === selectedTask.leaderUserId)?.name || '',
+        leader: true,
+      })
+    }
+    for (const assignment of assignments) {
+      if (!accepted.has(assignment.status) || options.has(assignment.volunteerId)) continue
+      options.set(assignment.volunteerId, {
+        id: assignment.volunteerId,
+        name: users.find((user) => user.id === assignment.volunteerId)?.name ?? assignment.volunteerId,
+        leader: false,
+      })
+    }
+    return [...options.values()]
+  })()
   useEffect(() => {
-    if (selectedTask) setBuyerName(selectedTask.leaderName)
-  }, [selectedTask?.id, selectedTask?.leaderName])
+    if (!selectedTask) {
+      setPayeeUserId('')
+      return
+    }
+    setPayeeUserId(selectedTask.leaderUserId ?? '')
+    const leaderName = selectedTask.leaderName || users.find((user) => user.id === selectedTask.leaderUserId)?.name
+    if (leaderName) setBuyerName(leaderName)
+    // Chỉ đổi khi chọn nhiệm vụ khác — danh sách user tải xong không được ghi đè lựa chọn của MO.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedTask?.id])
+
+  const choosePayee = (id: string) => {
+    setPayeeUserId(id)
+    const chosen = payeeOptions.find((option) => option.id === id)
+    if (chosen?.name) setBuyerName(chosen.name)
+  }
 
   const total = lines.reduce((sum, line) => sum + Number(line.quantity || 0) * Number(line.unitPrice || 0), 0)
 
@@ -131,6 +174,10 @@ export function SelfPurchaseDialog({
       toast(t('features.selfPurchase.errTask'), 'alert')
       return
     }
+    if (taskReimbursementOptions && payeeOptions.length > 0 && !payeeUserId) {
+      toast(t('features.selfPurchase.errPayee'), 'alert')
+      return
+    }
     if (items.length === 0) {
       toast(t('features.selfPurchase.errItems'), 'alert')
       return
@@ -155,7 +202,7 @@ export function SelfPurchaseDialog({
         note: note.trim() || null,
       }
       if (selectedTask) {
-        await recordReimbursement.mutateAsync({ ...input, taskId: selectedTask.id })
+        await recordReimbursement.mutateAsync({ ...input, taskId: selectedTask.id, payeeUserId: payeeUserId || null })
       } else {
         await record.mutateAsync(input)
       }
@@ -204,6 +251,26 @@ export function SelfPurchaseDialog({
               {taskReimbursementOptions.map((task) => (
                 <option key={task.id} value={task.id}>
                   {task.title}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
+
+        {taskReimbursementOptions && selectedTask && payeeOptions.length > 0 ? (
+          <div>
+            <Label htmlFor="sp-payee">{t('features.selfPurchase.payee')}</Label>
+            <select
+              id="sp-payee"
+              className="mt-1 h-10 w-full rounded-md border border-border bg-card px-3 text-sm"
+              value={payeeUserId}
+              onChange={(event) => choosePayee(event.target.value)}
+            >
+              <option value="">{t('features.selfPurchase.choosePayee')}</option>
+              {payeeOptions.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.name}
+                  {option.leader ? ` — ${t('features.selfPurchase.payeeLeader')}` : ''}
                 </option>
               ))}
             </select>

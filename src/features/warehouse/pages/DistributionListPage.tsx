@@ -7,6 +7,8 @@ import { Boxes, PackageCheck, Plus, Trash2, X, XCircle } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { StatusTag } from '@/components/shared/StatusTag'
+import { DetailDialog } from '@/components/shared/DetailDialog'
+import { CLICKABLE_ROW, rowActivation } from '@/components/shared/rowActivation'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -462,6 +464,7 @@ export default function DistributionListPage() {
   const [createOpen, setCreateOpen] = useState(false)
   const [confirmTarget, setConfirmTarget] = useState<ParishDistributionDto | null>(null)
   const [cancelTarget, setCancelTarget] = useState<ParishDistributionDto | null>(null)
+  const [detailTarget, setDetailTarget] = useState<ParishDistributionDto | null>(null)
 
   const { data, isPending, isError, refetch } = useParishDistributions({
     seasonId: seasonId || undefined,
@@ -585,7 +588,8 @@ export default function DistributionListPage() {
                 return (
                   <li
                     key={distribution.id}
-                    className="flex w-full items-center gap-3 border-b border-[#F0F4EC] px-4 py-[11px] last:border-0"
+                    {...rowActivation(distribution, setDetailTarget)}
+                    className={`flex w-full items-center gap-3 border-b border-[#F0F4EC] px-4 py-[11px] last:border-0 ${CLICKABLE_ROW}`}
                   >
                     <span className="flex w-[100px] shrink-0 flex-col gap-px">
                       <span className="font-mono text-[10.5px] font-semibold text-[#233A2E]">{date}</span>
@@ -769,7 +773,8 @@ export default function DistributionListPage() {
                 return (
                   <li
                     key={distribution.id}
-                    className="flex w-full items-center gap-3 border-b border-[#F0F4EC] px-4 py-[12px] last:border-0"
+                    {...rowActivation(distribution, setDetailTarget)}
+                    className={`flex w-full items-center gap-3 border-b border-[#F0F4EC] px-4 py-[12px] last:border-0 ${CLICKABLE_ROW}`}
                   >
                     <div className="flex w-[100px] shrink-0 flex-col gap-px">
                       <span className="font-mono text-[10.5px] font-semibold text-[#233A2E]">{date}</span>
@@ -899,6 +904,60 @@ export default function DistributionListPage() {
       {createOpen && seasonId && <CreateDrawer seasonId={seasonId} onClose={() => setCreateOpen(false)} />}
       {confirmTarget && <ConfirmDialog distribution={confirmTarget} onClose={() => setConfirmTarget(null)} />}
       {cancelTarget && <CancelDialog distribution={cancelTarget} onClose={() => setCancelTarget(null)} />}
+
+      <DetailDialog
+        open={detailTarget !== null}
+        onClose={() => setDetailTarget(null)}
+        title={t('features.warehouse.distributionDetailTitle')}
+        subtitle={detailTarget?.targetWorkAreaName}
+        fields={
+          detailTarget
+            ? [
+                { label: t('features.warehouse.targetArea'), value: detailTarget.targetWorkAreaName },
+                { label: t('features.warehouse.issuedAt'), value: viDateTime(detailTarget.issuedAt) },
+                { label: t('features.warehouse.kindLabel'), value: t(`features.warehouse.kind.${detailTarget.kind}`) },
+                { label: t('common.status'), value: <StatusTag status={detailTarget.status} /> },
+                {
+                  label: t('features.warehouse.receivedConfirmedAtLabel'),
+                  value: detailTarget.receivedConfirmedAt ? viDateTime(detailTarget.receivedConfirmedAt) : '—',
+                },
+                { label: t('features.warehouse.note'), value: detailTarget.note || '—' },
+                { label: t('features.warehouse.cancelReasonLabel'), value: detailTarget.cancelReason || '—' },
+              ]
+            : []
+        }
+      >
+        {detailTarget ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-border text-xs uppercase text-muted-foreground">
+                <tr>
+                  <th className="px-2 py-2">{t('features.warehouse.material')}</th>
+                  <th className="px-2 py-2 text-right">{t('features.warehouse.distributionIssuedCol')}</th>
+                  <th className="px-2 py-2 text-right">{t('features.warehouse.detailUsable')}</th>
+                  <th className="px-2 py-2 text-right">{t('features.warehouse.detailUnusable')}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {detailTarget.items.map((item) => (
+                  <tr key={item.id}>
+                    <td className="px-2 py-2">{item.materialName || item.materialCode}</td>
+                    <td className="px-2 py-2 text-right font-mono tabular">
+                      {formatQuantity(item.issuedQuantity)} {item.unit}
+                    </td>
+                    <td className="px-2 py-2 text-right font-mono tabular">
+                      {item.receivedUsableQuantity === null ? '—' : formatQuantity(item.receivedUsableQuantity)}
+                    </td>
+                    <td className="px-2 py-2 text-right font-mono tabular">
+                      {item.receivedUnusableQuantity === null ? '—' : formatQuantity(item.receivedUnusableQuantity)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+      </DetailDialog>
     </div>
   )
 }

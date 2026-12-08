@@ -143,6 +143,7 @@
   "features.reports.generatedAt": "Tạo lúc",
   "features.reports.noRows": "Báo cáo chưa có dòng dữ liệu.",
   "features.reports.totals": "Tổng",
+  "features.reports.rowDetailTitle": "Chi tiết dòng báo cáo",
   "features.reports.empty": "Chọn mùa để xem báo cáo.",
   "features.reports.error": "Không tải được báo cáo — kiểm tra dữ liệu đã đồng bộ cho mùa này chưa.",
   "features.reports.type.TASKS": "Nhiệm vụ",

@@ -7,6 +7,8 @@ import { Download, FileSpreadsheet } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { ErrorState } from '@/components/shared/ErrorState'
+import { DetailDialog } from '@/components/shared/DetailDialog'
+import { CLICKABLE_ROW, rowActivation } from '@/components/shared/rowActivation'
 import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/inline-alert'
 import { useToast } from '@/components/ui/toast'
@@ -493,6 +495,7 @@ export default function ReportPage() {
   const [seasonId, setSeasonId] = useState('')
   const [areaId, setAreaId] = useState('')
   const [type, setType] = useState<ReportType>('TASKS')
+  const [detailRow, setDetailRow] = useState<Record<string, unknown> | null>(null)
 
   const selectedSeason = seasonId || seasons[0]?.id || ''
   const { data, isPending, isError, refetch } = useReportData({
@@ -808,7 +811,11 @@ export default function ReportPage() {
                     </tr>
                   ) : (
                     rows.map((row, index) => (
-                      <tr key={index} className="border-t border-[#F0F4EC]">
+                      <tr
+                        key={index}
+                        {...rowActivation(row, setDetailRow)}
+                        className={`border-t border-[#F0F4EC] ${CLICKABLE_ROW}`}
+                      >
                         {data.columns.map((column) => (
                           <td
                             key={column.key}
@@ -885,6 +892,21 @@ export default function ReportPage() {
           </ol>
         </div>
       )}
+
+      <DetailDialog
+        open={detailRow !== null}
+        onClose={() => setDetailRow(null)}
+        title={t('features.reports.rowDetailTitle')}
+        subtitle={t(`features.reports.type.${type}`)}
+        fields={
+          detailRow && data
+            ? data.columns.map((column) => ({
+                label: column.unit ? `${column.label} (${column.unit})` : column.label,
+                value: formatValue(detailRow[column.key], column.key),
+              }))
+            : []
+        }
+      />
     </div>
   )
 }
