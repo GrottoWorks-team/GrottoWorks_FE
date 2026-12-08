@@ -497,7 +497,7 @@ export function TaskFormDialog({
                     key={m.id}
                     className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs transition-all ${
                       checked
-                        ? 'border-brand-gold bg-brand-gold/15 font-semibold text-amber-900 dark:text-amber-200'
+                        ? 'border-brand-gold bg-brand-gold/15 font-semibold text-amber-900'
                         : 'border-border bg-card text-foreground hover:bg-muted/50'
                     }`}
                   >

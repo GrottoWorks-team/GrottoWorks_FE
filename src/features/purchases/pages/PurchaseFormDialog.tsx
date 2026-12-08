@@ -390,7 +390,7 @@ export function PurchaseFormDialog({ onClose, initialData }: PurchaseFormDialogP
 
                   {/* 26/11/2026: không xin quá phần đang thiếu — báo lỗi rõ thay vì cho override */}
                   {isOverShortage && (
-                    <div className="rounded-md border border-amber-300/60 bg-amber-50/50 p-2.5 text-xs font-medium text-amber-700 dark:border-amber-700/60 dark:bg-amber-950/20 dark:text-amber-400">
+                    <div className="rounded-md border border-amber-300/60 bg-amber-50/50 p-2.5 text-xs font-medium text-amber-700">
                       <div className="flex items-center gap-1.5">
                         <AlertTriangle className="size-3.5" />
                         <span>{t('features.purchases.quantityOverShortage', { n: maxShortage })}</span>

@@ -49,14 +49,14 @@ function getStatusBadge(status: ChecklistStatus) {
       return <Badge className="bg-muted text-muted-foreground border-border">{i18n.t('features.readiness.statusPlanning')}</Badge>
     case 'INREVIEW':
     case 'IN_REVIEW':
-      return <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30">{i18n.t('features.readiness.statusInReview')}</Badge>
+      return <Badge className="bg-amber-500/15 text-amber-700 border-amber-500/30">{i18n.t('features.readiness.statusInReview')}</Badge>
     case 'NEEDSCORRECTION':
     case 'NEEDS_CORRECTION':
       return <Badge className="bg-destructive/15 text-destructive border-destructive/30">      {i18n.t('features.readiness.statusNeedsCorrection')}</Badge>
     case 'READY':
-      return <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30">{i18n.t('features.readiness.statusReady')}</Badge>
+      return <Badge className="bg-emerald-500/15 text-emerald-700 border-emerald-500/30">{i18n.t('features.readiness.statusReady')}</Badge>
     case 'REOPENED':
-      return <Badge className="bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/30">{i18n.t('features.readiness.statusReopened')}</Badge>
+      return <Badge className="bg-orange-500/15 text-orange-700 border-orange-500/30">{i18n.t('features.readiness.statusReopened')}</Badge>
     default:
       return <Badge>{status}</Badge>
   }
@@ -68,14 +68,14 @@ function getItemStatusBadge(status: ItemStatus) {
     case 'PENDING':
       return <Badge className="bg-muted text-muted-foreground border-border">{i18n.t('features.readiness.itemPending')}</Badge>
     case 'PASSED':
-      return <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 flex items-center gap-1 w-fit"><CheckCircle2 className="size-3" /> {i18n.t('features.readiness.itemPassed')}</Badge>
+      return <Badge className="bg-emerald-500/15 text-emerald-700 border-emerald-500/30 flex items-center gap-1 w-fit"><CheckCircle2 className="size-3" /> {i18n.t('features.readiness.itemPassed')}</Badge>
     case 'FAILED':
       return <Badge className="bg-destructive/15 text-destructive border-destructive/30 flex items-center gap-1 w-fit"><XCircle className="size-3" /> {i18n.t('features.readiness.itemFailed')}</Badge>
     case 'CORRECTIVEACTION':
     case 'CORRECTIVE_ACTION':
-      return <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 flex items-center gap-1 w-fit"><AlertTriangle className="size-3" /> {i18n.t('features.readiness.itemCorrective')}</Badge>
+      return <Badge className="bg-amber-500/15 text-amber-700 border-amber-500/30 flex items-center gap-1 w-fit"><AlertTriangle className="size-3" /> {i18n.t('features.readiness.itemCorrective')}</Badge>
     case 'RECHECK':
-      return <Badge className="bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30 flex items-center gap-1 w-fit"><RotateCcw className="size-3" /> {i18n.t('features.readiness.itemRecheck')}</Badge>
+      return <Badge className="bg-blue-500/15 text-blue-700 border-blue-500/30 flex items-center gap-1 w-fit"><RotateCcw className="size-3" /> {i18n.t('features.readiness.itemRecheck')}</Badge>
     default:
       return <Badge>{status}</Badge>
   }
@@ -409,7 +409,7 @@ export default function ReadinessPage() {
       ) : null}
 
       {checklist.reopenReason && (
-        <Card className="p-4 border-orange-500/30 bg-orange-500/10 text-orange-800 dark:text-orange-200 flex items-start gap-3">
+        <Card className="p-4 border-orange-500/30 bg-orange-500/10 text-orange-800 flex items-start gap-3">
           <AlertTriangle className="size-5 shrink-0 text-orange-600 mt-0.5" />
           <div className="space-y-1">
             <p className="text-xs font-bold">{t('features.readiness.reopenReason')}</p>
@@ -488,7 +488,7 @@ export default function ReadinessPage() {
                 )}
 
                 {item.correctiveTaskId && (
-                  <div className="flex items-center gap-2 text-xs text-amber-700 dark:text-amber-300">
+                  <div className="flex items-center gap-2 text-xs text-amber-700">
                     <AlertTriangle className="size-3.5" />
                     <span>{t('features.readiness.correctiveTaskLinked')} <code className="font-mono font-bold">{item.correctiveTaskId}</code></span>
                   </div>
