@@ -1042,9 +1042,6 @@ export default function TaskDetailPage() {
                   {t('features.tasks.cancelTask')}
                 </Button>
               )}
-              <p className="text-[11px] text-muted-foreground">
-                {t('features.tasks.reviewApiHint')}
-              </p>
             </Card>
           )}
         </div>
