@@ -30,6 +30,16 @@ const mockSeasons: Season[] = [
     budget: 100_000_000,
     status: 'ACTIVE',
   },
+  {
+    id: 's2',
+    parishId: 'p1',
+    name: 'Mùa 2027',
+    year: 2027,
+    startDate: '2027-09-15',
+    endDate: '2027-12-24',
+    budget: 100_000_000,
+    status: 'PLANNING',
+  },
 ]
 
 const mockAreas: WorkArea[] = [
@@ -325,9 +335,29 @@ test('AreaFormDialog: PARISH được chọn giáo khu khác', async () => {
     </QueryClientProvider>,
   )
   const levelSelect = (await screen.findByLabelText(/^Cấp/i)) as HTMLSelectElement
+  expect(levelSelect.disabled).toBe(true)
+  expect(screen.getByText(/Chỉ đổi được giáo khu phụ trách/)).toBeDefined()
+})
+
+test('AreaFormDialog: mùa đang lập kế hoạch thì PARISH chọn được giáo khu khác', async () => {
+  localStorage.setItem('grotto-token', 'demo-u1')
+  // 08/12/2026: chỉ mùa PLANNING mới đổi được cộng đoàn phụ trách → dùng một mùa đang lập kế hoạch.
+  seasonCtx.seasonId = 's2'
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <ToastProvider>
+        <AreaFormDialog onClose={() => {}} defaultSeasonId="s2" />
+      </ToastProvider>
+    </QueryClientProvider>,
+  )
+  const levelSelect = (await screen.findByLabelText(/^Cấp/i)) as HTMLSelectElement
+  expect(levelSelect.disabled).toBe(false)
   await userEvent.selectOptions(levelSelect, 'COMMUNITY')
   const parishCommSelect = (await screen.findByLabelText(/Giáo khu/i)) as HTMLSelectElement
   expect(parishCommSelect.disabled).toBe(false)
+  expect(screen.queryByText(/Chỉ đổi được giáo khu phụ trách/)).toBeNull()
+  seasonCtx.seasonId = 's1'
 })
 
 test('AreaFormDialog: validate deadline trước ngày bắt đầu mùa', async () => {
