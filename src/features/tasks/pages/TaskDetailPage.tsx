@@ -1164,7 +1164,7 @@ export default function TaskDetailPage() {
                     className="w-full"
                     onClick={() => {
                       setRevisionReason('')
-            setUnmetCriteria([])
+                      setUnmetCriteria([])
                       setRevisionOpen(true)
                     }}
                   >
@@ -1189,9 +1189,6 @@ export default function TaskDetailPage() {
                   {t('features.tasks.cancelTask')}
                 </Button>
               )}
-              <p className="text-[11px] text-muted-foreground">
-                {t('features.tasks.editOnlyWhenOpen')}
-              </p>
             </Card>
           )}
         </div>
