@@ -74,6 +74,7 @@ function ReceiptDialog({ donation, onClose }: { donation: Donation; onClose: () 
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       title={t('features.donations.recordTitle')}
@@ -183,6 +184,7 @@ function CancelDialog({ donation, onClose }: { donation: Donation; onClose: () =
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       title={t('features.donations.cancelTitle')}

@@ -177,6 +177,7 @@ export function SeasonFormDialog({
 
   return (
     <Dialog
+      closeOnBackdrop={!editable}
       open
       onClose={onClose}
       size="md"

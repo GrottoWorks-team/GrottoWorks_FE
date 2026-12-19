@@ -1197,6 +1197,7 @@ export default function TaskDetailPage() {
       {/* Dialog: Phân công tình nguyện viên — POST /tasks/{taskId}/assignments */}
       {assignOpen && (
         <Dialog
+          closeOnBackdrop={false}
           open
           onClose={() => setAssignOpen(false)}
           title={t('features.tasks.assignVolunteer')}
@@ -1329,6 +1330,7 @@ export default function TaskDetailPage() {
       {/* Dialog: Huỷ việc — POST /tasks/{taskId}/cancel */}
       {cancelOpen && (
         <Dialog
+          closeOnBackdrop={false}
           open
           onClose={() => setCancelOpen(false)}
           title={t('features.tasks.cancelTask')}
@@ -1376,6 +1378,7 @@ export default function TaskDetailPage() {
       {/* Dialog: Vật tư yêu cầu — PUT /tasks/{taskId}/materials */}
       {materialsOpen && (
         <Dialog
+          closeOnBackdrop={false}
           open
           onClose={() => setMaterialsOpen(false)}
           title={t('features.tasks.assignMaterials')}
@@ -1467,6 +1470,7 @@ export default function TaskDetailPage() {
       {/* Dialog: Từ chối đơn đăng ký — POST /task-applications/{id}/reject (lý do bắt buộc). */}
       {rejectTarget && (
         <Dialog
+          closeOnBackdrop={false}
           open
           onClose={() => setRejectTarget(null)}
           title={t('features.tasks.applicationRejectTitle')}
@@ -1523,6 +1527,7 @@ export default function TaskDetailPage() {
       {/* Dialog: Yêu cầu sửa lại — POST /tasks/{taskId}/request-revision */}
       {revisionOpen && (
         <Dialog
+          closeOnBackdrop={false}
           open
           onClose={() => setRevisionOpen(false)}
           title={t('features.tasks.requestRevision')}
@@ -1647,6 +1652,7 @@ export default function TaskDetailPage() {
       {/* Dialog G5: Sửa Tiêu chí hoàn thành */}
       {editingCriteria && (
         <Dialog
+          closeOnBackdrop={false}
           open
           onClose={() => setEditingCriteria(false)}
           title={t('features.tasks.completionCriteriaTitle')}
@@ -1689,6 +1695,7 @@ export default function TaskDetailPage() {
       {/* Dialog G6: Chọn kỹ năng yêu cầu (multi-select) */}
       {editingSkills && (
         <Dialog
+          closeOnBackdrop={false}
           open
           onClose={() => setEditingSkills(false)}
           title={t('features.tasks.skillsRequiredTitle')}

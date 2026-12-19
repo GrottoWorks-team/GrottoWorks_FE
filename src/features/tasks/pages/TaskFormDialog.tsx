@@ -317,6 +317,7 @@ export function TaskFormDialog({
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       size="lg"

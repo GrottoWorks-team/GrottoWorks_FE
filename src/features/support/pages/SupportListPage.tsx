@@ -635,6 +635,7 @@ export default function SupportListPage() {
 
       {closing && detail && (
         <Dialog
+          closeOnBackdrop={false}
           open
           onClose={() => setClosing(false)}
           title={
@@ -672,6 +673,7 @@ export default function SupportListPage() {
 
       {reviewTarget && (
         <Dialog
+          closeOnBackdrop={false}
           open
           onClose={() => setReviewTarget(null)}
           title={t('features.support.reviewTitle')}

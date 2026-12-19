@@ -20,7 +20,7 @@ export function CommunityReceiptDialog({ seasonId, onClose }: { seasonId: string
   const save = useMutation({ mutationFn: () => api('/api/v1/community-inventory/receipts', {
     method: 'POST', body: JSON.stringify({ seasonId, materialId, quantity: Number(quantity), transactionDate: new Date().toISOString(), note: note || null }),
   }), onSuccess: () => qc.invalidateQueries({ queryKey: ['parish-warehouse'] }) })
-  return <Dialog open onClose={onClose} title={t('warehouse.receipt')} footer={<Button form="community-receipt" type="submit" disabled={save.isPending}>{t('common.save')}</Button>}>
+  return <Dialog closeOnBackdrop={false} open onClose={onClose} title={t('warehouse.receipt')} footer={<Button form="community-receipt" type="submit" disabled={save.isPending}>{t('common.save')}</Button>}>
     <form id="community-receipt" className="space-y-4" onSubmit={async e => {
       e.preventDefault()
       try { await save.mutateAsync(); onClose() } catch (error) { toast(error instanceof Error ? error.message : t('common.error'), 'alert') }

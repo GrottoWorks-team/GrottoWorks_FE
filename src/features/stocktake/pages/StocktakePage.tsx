@@ -81,6 +81,7 @@ function OpenDialog({
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       title={t('features.stocktake.openTitle')}
@@ -197,6 +198,7 @@ function CountDialog({
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       size="lg"
@@ -358,6 +360,7 @@ function AddItemDialog({ stocktake, onClose }: { stocktake: StocktakeDto; onClos
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       title={t('features.stocktake.addItemTitle')}

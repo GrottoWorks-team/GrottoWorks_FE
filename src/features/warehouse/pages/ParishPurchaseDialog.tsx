@@ -117,6 +117,7 @@ export function ParishPurchaseDialog({
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       size="lg"

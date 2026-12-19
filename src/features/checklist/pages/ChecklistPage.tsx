@@ -70,6 +70,7 @@ function CreateCheckDialog({ areaId, onClose }: { areaId: string; onClose: () =>
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       title={t('features.checklist.createTitle')}
@@ -639,6 +640,7 @@ export default function ChecklistPage() {
 
       {correctiveTarget && (
         <Dialog
+          closeOnBackdrop={false}
           open
           onClose={() => setCorrectiveTarget(null)}
           title={t('features.checklist.correctiveTask')}
@@ -694,6 +696,7 @@ export default function ChecklistPage() {
       {/* 26/11/2026: mở lại phiếu đã READY — BE yêu cầu có lý do (BR-53). */}
       {reopening && check && (
         <Dialog
+          closeOnBackdrop={false}
           open
           onClose={() => setReopening(false)}
           title={t('features.checklist.reopenTitle')}

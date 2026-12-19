@@ -319,6 +319,7 @@ function RecordDialog({
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       title={t('features.fundLedger.recordTitle')}
@@ -466,6 +467,7 @@ function VoidDialog({
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       title={t('features.fundLedger.voidTitle')}

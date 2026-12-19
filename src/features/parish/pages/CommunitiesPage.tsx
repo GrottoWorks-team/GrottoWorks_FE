@@ -121,6 +121,7 @@ function CommunityFormDialog({
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       title={editing ? t('features.parish.editCommunity') : t('features.parish.createCommunity')}
@@ -196,6 +197,7 @@ function ParishCreateDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       title={t('features.parish.createParish', { defaultValue: 'Tạo giáo xứ mới' })}

@@ -133,6 +133,7 @@ export function MaterialCatalogFormDialog({
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       title={editing ? t('features.materials.catalog.dialogEdit') : t('features.materials.catalog.dialogCreate')}

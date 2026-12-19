@@ -43,7 +43,7 @@ function PersonnelDialog({ account, onClose }: { account: User | null; onClose: 
   const [phone, setPhone] = useState(account?.phone ?? '')
   const [role, setRole] = useState<PersonnelRole>((account?.role as PersonnelRole) ?? 'VOLUNTEER')
   const [status, setStatus] = useState<'ACTIVE' | 'INACTIVE'>(account?.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE')
-  return <Dialog open onClose={onClose} title={t(account ? 'personnel.edit' : 'personnel.create')} footer={<Button form="personnel-form" type="submit" disabled={save.isPending}>{t('common.save')}</Button>}>
+  return <Dialog closeOnBackdrop={false} open onClose={onClose} title={t(account ? 'personnel.edit' : 'personnel.create')} footer={<Button form="personnel-form" type="submit" disabled={save.isPending}>{t('common.save')}</Button>}>
     <form id="personnel-form" className="space-y-4" onSubmit={async e => {
       e.preventDefault()
       try {

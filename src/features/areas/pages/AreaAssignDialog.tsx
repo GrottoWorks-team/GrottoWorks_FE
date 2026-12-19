@@ -99,6 +99,7 @@ export function AreaAssignDialog({
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       size="md"

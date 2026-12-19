@@ -105,6 +105,7 @@ export function SelfPurchaseApprovalPanel({ seasonId }: { seasonId?: string }) {
 
       {target && (
         <Dialog
+          closeOnBackdrop={false}
           open
           onClose={() => setTarget(null)}
           title={t(target.approve ? 'features.selfPurchase.approveTitle' : 'features.selfPurchase.rejectTitle', {

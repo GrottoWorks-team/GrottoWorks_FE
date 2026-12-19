@@ -139,6 +139,7 @@ export function CloneSeasonDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       size="md"

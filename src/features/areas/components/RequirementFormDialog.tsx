@@ -102,6 +102,7 @@ export function RequirementFormDialog({
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open={open}
       onClose={onClose}
       title={t('features.requirements.dialogCreate')}

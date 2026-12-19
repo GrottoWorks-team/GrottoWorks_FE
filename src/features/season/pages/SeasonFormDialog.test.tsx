@@ -23,12 +23,12 @@ vi.mock('../api', () => ({
   }),
 }))
 
-function setup() {
+function setup(onClose = vi.fn()) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
       <ToastProvider>
-        <SeasonFormDialog onClose={() => {}} />
+        <SeasonFormDialog onClose={onClose} />
       </ToastProvider>
     </QueryClientProvider>,
   )
@@ -43,6 +43,22 @@ const submit = () => {
 }
 
 describe('SeasonFormDialog validation', () => {
+  it('bấm nền ngoài giữ dữ liệu, lưu hợp lệ vẫn gọi đóng form', async () => {
+    const onClose = vi.fn()
+    setup(onClose)
+    const name = screen.getByLabelText('Tên mùa') as HTMLInputElement
+    fireEvent.change(name, { target: { value: 'Mùa đang nhập' } })
+    fireEvent.change(screen.getByLabelText(/Tiền được cấp cho mùa/i), { target: { value: '1000000' } })
+    setDate('Ngày mở', '2026-09-15')
+    setDate('Ngày kết thúc', '2026-12-24')
+    fireEvent.click(screen.getByRole('dialog'))
+    expect(onClose).not.toHaveBeenCalled()
+    expect(name.value).toBe('Mùa đang nhập')
+    expect((screen.getByLabelText('Ngày mở') as HTMLInputElement).value).toBe('2026-09-15')
+    submit()
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+  })
+
   it('mùa đã kích hoạt là chỉ-đọc: không có form, không có nút Lưu', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(

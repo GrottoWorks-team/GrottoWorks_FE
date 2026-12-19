@@ -147,6 +147,7 @@ function OpeningStockDialog({
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open={open}
       onClose={onClose}
       title={t('features.warehouse.openingTitle')}
@@ -306,6 +307,7 @@ function AdjustmentDialog({
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open={open}
       onClose={onClose}
       title={t('features.warehouse.adjustTitle')}

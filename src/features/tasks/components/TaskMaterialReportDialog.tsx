@@ -108,6 +108,7 @@ export function TaskMaterialReportDialog({ taskId, onClose }: { taskId: string; 
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       size="lg"

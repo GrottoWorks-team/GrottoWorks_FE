@@ -2,7 +2,7 @@
 // Trước đây `Dialog` có effect `[open, onClose]`; `onClose` là arrow function tạo mới mỗi lần cha
 // render nên mỗi ký tự gõ vào (state đổi → render lại) làm effect chạy lại và focus nhảy sang nút X.
 import { useState } from 'react'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { Dialog } from './dialog'
 
@@ -52,5 +52,52 @@ describe('Dialog focus', () => {
     )
     const closeButton = screen.getByRole('button', { name: /đóng|close/i })
     expect(document.activeElement).toBe(closeButton)
+  })
+})
+
+describe('Dialog dismissal', () => {
+  test('form ignores backdrop clicks and pointer gestures without losing input', () => {
+    const onClose = vi.fn()
+    render(
+      <Dialog open title="Form" onClose={onClose} closeOnBackdrop={false}>
+        <input aria-label="Nội dung" defaultValue="" />
+      </Dialog>,
+    )
+    const overlay = screen.getByRole('dialog')
+    const input = screen.getByRole('textbox') as HTMLInputElement
+    fireEvent.change(input, { target: { value: 'Đang nhập dở' } })
+    fireEvent.click(input)
+    fireEvent.click(overlay)
+    fireEvent.mouseDown(input)
+    fireEvent.mouseUp(overlay)
+    fireEvent.click(overlay)
+    fireEvent.pointerDown(input)
+    fireEvent.pointerUp(overlay)
+    fireEvent.click(overlay)
+    expect(onClose).not.toHaveBeenCalled()
+    expect(input.value).toBe('Đang nhập dở')
+  })
+
+  test('Esc, X and Cancel still call the intentional close handler', () => {
+    const onClose = vi.fn()
+    render(
+      <Dialog open title="Form" onClose={onClose} closeOnBackdrop={false}
+        footer={<button onClick={onClose}>Hủy</button>} />,
+    )
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: /đóng|close/i }))
+    expect(onClose).toHaveBeenCalledTimes(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy' }))
+    expect(onClose).toHaveBeenCalledTimes(3)
+  })
+
+  test('read-only dialogs keep default backdrop dismissal and ignore inside clicks', () => {
+    const onClose = vi.fn()
+    render(<Dialog open title="Chi tiết" onClose={onClose}><p>Nội dung</p></Dialog>)
+    fireEvent.click(screen.getByText('Nội dung'))
+    expect(onClose).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('dialog'))
+    expect(onClose).toHaveBeenCalledTimes(1)
   })
 })
