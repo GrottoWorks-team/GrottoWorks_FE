@@ -45,10 +45,12 @@ export function useParishScope(): ParishScope {
   const [params, setParams] = useSearchParams()
   // ADMIN (role FE `PARISH`) luôn được chuyển giáo xứ — kể cả khi tài khoản demo
   // có sẵn `parishId` trong hồ sơ. Role khác chỉ thấy giáo xứ của mình.
-  const canPickParish = user?.role === 'PARISH'
+  const canPickParish = user?.role === 'ADMIN'
   const { data: parishes = [], isPending } = useParishes({ enabled: canPickParish })
 
-  const parishId = params.get('parish') || user?.parishId || parishes[0]?.id || ''
+  const parishId = canPickParish
+    ? params.get('parish') || user?.parishId || parishes[0]?.id || ''
+    : user?.parishId || ''
   const parish = parishes.find((p) => p.id === parishId)
 
   const setParish = (nextId: string) => {

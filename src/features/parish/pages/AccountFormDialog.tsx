@@ -1,6 +1,6 @@
-// Dialog tạo/sửa tài khoản (AccountsPage): name, email, role, password.
-// BE `CreateUserRequest`/`UpdateUserRequest` KHÔNG có `communityId` và không có
-// endpoint gán kỹ năng cho user khác → form không hỏi 2 trường này nữa.
+import { useCommunities } from '@/features/communities/api'
+import { BE_ROLES } from '@/lib/roleMapping'
+// ADMIN manages canonical roles and membership. Scoped personnel uses its own form.
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -17,7 +17,7 @@ import type { User } from '@/types'
 const SELECT_CLS =
   'flex h-10 w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground transition-colors focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/30'
 
-const FALLBACK_ROLES = ['PARISH', 'COMMUNITY', 'LEADER', 'MATERIAL_OFFICER'] as const
+const FALLBACK_ROLES = BE_ROLES
 
 const schema = z.object({
   name: z.string().trim().min(1, 'features.parish.nameRequired'),
@@ -28,6 +28,7 @@ const schema = z.object({
     .email('features.parish.emailInvalid'),
   role: z.string().min(1),
   password: z.string().optional(),
+  communityId: z.string(),
 })
 
 type FormData = z.infer<typeof schema>
@@ -54,6 +55,7 @@ export function AccountFormDialog({
 
   const {
     register,
+    watch,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<FormData>({
@@ -64,23 +66,35 @@ export function AccountFormDialog({
           email: account.email,
           role: account.role,
           password: '',
+          communityId: account.communityId ?? '',
         }
-      : { name: '', email: '', role: 'LEADER', password: '' },
+      : { name: '', email: '', role: 'LEADER', password: '', communityId: '' },
   })
 
+  const targetParishId = account?.parishId ?? parishId
+  const { data: communities = [] } = useCommunities({ parishId: targetParishId })
+  const selectedRole = watch('role')
   const onSubmit = async (data: FormData) => {
+    if (data.role === 'COMMUNITY' && !data.communityId) {
+      toast(t('personnel.communityRequired'), 'alert')
+      return
+    }
+    const communityId = ['ADMIN', 'PARISH'].includes(data.role) ? null : data.communityId || null
     try {
       if (editing && account) {
-        await update.mutateAsync({
+        const updated = await update.mutateAsync({
           id: account.id,
+          version: account.version,
           displayName: data.name,
           email: data.email,
         })
-        if (data.role !== account.role) {
+        if (data.role !== account.role || communityId !== (account.communityId ?? null)) {
           await assignRole.mutateAsync({
             id: account.id,
+            version: updated.version,
             role: data.role,
-            parishId: data.role === 'ADMIN' ? null : parishId ?? null,
+            communityId,
+            parishId: data.role === 'ADMIN' ? null : targetParishId ?? null,
           })
         }
         toast(t('features.parish.updated', { name: data.name }))
@@ -89,14 +103,15 @@ export function AccountFormDialog({
           displayName: data.name,
           email: data.email,
           role: data.role,
+          communityId,
           parishId: data.role === 'ADMIN' ? null : parishId ?? null,
           password: data.password && data.password.length >= 8 ? data.password : null,
         })
         toast(t('features.parish.created', { name: data.name }))
       }
       onClose()
-    } catch {
-      toast(t('common.error'), 'alert')
+    } catch (error) {
+      toast(error instanceof Error ? error.message : t('common.error'), 'alert')
     }
   }
 
@@ -147,6 +162,13 @@ export function AccountFormDialog({
             ))}
           </select>
         </div>
+        {!['ADMIN', 'PARISH'].includes(selectedRole) && <div>
+          <Label htmlFor="account-community">{t('features.areas.community')}</Label>
+          <select id="account-community" className={SELECT_CLS} required={selectedRole === 'COMMUNITY'} {...register('communityId')}>
+            <option value="">{t('warehouse.parish')}</option>
+            {communities.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </div>}
       </form>
     </Dialog>
   )

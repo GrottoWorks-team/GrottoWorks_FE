@@ -54,7 +54,7 @@ vi.mock('@/features/season/season-context', () => ({
 }))
 
 vi.mock('@/lib/auth', () => ({
-  useAuth: () => ({ user: { id: 'mo-1', role: 'MATERIAL_OFFICER' }, isPending: false }),
+  useAuth: () => ({ user: { id: 'mo-1', role: 'MO' }, isPending: false }),
 }))
 
 vi.mock('react-router-dom', async () => {

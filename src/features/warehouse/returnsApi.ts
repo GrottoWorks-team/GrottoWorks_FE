@@ -1,3 +1,4 @@
+import { useWarehouseScope } from './scope'
 // Phiếu trả vật tư về kho tổng (F-RES-23) — khu → kho tổng cuối mùa.
 //   GET  /api/v1/parish-returns
 //   POST /api/v1/parish-returns                      (MO của khu hoặc PARISH)
@@ -64,11 +65,13 @@ function unwrap<T>(response: { data?: T } | T): T {
 }
 
 export function useParishReturns(params: ParishReturnQuery, options: { enabled?: boolean } = {}) {
+  const scope = useWarehouseScope()
   return useQuery({
-    queryKey: parishReturnKeys.list(params as unknown as Record<string, unknown>),
+    queryKey: [...parishReturnKeys.list(params as unknown as Record<string, unknown>), ...scope.key],
     queryFn: async () => {
       const res = await apiPaged<ParishReturnDto>(
-        `/api/v1/parish-returns${buildQuery({
+        `/api/v1/${scope.prefix}-returns${buildQuery({
+          communityId: scope.communityId,
           seasonId: params.seasonId,
           workAreaId: params.workAreaId,
           status: params.status,
@@ -104,9 +107,10 @@ function useReturnMutation<TVariables>(mutationFn: (variables: TVariables) => Pr
 }
 
 export function useCreateParishReturn() {
+  const scope = useWarehouseScope()
   return useReturnMutation(
     (payload: { seasonId: string; sourceWorkAreaId: string; items: { materialId: string; quantity: number }[]; note?: string | null }) =>
-      api<{ data?: ParishReturnDto } | ParishReturnDto>('/api/v1/parish-returns', {
+      api<{ data?: ParishReturnDto } | ParishReturnDto>(`/api/v1/${scope.prefix}-returns`, {
         method: 'POST',
         body: JSON.stringify(payload),
       }).then(unwrap),
@@ -114,6 +118,7 @@ export function useCreateParishReturn() {
 }
 
 export function useConfirmParishReturn() {
+  const scope = useWarehouseScope()
   return useReturnMutation(
     (payload: {
       parishReturnId: string
@@ -122,7 +127,7 @@ export function useConfirmParishReturn() {
       note?: string | null
     }) =>
       api<{ data?: ParishReturnDto } | ParishReturnDto>(
-        `/api/v1/parish-returns/${payload.parishReturnId}/confirm-receipt`,
+        `/api/v1/${scope.prefix}-returns/${payload.parishReturnId}/confirm-receipt`,
         {
           method: 'POST',
           headers: { 'If-Match': `"${payload.version}"` },
@@ -133,8 +138,9 @@ export function useConfirmParishReturn() {
 }
 
 export function useCancelParishReturn() {
+  const scope = useWarehouseScope()
   return useReturnMutation((payload: { parishReturnId: string; version: number; reason: string }) =>
-    api<{ data?: ParishReturnDto } | ParishReturnDto>(`/api/v1/parish-returns/${payload.parishReturnId}/cancel`, {
+    api<{ data?: ParishReturnDto } | ParishReturnDto>(`/api/v1/${scope.prefix}-returns/${payload.parishReturnId}/cancel`, {
       method: 'POST',
       headers: { 'If-Match': `"${payload.version}"` },
       body: JSON.stringify({ version: payload.version, reason: payload.reason }),

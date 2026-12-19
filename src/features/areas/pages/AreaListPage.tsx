@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
 import { viDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { canManageArea } from '@/lib/ownership'
 import { useAuth } from '@/lib/auth'
 import { useSeasonContext, useSeasonLocked } from '@/features/season/season-context'
 import { useSeasonDashboard } from '@/features/dashboards/api'
@@ -57,7 +58,7 @@ export default function AreaListPage() {
   const { user } = useAuth()
   // Từ 11/11/2026: Ban hành giáo (role FE `COMMUNITY`, BE `PARISH`) là người tạo/sửa/
   // phân công khu vực (trưởng khu + trưởng nhóm vật tư); ADMIN (FE `PARISH`) chỉ xem.
-  const canEdit = user?.role === 'COMMUNITY'
+  const canEdit = user?.role === 'PARISH' || user?.role === 'COMMUNITY'
 
   // Mùa lấy từ header (SeasonProvider). URL vẫn là nguồn sự thật: dropdown của
   // trang và khung chọn mùa trên header cùng ghi `?season=`.
@@ -106,7 +107,7 @@ export default function AreaListPage() {
   }
   const { data: communities = [] } = useCommunities()
   const { data: dashboard } = useSeasonDashboard(
-    selectedSeason !== 'all' ? selectedSeason : undefined,
+    user?.role === 'PARISH' && selectedSeason !== 'all' ? selectedSeason : undefined,
   )
 
   // Đồng bộ khi URL đổi từ ngoài (link có `?season=`, back/forward). Không xử lý
@@ -156,7 +157,7 @@ export default function AreaListPage() {
   useEffect(() => {
     if (!editAreaId || !canManageAreas) return
     const hit = rawAreas.find((a) => a.id === editAreaId)
-    if (!hit) return
+    if (!hit || !canManageArea(user, hit)) return
     setEditing(hit)
     // 03/12/2026: phải mở dialog, nếu chỉ `setEditing` thì link "sửa khu này" mở ra không thấy gì.
     setFormOpen(true)
@@ -257,7 +258,7 @@ export default function AreaListPage() {
         key: 'actions',
         header: t('common.actions'),
         render: (a: WorkArea) =>
-          canManageAreas ? (
+          canManageAreas && canManageArea(user, a) ? (
             <div className="flex justify-end gap-1">
               <Button
                 variant="ghost"
@@ -303,7 +304,7 @@ export default function AreaListPage() {
           ),
       },
     ],
-    [t, users, seasonMap, canManageAreas],
+    [t, users, seasonMap, canManageAreas, user],
   )
 
   const isPending = isAreasPending || isSeasonsPending
@@ -311,7 +312,7 @@ export default function AreaListPage() {
 
   const openDetail = (id: string) => setDetailAreaId(id)
   const goTasks = (id: string) =>
-    navigate(`${pathname.startsWith('/parish') ? '/parish' : '/community'}/areas/${id}/tasks`)
+    user?.role === 'COMMUNITY' ? openDetail(id) : navigate(`${pathname.startsWith('/parish') ? '/parish' : '/community'}/areas/${id}/tasks`)
 
   return (
     <div>
@@ -469,7 +470,7 @@ export default function AreaListPage() {
                         {t(`status.${a.status}`)}
                       </span>
                     </span>
-                    {canManageAreas && (a.status === 'PLANNED' || a.status === 'IN_PROGRESS') && (
+                    {canManageAreas && canManageArea(user, a) && (a.status === 'PLANNED' || a.status === 'IN_PROGRESS') && (
                       <button
                         type="button"
                         aria-label={t('features.areas.noWork')}

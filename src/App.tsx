@@ -1,3 +1,4 @@
+import { withWarehouseScope } from '@/features/warehouse/scope'
 import { Suspense, lazy, useEffect } from 'react'
 import type { ComponentType } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
@@ -68,7 +69,19 @@ const GrottoDesignerPage = lazy(() => import('@/features/designer/pages/GrottoDe
 
 // Trang tháº­t theo route `to` cá»§a nav-config; má»¥c chÆ°a cÃ³ â†’ Placeholder.
 // Task 5+ thÃªm dáº§n vÃ o map nÃ y (pattern lazy page).
+const ScopedInventory = withWarehouseScope(ParishInventoryPage)
+const ScopedDistributions = withWarehouseScope(DistributionListPage)
+const ScopedReturns = withWarehouseScope(ParishReturnPage)
+
 const PAGES: Record<string, ComponentType> = {
+  '/community/personnel': lazy(() => import('@/features/personnel/PersonnelPage')),
+  '/community-coordinator/personnel': lazy(() => import('@/features/personnel/PersonnelPage')),
+  '/community-coordinator/areas': AreaListPage,
+  '/community-coordinator/checklist': ChecklistPage,
+  '/community-coordinator/warehouse': ScopedInventory,
+  '/community-coordinator/warehouse/distributions': ScopedDistributions,
+  '/community-coordinator/warehouse/returns': ScopedReturns,
+  '/community-coordinator/notifications': RoleNotificationsPage,
   // Admin (hệ thống) chỉ xem mùa → mùa nằm trong tab của hub "Giáo xứ & cộng đoàn"
   // (URL cũ `/parish/seasons` xử lý ở DYNAMIC bên dưới).
   '/community/seasons': SeasonListPage,
@@ -83,11 +96,11 @@ const PAGES: Record<string, ComponentType> = {
   '/material-officer/categories': MaterialCategoriesPage,
   '/material-officer/materials': MaterialListPage,
   '/material-officer/inventory': MaterialInventoryPage,
-  '/material-officer/distributions': DistributionListPage,
-  '/material-officer/returns': ParishReturnPage,
-  '/community/warehouse': ParishInventoryPage,
-  '/community/warehouse/distributions': DistributionListPage,
-  '/community/warehouse/returns': ParishReturnPage,
+  '/material-officer/distributions': ScopedDistributions,
+  '/material-officer/returns': ScopedReturns,
+  '/community/warehouse': ScopedInventory,
+  '/community/warehouse/distributions': ScopedDistributions,
+  '/community/warehouse/returns': ScopedReturns,
   '/community/stocktake': StocktakePage,
   '/community/purchases': CommitteeApprovalPage,
   '/community/donations': DonationListPage,
@@ -129,7 +142,7 @@ const PAGES: Record<string, ComponentType> = {
 // Route cÃ³ param â€” nav-config khÃ´ng mÃ´ táº£ Ä‘Æ°á»£c, khai bÃ¡o tÆ°á»ng minh theo role
 // (page tá»± Ä‘á»c useParams/useLocation Ä‘á»ƒ biáº¿t ngá»¯ cáº£nh mount).
 const DYNAMIC: Partial<Record<Role, { path: string; Page: ComponentType }[]>> = {
-  MATERIAL_OFFICER: [
+  MO: [
     { path: 'purchases/:id', Page: PurchaseDetailPage },
   ],
   LEADER: [
@@ -142,7 +155,7 @@ const DYNAMIC: Partial<Record<Role, { path: string; Page: ComponentType }[]>> = 
     // Designer 2D (phác thảo mặt bằng + BOM) — module riêng của main.
     { path: 'areas/:areaId/designer', Page: GrottoDesignerPage },
   ],
-  COMMUNITY: [
+  PARISH: [
     // 26/11/2026: sơ đồ khuôn viên đã gộp vào UI khu vực → URL cũ chuyển về danh sách khu.
     { path: 'map', Page: LegacyCommunityMapRedirect },
     { path: 'areas/:id/tasks', Page: TaskListPage },
@@ -150,7 +163,7 @@ const DYNAMIC: Partial<Record<Role, { path: string; Page: ComponentType }[]>> = 
     { path: 'areas/:areaId/designer', Page: GrottoDesignerPage },
     { path: 'purchases/:id', Page: PurchaseDetailPage },
   ],
-  PARISH: [
+  ADMIN: [
     { path: 'purchases/:id', Page: PurchaseDetailPage },
     // Bản đồ giáo xứ đã gộp vào tab Khu vực (26/11/2026).
     { path: 'communities/map', Page: LegacyParishMapRedirect },
@@ -205,7 +218,7 @@ function LegacyDesignRedirect() {
   return <Navigate to={`${prefix}/areas/${id}/builder`} replace />
 }
 
-const ROLES: Role[] = ['COMMUNITY', 'LEADER', 'MATERIAL_OFFICER', 'PARISH']
+const ROLES: Role[] = ['PARISH', 'COMMUNITY', 'LEADER', 'MO', 'ADMIN']
 
 // Placeholder lazy cho má»i route con â€” Task 4+ thay báº±ng page tháº­t.
 function Placeholder({ label }: { label: string }) {
@@ -275,7 +288,7 @@ function roleRoutes(role: Role) {
       <Route
         index
         element={
-          role === 'COMMUNITY' ? (
+          role === 'COMMUNITY' ? <AreaListPage /> : role === 'PARISH' ? (
             <Suspense fallback={null}>
               <CommitteeOverview />
             </Suspense>
@@ -283,7 +296,7 @@ function roleRoutes(role: Role) {
             <Suspense fallback={null}>
               <LeaderOverview />
             </Suspense>
-          ) : role === 'MATERIAL_OFFICER' ? (
+          ) : role === 'MO' ? (
             <Suspense fallback={null}>
               <OfficerOverview />
             </Suspense>

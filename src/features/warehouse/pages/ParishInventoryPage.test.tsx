@@ -32,7 +32,7 @@ vi.mock('../api', () => {
 })
 
 vi.mock('@/lib/auth', () => ({
-  useAuth: () => ({ user: { id: 'u-1', role: 'COMMUNITY' } }),
+  useAuth: () => ({ user: { id: 'u-1', role: 'PARISH' } }),
 }))
 
 vi.mock('@/components/ui/toast', () => ({

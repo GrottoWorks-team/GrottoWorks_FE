@@ -198,14 +198,14 @@ export function useAdminSkills() {
   })
 }
 
-function useAdminMutation<TVars>(
+function useAdminMutation<TVars, TResult>(
   invalidate: readonly unknown[][],
-  fn: (vars: TVars) => Promise<unknown>,
+  fn: (vars: TVars) => Promise<TResult>,
 ) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: fn,
-    onSuccess: () => {
+    onSettled: () => {
       for (const key of invalidate) void qc.invalidateQueries({ queryKey: key })
     },
   })
@@ -231,6 +231,7 @@ export function useUpdateUser() {
     phone?: string | null
     parishId?: string | null
     status?: 'ACTIVE' | 'INACTIVE'
+    communityId?: string | null
   }) =>
     api<AdminUserDto>('/api/v1/admin/users/' + id, {
       method: 'PATCH',
@@ -259,11 +260,11 @@ export function useUnlockUser() {
   )
 }
 export function useAssignUserRole() {
-  return useAdminMutation([['users']], ({ id, version, role, parishId }: { id: string; version?: number; role: string; parishId?: string | null }) =>
+  return useAdminMutation([['users']], ({ id, version, role, parishId, communityId }: { id: string; version?: number; role: string; parishId?: string | null; communityId?: string | null }) =>
     api<AdminUserDto>('/api/v1/admin/users/' + id + '/role', {
       method: 'PUT',
       headers: version !== undefined ? { 'If-Match': '"' + version + '"' } : undefined,
-      body: JSON.stringify({ role, parishId, version }),
+      body: JSON.stringify({ role, parishId, communityId, version }),
     }),
   )
 }
@@ -349,10 +350,12 @@ export function useRenameSkill() {
 
 export function useRoleLabel(): Record<Role, string> {
   return {
-    PARISH: 'Quản trị',
-    COMMUNITY: 'Ban hành giáo',
+    ADMIN: 'Quản trị',
+    PARISH: 'Ban hành giáo',
+    COMMUNITY: 'Điều phối giáo họ',
     LEADER: 'Trưởng khu',
-    MATERIAL_OFFICER: 'Trưởng ban hành giáo',
+    MO: 'Phụ trách vật tư',
+    VOLUNTEER: 'Tình nguyện viên',
   }
 }
 

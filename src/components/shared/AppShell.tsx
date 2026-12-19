@@ -59,7 +59,7 @@ export function AppShell({ role }: { role?: Role }) {
 
   // Khung chọn mùa chỉ đặt ở 3 role vận hành theo mùa; PARISH quản lý mùa ở
   // trang "Mùa Giáng sinh" nên không cần.
-  const showSeasonPicker = r === 'COMMUNITY' || r === 'LEADER' || r === 'MATERIAL_OFFICER'
+  const showSeasonPicker = r === 'PARISH' || r === 'COMMUNITY' || r === 'LEADER' || r === 'MO'
 
   // Badge điều hướng:
   // - purchases: endpoint THẬT (chỉ PARISH/LEADER/MO đọc được → ADMIN không bật,
@@ -67,7 +67,7 @@ export function AppShell({ role }: { role?: Role }) {
   // - support: chưa nối badge (có thể đếm bằng `GET /support-requests?status=OPEN&size=1`
   //   lấy page.totalItems) → hiện giữ 0.
   const canReadPurchases =
-    r === 'COMMUNITY' || r === 'LEADER' || r === 'MATERIAL_OFFICER'
+    r === 'PARISH' || r === 'LEADER' || r === 'MO'
   const { data: pendingPurchases = [] } = useQuery({
     queryKey: ['purchaseRequests', 'pendingApproval'],
     enabled: canReadPurchases,

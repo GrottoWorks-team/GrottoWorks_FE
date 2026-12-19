@@ -61,7 +61,7 @@ export default function SupportListPage() {
   const seasonLocked = useSeasonLocked()
 
   const { user } = useAuth()
-  const canManage = user?.role === 'LEADER' || user?.role === 'MATERIAL_OFFICER'
+  const canManage = user?.role === 'LEADER' || user?.role === 'MO'
   // Pen tách 2 chế độ: ban hành giáo xem cả giáo xứ (3 thẻ số liệu + cột phụ);
   // trưởng khu chỉ cần danh sách yêu cầu của khu mình.
   const isLeader = user?.role === 'LEADER'
@@ -308,7 +308,7 @@ export default function SupportListPage() {
 
       <div className="flex w-full flex-col gap-[16px]">
         {/* 02/12/2026: luồng vật tư giữa các khu — MO gửi đề nghị, leader khu nguồn duyệt. */}
-        {user?.role === 'MATERIAL_OFFICER' && <MaterialSupportPanel mode="offer" />}
+        {user?.role === 'MO' && <MaterialSupportPanel mode="offer" />}
         {user?.role === 'LEADER' && <MaterialSupportPanel mode="approve" />}
 
         {!isLeader && (

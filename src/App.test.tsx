@@ -29,7 +29,7 @@ describe('App', () => {
   })
 
   it('NAV: COMMUNITY có seasons, areas, support, checklist, reports, volunteers và kho tổng; LEADER không duyệt mua', () => {
-    const commItems = NAV.COMMUNITY.flatMap((g) => g.items)
+    const commItems = NAV.PARISH.flatMap((g) => g.items)
     const commPaths = commItems.map((i) => i.to)
     expect(commPaths).toContain('/community')
     expect(commPaths).toContain('/community/seasons')
@@ -44,7 +44,7 @@ describe('App', () => {
     expect(commPaths).toContain('/community/purchases')
     expect(commPaths).toContain('/community/donations')
 
-    const parishItems = NAV.PARISH.flatMap((g) => g.items)
+    const parishItems = NAV.ADMIN.flatMap((g) => g.items)
     const parishPaths = parishItems.map((i) => i.to)
     // 11/11/2026: khu vực công tác + bản đồ nằm trong hub "Giáo xứ & cộng đoàn"
     // (không còn là mục menu riêng).

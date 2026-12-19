@@ -4,6 +4,7 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { api } from '@/lib/api'
+import i18n from '@/lib/i18n'
 import { useAuth } from '@/lib/auth'
 import type { CreateWorkAreaRequest, WorkAreaDto } from '@/types/parish'
 import { toWorkArea } from '@/features/parish/mappers'
@@ -21,8 +22,9 @@ export const areaKeys = {
 
 /** GET /api/v1/seasons/{seasonId}/work-areas — một mùa. */
 export function useSeasonAreas(seasonId?: string) {
+  const { user } = useAuth()
   return useQuery({
-    queryKey: areaKeys.bySeason(seasonId ?? ''),
+    queryKey: [...areaKeys.bySeason(seasonId ?? ''), user?.id, user?.role, user?.parishId, user?.communityId],
     queryFn: async () => {
       const list = await api<WorkAreaDto[]>(
         `/api/v1/seasons/${seasonId}/work-areas?size=100`,
@@ -35,11 +37,12 @@ export function useSeasonAreas(seasonId?: string) {
 
 /** Gộp khu vực của nhiều mùa. Khi seasonIds không truyền: tự động lấy tất cả các mùa. */
 export function useAreas(seasonIds?: string[]) {
+  const { user } = useAuth()
   const { data: allSeasons = [] } = useSeasons()
   const effectiveSeasonIds = seasonIds ?? allSeasons.map((s) => s.id)
   const results = useQueries({
     queries: effectiveSeasonIds.map((seasonId) => ({
-      queryKey: areaKeys.bySeason(seasonId),
+      queryKey: [...areaKeys.bySeason(seasonId), user?.id, user?.role, user?.parishId, user?.communityId],
       queryFn: async () => {
         const list = await api<WorkAreaDto[]>(
           `/api/v1/seasons/${seasonId}/work-areas?size=100`,
@@ -97,8 +100,9 @@ export interface WorkAreaProgressDto {
 }
 
 export function useAreaProgress(areaId?: string) {
+  const { user } = useAuth()
   return useQuery({
-    queryKey: ['area', areaId ?? '', 'progress'] as const,
+    queryKey: ['area', areaId ?? '', 'progress', user?.id, user?.role, user?.parishId, user?.communityId] as const,
     queryFn: () => api<WorkAreaProgressDto>(`/api/v1/work-areas/${areaId}/progress`),
     enabled: Boolean(areaId),
     retry: false,
@@ -107,8 +111,9 @@ export function useAreaProgress(areaId?: string) {
 
 /** GET /api/v1/work-areas/{id} */
 export function useArea(id?: string) {
+  const { user } = useAuth()
   return useQuery({
-    queryKey: ['area', id ?? ''],
+    queryKey: ['area', id ?? '', user?.id, user?.role, user?.parishId, user?.communityId],
     queryFn: async () => toWorkArea(await api<WorkAreaDto>(`/api/v1/work-areas/${id}`)),
     enabled: Boolean(id),
   })
@@ -122,7 +127,7 @@ export function useCreateArea() {
         method: 'POST',
         body: JSON.stringify(data),
       }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: areaKeys.all }),
+    onSettled: () => qc.invalidateQueries({ queryKey: areaKeys.all }),
   })
 }
 
@@ -156,6 +161,13 @@ export interface AreaUpdateInput {
  *   PUT   /work-areas/{id}/material-officer   → trưởng nhóm vật tư (user role MO)
  * Mỗi lời gọi trả WorkAreaDto với version mới → dùng làm If-Match cho lời gọi kế.
  */
+export class PartialAreaUpdateError extends Error {
+  constructor(detail: string) {
+    super(i18n.t('features.areas.partialSave', { detail }))
+    this.name = 'PartialAreaUpdateError'
+  }
+}
+
 export function useUpdateArea() {
   const qc = useQueryClient()
   return useMutation({
@@ -167,7 +179,6 @@ export function useUpdateArea() {
       startDate,
       deadline,
       categoryId,
-      communityId,
       leaderId,
       officerId,
       mapX,
@@ -187,46 +198,45 @@ export function useUpdateArea() {
           ? { mapX: mapX ?? null, mapY: mapY ?? null }
           : {}),
       }
-      if (Object.values(planning).some((v) => v !== undefined)) {
-        dto = await api<WorkAreaDto>(`/api/v1/work-areas/${id}`, {
-          method: 'PATCH',
-          headers: ifMatch(current),
-          body: JSON.stringify(planning),
-        })
-        current = dto.version ?? current
-      }
+      try {
+        if (Object.values(planning).some((v) => v !== undefined)) {
+          dto = await api<WorkAreaDto>(`/api/v1/work-areas/${id}`, {
+            method: 'PATCH',
+            headers: ifMatch(current),
+            body: JSON.stringify(planning),
+          })
+          current = dto.version ?? current
+        }
 
-      if (communityId !== undefined) {
-        // 08/12/2026: gửi cả `null` để BỎ cộng đoàn (trước đây chỉ gửi khi có id nên chuyển khu về cấp giáo xứ
-        // không xoá được cộng đoàn cũ).
-        dto = await api<WorkAreaDto>(`/api/v1/work-areas/${id}/community`, {
-          method: 'PUT',
-          headers: ifMatch(current),
-          body: JSON.stringify({ communityId: communityId ?? null }),
-        })
-        current = dto.version ?? current
-      }
+        if (leaderId) {
+          dto = await api<WorkAreaDto>(`/api/v1/work-areas/${id}/leader`, {
+            method: 'PUT',
+            headers: ifMatch(current),
+            body: JSON.stringify({ userId: leaderId }),
+          })
+          current = dto.version ?? current
+        }
 
-      if (leaderId) {
-        dto = await api<WorkAreaDto>(`/api/v1/work-areas/${id}/leader`, {
-          method: 'PUT',
-          headers: ifMatch(current),
-          body: JSON.stringify({ userId: leaderId }),
-        })
-        current = dto.version ?? current
-      }
+        if (officerId) {
+          dto = await api<WorkAreaDto>(`/api/v1/work-areas/${id}/material-officer`, {
+            method: 'PUT',
+            headers: ifMatch(current),
+            body: JSON.stringify({ userId: officerId }),
+          })
+        }
 
-      if (officerId) {
-        dto = await api<WorkAreaDto>(`/api/v1/work-areas/${id}/material-officer`, {
-          method: 'PUT',
-          headers: ifMatch(current),
-          body: JSON.stringify({ userId: officerId }),
-        })
+        return dto ? toWorkArea(dto) : undefined
+      } catch (error) {
+        if (dto) throw new PartialAreaUpdateError(error instanceof Error ? error.message : '')
+        throw error
       }
-
-      return dto ? toWorkArea(dto) : undefined
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: areaKeys.all }),
+    onSettled: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: areaKeys.all }),
+        qc.invalidateQueries({ queryKey: ['area'] }),
+      ])
+    },
   })
 }
 

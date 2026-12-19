@@ -65,8 +65,8 @@ export default function PurchaseDetailPage() {
   }
 
   // 02/12/2026: leader khu không còn tạo nhiệm vụ đi mua; PARISH duyệt đơn, MO ghi nhận lần mua của giáo xứ.
-  const isParish = user?.role === 'COMMUNITY'
-  const isOfficer = user?.role === 'MATERIAL_OFFICER'
+  const isParish = user?.role === 'PARISH'
+  const isOfficer = user?.role === 'MO'
 
   const handleApprove = async () => {
     try {

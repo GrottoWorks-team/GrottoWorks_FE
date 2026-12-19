@@ -19,7 +19,7 @@ vi.mock('@/lib/api', () => ({
         displayName: 'Giuse Trần Văn Bình',
         name: 'Giuse Trần Văn Bình',
         email: 'bao.tran@giaoxuthanhtam.org.vn',
-        role: 'COMMUNITY',
+        role: 'PARISH',
         communityId: 'c1',
         points: 0,
         skills: [],

@@ -1,3 +1,4 @@
+import { useWarehouseScope } from '../scope'
 // Phiếu phân xuống kho tổng → khu (/community/distributions, /material-officer/distributions).
 // PARISH (web COMMUNITY) tạo/huỷ; MO của khu đích xác nhận số nhận được.
 // Bố cục/màu/cỡ chữ theo bản thiết kế Pen "Mùa — Phiếu Phân Xuống (Tạo phiếu)".
@@ -57,7 +58,9 @@ function CreateDrawer({ seasonId, onClose }: { seasonId: string; onClose: () => 
   const { t } = useTranslation()
   const toast = useToast()
   const create = useCreateParishDistribution()
-  const { data: areas = [] } = useAreas([seasonId])
+  const { user: manager } = useAuth()
+  const { data: allAreas = [] } = useAreas([seasonId])
+  const areas = allAreas.filter(area => (area.communityId ?? null) === (manager?.communityId ?? null))
   const { data: inventory } = useParishInventory({ seasonId, size: 100 })
   const stock = inventory?.data ?? []
 
@@ -74,7 +77,7 @@ function CreateDrawer({ seasonId, onClose }: { seasonId: string; onClose: () => 
   const estimate = useMemo(() => new Map(requirements.map((row) => [row.materialId, row.requiredQuantity])), [requirements])
   const request = useMemo(() => candidates.find((row) => row.id === purchaseRequestId), [candidates, purchaseRequestId])
   const remaining = useMemo(
-    () => new Map((request?.items ?? []).map((item) => [item.materialId, item.requestedQuantity])),
+    () => new Map((request?.items ?? []).map((item) => [item.materialId, item.remainingQuantity ?? item.requestedQuantity])),
     [request],
   )
 
@@ -104,12 +107,17 @@ function CreateDrawer({ seasonId, onClose }: { seasonId: string; onClose: () => 
   // Chọn yêu cầu bổ sung → đổ sẵn các dòng đúng số lượng đơn (người dùng có thể giảm).
   useEffect(() => {
     if (kind !== 'SUPPLEMENT' || !request) return
-    setLines(request.items.map((item) => ({ materialId: item.materialId, quantity: String(item.requestedQuantity) })))
+    setLines(request.items.map((item) => ({ materialId: item.materialId, quantity: String(item.remainingQuantity ?? item.requestedQuantity) })))
   }, [kind, request])
 
-  const canSubmit = Boolean(targetWorkAreaId) && (kind === 'INITIAL' || Boolean(purchaseRequestId))
+  const totals = new Map<string, number>()
+  for (const line of lines) totals.set(line.materialId, (totals.get(line.materialId) ?? 0) + Number(line.quantity))
+  const validLines = lines.length > 0 && lines.every(line => line.materialId && Number.isFinite(Number(line.quantity)) && Number(line.quantity) > 0) &&
+    [...totals].every(([materialId, quantity]) => quantity <= limitOf(materialId) && quantity <= (available.get(materialId)?.confirmedAvailable ?? 0))
+  const canSubmit = Boolean(targetWorkAreaId) && (kind === 'INITIAL' || Boolean(purchaseRequestId)) && validLines
 
   const submit = async () => {
+    if (!canSubmit) return
     try {
       await create.mutateAsync({
         seasonId,
@@ -466,7 +474,7 @@ export default function DistributionListPage() {
   const [cancelTarget, setCancelTarget] = useState<ParishDistributionDto | null>(null)
   const [detailTarget, setDetailTarget] = useState<ParishDistributionDto | null>(null)
 
-  const { data, isPending, isError, refetch } = useParishDistributions({
+  const { data, isPending, isError, error: scopeError, refetch } = useParishDistributions({
     seasonId: seasonId || undefined,
     status: status || undefined,
     page,
@@ -475,8 +483,9 @@ export default function DistributionListPage() {
 
   const rows = data?.data ?? []
   const pageInfo = data?.page ?? { page: 1, size: pageSize, totalItems: 0, totalPages: 1 }
-  const isParish = user?.role === 'COMMUNITY'
-  const isOfficer = user?.role === 'MATERIAL_OFFICER'
+  const scope = useWarehouseScope()
+  const isParish = scope.writable
+  const isOfficer = user?.role === 'MO'
 
   const receivedCount = rows.filter((row) => row.status === 'RECEIVED').length
   const waitingCount = rows.filter((row) => row.status === 'IN_TRANSIT').length
@@ -567,7 +576,7 @@ export default function DistributionListPage() {
             <p className="py-10 text-center font-mono text-xs text-[#8AA298]">{t('common.loading')}</p>
           ) : isError ? (
             <div className="py-8 text-center">
-              <EmptyState text={t('features.warehouse.loadError')} />
+              <EmptyState text={t((scopeError as { code?: string })?.code === 'COMMUNITY_NOT_FOUND' ? 'warehouse.scopeUnavailable' : 'features.warehouse.loadError')} />
               <button
                 type="button"
                 onClick={() => void refetch()}
@@ -752,7 +761,7 @@ export default function DistributionListPage() {
             <p className="py-10 text-center font-mono text-xs text-[#8AA298]">{t('common.loading')}</p>
           ) : isError ? (
             <div className="py-8 text-center">
-              <EmptyState text={t('features.warehouse.loadError')} />
+              <EmptyState text={t((scopeError as { code?: string })?.code === 'COMMUNITY_NOT_FOUND' ? 'warehouse.scopeUnavailable' : 'features.warehouse.loadError')} />
               <button
                 type="button"
                 onClick={() => void refetch()}

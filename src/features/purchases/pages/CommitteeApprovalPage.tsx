@@ -186,7 +186,7 @@ export default function CommitteeApprovalPage() {
   // Trang dùng chung cho nhiều role → link chi tiết phải theo prefix của role hiện tại.
   const basePath = `/${rolePrefix(user?.role ?? 'LEADER')}/purchases`
   // BE chỉ cho role PARISH (web COMMUNITY) duyệt/từ chối purchase request.
-  const canDecide = user?.role === 'COMMUNITY'
+  const canDecide = user?.role === 'PARISH'
 
   const [search, setSearch] = useState('')
   const [tab, setTab] = useState<'ALL' | 'PENDING_APPROVAL' | 'PURCHASED' | 'PLANNING'>('ALL')

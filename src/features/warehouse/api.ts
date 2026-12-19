@@ -1,3 +1,4 @@
+import { useWarehouseScope } from './scope'
 // Parish warehouse (kho tổng giáo xứ) — Resource F-RES-21.
 //   GET  /api/v1/parish-inventory            (PARISH, ADMIN đọc)
 //   POST /api/v1/parish-inventory/opening-stock
@@ -133,7 +134,7 @@ export interface SupplementRequestCandidate {
   status: string
   reason?: string | null
   createdAt: string
-  items: { materialId: string; materialName: string; unit: string; requestedQuantity: number }[]
+  items: { materialId: string; materialName: string; unit: string; requestedQuantity: number; remainingQuantity?: number }[]
 }
 
 /** 26/11/2026: biên lai "vật tư Ban phụ trách đã mua" nhập thẳng vào kho tổng. */
@@ -207,11 +208,13 @@ export function useParishDonors(q?: string, options: { enabled?: boolean } = {})
 }
 
 export function useParishInventory(params: ParishInventoryQuery, options: { enabled?: boolean } = {}) {
+  const scope = useWarehouseScope()
   return useQuery({
-    queryKey: parishWarehouseKeys.inventory(params as unknown as Record<string, unknown>),
+    queryKey: [...parishWarehouseKeys.inventory(params as unknown as Record<string, unknown>), ...scope.key],
     queryFn: async () => {
       const res = await apiPaged<ParishInventoryBalanceDto>(
-        `/api/v1/parish-inventory${buildQuery({
+        `/api/v1/${scope.prefix}-inventory${buildQuery({
+          communityId: scope.communityId,
           seasonId: params.seasonId,
           materialId: params.materialId,
           page: params.page,
@@ -237,11 +240,13 @@ export function useParishMaterialHistory(
   params: { seasonId: string; materialId: string; from?: string; to?: string },
   options: { enabled?: boolean } = {},
 ) {
+  const scope = useWarehouseScope()
   return useQuery({
-    queryKey: parishWarehouseKeys.history(params as unknown as Record<string, unknown>),
+    queryKey: [...parishWarehouseKeys.history(params as unknown as Record<string, unknown>), ...scope.key],
     queryFn: async () => {
       const res = await api<ParishInventoryTransactionDto[] | { data?: ParishInventoryTransactionDto[] }>(
-        `/api/v1/parish-inventory/history${buildQuery({
+        `/api/v1/${scope.prefix}-inventory/history${buildQuery({
+          communityId: scope.communityId,
           seasonId: params.seasonId,
           materialId: params.materialId,
           from: params.from,
@@ -255,11 +260,12 @@ export function useParishMaterialHistory(
 }
 
 export function useRecordParishOpeningStock() {
+  const scope = useWarehouseScope()
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (payload: ParishOpeningStockPayload) =>
       api<{ data?: ParishInventoryTransactionDto } | ParishInventoryTransactionDto>(
-        '/api/v1/parish-inventory/opening-stock',
+        `/api/v1/${scope.prefix}-inventory/opening-stock`,
         { method: 'POST', body: JSON.stringify(payload) },
       ),
     onSuccess: () => {
@@ -269,11 +275,12 @@ export function useRecordParishOpeningStock() {
 }
 
 export function useAdjustParishInventory() {
+  const scope = useWarehouseScope()
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (payload: ParishAdjustmentPayload) =>
       api<{ data?: ParishInventoryTransactionDto } | ParishInventoryTransactionDto>(
-        '/api/v1/parish-inventory-adjustments',
+        `/api/v1/${scope.prefix}-inventory-adjustments`,
         { method: 'POST', body: JSON.stringify(payload) },
       ),
     onSuccess: () => {
@@ -284,6 +291,7 @@ export function useAdjustParishInventory() {
 
 /** 26/11/2026: biên lai nhập vật tư Ban phụ trách đã mua (kèm hoá đơn) vào kho tổng. */
 export function useParishPurchases(seasonId?: string, options: { enabled?: boolean } = {}) {
+  const scope = useWarehouseScope()
   return useQuery({
     queryKey: parishWarehouseKeys.purchases({ seasonId: seasonId ?? '' }),
     queryFn: async () => {
@@ -292,7 +300,7 @@ export function useParishPurchases(seasonId?: string, options: { enabled?: boole
       )
       return Array.isArray(res) ? res : (res.data ?? [])
     },
-    enabled: (options.enabled ?? true) && Boolean(seasonId),
+    enabled: (options.enabled ?? true) && scope.writable && scope.prefix === 'parish' && Boolean(seasonId),
   })
 }
 
@@ -317,11 +325,13 @@ export function useRecordParishPurchase() {
 }
 
 export function useParishDistributions(params: ParishDistributionQuery, options: { enabled?: boolean } = {}) {
+  const scope = useWarehouseScope()
   return useQuery({
-    queryKey: parishWarehouseKeys.distributions(params as unknown as Record<string, unknown>),
+    queryKey: [...parishWarehouseKeys.distributions(params as unknown as Record<string, unknown>), ...scope.key],
     queryFn: async () => {
       const res = await apiPaged<ParishDistributionDto>(
-        `/api/v1/parish-distributions${buildQuery({
+        `/api/v1/${scope.prefix}-distributions${buildQuery({
+          communityId: scope.communityId,
           seasonId: params.seasonId,
           workAreaId: params.workAreaId,
           status: params.status,
@@ -349,13 +359,16 @@ export function useParishDistributions(params: ParishDistributionQuery, options:
  * 26/11/2026: phiếu phân bổ sung bắt buộc trỏ tới yêu cầu, không nhập tay tự do.
  */
 export function useSupplementCandidates(workAreaId?: string) {
+  const scope = useWarehouseScope()
   return useQuery({
-    queryKey: ['parish-warehouse', 'supplement-candidates', workAreaId ?? ''],
-    enabled: Boolean(workAreaId),
+    queryKey: ['parish-warehouse', 'supplement-candidates', workAreaId ?? '', ...scope.key],
+    enabled: Boolean(workAreaId) && scope.writable,
     queryFn: async () => {
       if (!workAreaId) return []
       const res = await api<{ data?: SupplementRequestCandidate[] } | SupplementRequestCandidate[]>(
-        `/api/v1/purchase-requests?workAreaId=${workAreaId}&size=100`,
+        scope.prefix === 'community'
+          ? `/api/v1/community-distributions/supplement-candidates?workAreaId=${workAreaId}`
+          : `/api/v1/purchase-requests?workAreaId=${workAreaId}&size=100`,
       )
       const rows = Array.isArray(res) ? res : res.data ?? []
       const open = new Set(['APPROVED', 'BUYER_ASSIGNED', 'PURCHASED', 'PARTIALLY_RECEIVED'])
@@ -365,10 +378,11 @@ export function useSupplementCandidates(workAreaId?: string) {
 }
 
 export function useCreateParishDistribution() {
+  const scope = useWarehouseScope()
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (payload: CreateParishDistributionPayload) =>
-      api<{ data?: ParishDistributionDto } | ParishDistributionDto>('/api/v1/parish-distributions', {
+      api<{ data?: ParishDistributionDto } | ParishDistributionDto>(`/api/v1/${scope.prefix}-distributions`, {
         method: 'POST',
         body: JSON.stringify(payload),
       }),
@@ -379,11 +393,12 @@ export function useCreateParishDistribution() {
 }
 
 export function useConfirmParishDistribution() {
+  const scope = useWarehouseScope()
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ distributionId, version, items, note }: ConfirmParishDistributionPayload) =>
       api<{ data?: ParishDistributionDto } | ParishDistributionDto>(
-        `/api/v1/parish-distributions/${distributionId}/confirm-receipt`,
+        `/api/v1/${scope.prefix}-distributions/${distributionId}/confirm-receipt`,
         {
           method: 'POST',
           headers: { 'If-Match': `"${version}"` },
@@ -399,11 +414,12 @@ export function useConfirmParishDistribution() {
 }
 
 export function useCancelParishDistribution() {
+  const scope = useWarehouseScope()
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ distributionId, version, reason }: { distributionId: string; version: number; reason: string }) =>
       api<{ data?: ParishDistributionDto } | ParishDistributionDto>(
-        `/api/v1/parish-distributions/${distributionId}/cancel`,
+        `/api/v1/${scope.prefix}-distributions/${distributionId}/cancel`,
         {
           method: 'POST',
           headers: { 'If-Match': `"${version}"` },

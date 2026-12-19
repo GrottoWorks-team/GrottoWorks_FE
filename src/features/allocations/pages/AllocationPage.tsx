@@ -63,7 +63,7 @@ export default function AllocationPage() {
   const seasonLocked = useSeasonLocked()
 
   // Officer: chỉ khu mình phụ trách vật tư; role khác thấy mọi khu trong scope.
-  const isOfficer = user?.role === 'MATERIAL_OFFICER'
+  const isOfficer = user?.role === 'MO'
   const myAreas = useMemo(
     () => (isOfficer ? areas.filter((a) => a.officerId === user.id) : areas),
     [areas, isOfficer, user],

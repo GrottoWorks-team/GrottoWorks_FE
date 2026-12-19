@@ -63,7 +63,7 @@ vi.mock('@/features/areas/api', () => ({
 }))
 
 vi.mock('@/lib/auth', () => ({
-  useAuth: () => ({ user: { id: 'mo-1', role: 'MATERIAL_OFFICER' } }),
+  useAuth: () => ({ user: { id: 'mo-1', role: 'MO' } }),
 }))
 
 vi.mock('@/features/tasks/api', () => ({

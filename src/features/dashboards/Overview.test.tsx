@@ -9,7 +9,7 @@ import ParishOverview from './ParishOverview'
 import CommitteeOverview from './CommitteeOverview'
 
 vi.mock('@/lib/api', () => ({ api: vi.fn() }))
-vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: { role: 'PARISH' } }) }))
+vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: { role: 'ADMIN' } }) }))
 vi.mock('@/features/season/api', () => ({
   useSeasons: () => ({ data: [{
     id: 'season-a', name: 'Mùa hiện tại', status: 'ACTIVE', year: 2026,

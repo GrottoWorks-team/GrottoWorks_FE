@@ -41,7 +41,7 @@ export default function FundLedgerPage() {
   const { user } = useAuth()
   const { seasonId: headerSeasonId } = useSeasonContext()
   const { data: seasons = [] } = useSeasons()
-  const canWrite = user?.role === 'COMMUNITY'
+  const canWrite = user?.role === 'PARISH'
 
   const [seasonId, setSeasonId] = useState(headerSeasonId ?? '')
   const [kind, setKind] = useState<FundTransactionKind | ''>('')

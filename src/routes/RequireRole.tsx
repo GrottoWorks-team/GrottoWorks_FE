@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '@/lib/auth'
 import { Forbidden } from '@/pages/Forbidden'
-import { beRoleCanAccess } from '@/lib/roleMapping'
 import type { Role } from '@/types'
 
 // Chặn route theo role: chưa đăng nhập → /login; sai role → trang 403 thật.
@@ -15,10 +14,9 @@ export function RequireRole({ roles, children }: { roles: Role[]; children: Reac
     return (
       <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
     )
-  if (user.rawRole === 'VOLUNTEER') return <Navigate to="/volunteer" replace />
-  // BE trả mã vai trò khác mã web (PARISH → ADMIN, PARISH → COMMUNITY…):
-  // cho vào khi vai trò BE ánh xạ được sang khu vực này, tránh chặn oan.
-  if (!roles.includes(user.role) && !(user.rawRole && beRoleCanAccess(user.rawRole, roles)))
+  if (user.role === 'VOLUNTEER' || user.rawRole === 'VOLUNTEER') return <Navigate to="/volunteer" replace />
+  // Canonical roles must match exactly; a route prefix never grants another role's rights.
+  if (!roles.includes(user.role))
     return <Forbidden />
   return <>{children}</>
 }

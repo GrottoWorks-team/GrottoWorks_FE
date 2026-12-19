@@ -1,3 +1,5 @@
+import { useWarehouseScope } from '../scope'
+import { CommunityReceiptDialog } from '../CommunityReceiptDialog'
 // Kho tổng giáo xứ (/community/warehouse) — BE role PARISH quản lý, ADMIN chỉ đọc.
 // Tồn kho tổng tách khỏi tồn khu; MO không thấy màn này.
 import { useEffect, useMemo, useState } from 'react'
@@ -13,7 +15,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/components/ui/toast'
-import { useAuth } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 import { formatQuantity, formatVnd, viDateTime } from '@/lib/format'
 import { useSeasons } from '@/features/season/api'
@@ -466,7 +467,6 @@ function HistoryDialog({
 
 export default function ParishInventoryPage() {
   const { t } = useTranslation()
-  const { user } = useAuth()
   const { seasonId: headerSeasonId } = useSeasonContext()
   const { data: seasons = [] } = useSeasons()
   const { data: catalogResult } = useMaterialCatalog({ page: 1, size: 100 })
@@ -494,7 +494,7 @@ export default function ParishInventoryPage() {
     if (!seasonId && headerSeasonId) setSeasonId(headerSeasonId)
   }, [headerSeasonId, seasonId])
 
-  const { data: inventory, isPending, isError, refetch } = useParishInventory({
+  const { data: inventory, isPending, isError, error: inventoryError, refetch } = useParishInventory({
     seasonId,
     materialId: materialId || undefined,
     page: 1,
@@ -508,7 +508,8 @@ export default function ParishInventoryPage() {
 
   const rows = inventory?.data ?? []
   const pageInfo = inventory?.page ?? { page: 1, size: 100, totalItems: 0, totalPages: 1 }
-  const canWrite = user?.role === 'COMMUNITY'
+  const scope = useWarehouseScope()
+  const canWrite = scope.writable
   // 07/12/2026: không cộng số lượng của các đơn vị khác nhau (bao + tấm + mét + cuộn = 312 là
   // con số vô nghĩa) — tổng vật tư tính theo MẶT HÀNG; số lượng chính xác xem ở từng dòng.
   const inStockCount = useMemo(
@@ -590,7 +591,7 @@ export default function ParishInventoryPage() {
                 className="flex h-[38px] items-center gap-[7px] rounded-[11px] bg-[#0A5C36] px-[13px] shadow-[0px_6px_14px_#0A5C362E] transition-colors hover:bg-[#0D7344]"
               >
                 <ShoppingCart className="size-[13px] text-[#F2D07A]" aria-hidden />
-                <span className="text-[12px] font-bold text-white">{t('features.warehouse.purchaseBtn')}</span>
+                <span className="text-[12px] font-bold text-white">{t(scope.prefix === 'community' ? 'warehouse.receipt' : 'features.warehouse.purchaseBtn')}</span>
               </button>
             </>
           ) : undefined
@@ -660,7 +661,7 @@ export default function ParishInventoryPage() {
               <p className="py-10 text-center font-mono text-xs text-[#8AA298]">{t('common.loading')}</p>
             ) : isError ? (
               <div className="py-8 text-center">
-                <EmptyState text={t('features.warehouse.loadError')} />
+                <EmptyState text={t((inventoryError as { code?: string })?.code === 'COMMUNITY_NOT_FOUND' ? 'warehouse.scopeUnavailable' : 'features.warehouse.loadError')} />
                 <button
                   type="button"
                   onClick={() => void refetch()}
@@ -853,7 +854,8 @@ export default function ParishInventoryPage() {
       {adjustOpen && seasonId && (
         <AdjustmentDialog open seasonId={seasonId} rows={rows} onClose={() => setAdjustOpen(false)} />
       )}
-      {purchaseOpen && seasonId && (
+      {purchaseOpen && seasonId && scope.prefix === 'community' && <CommunityReceiptDialog seasonId={seasonId} onClose={() => setPurchaseOpen(false)} />}
+      {purchaseOpen && seasonId && scope.prefix === 'parish' && (
         <ParishPurchaseDialog seasonId={seasonId} onClose={() => setPurchaseOpen(false)} />
       )}
       <HistoryDialog open={Boolean(historyRow)} seasonId={seasonId} row={historyRow} onClose={() => setHistoryRow(null)} />

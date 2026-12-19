@@ -63,7 +63,7 @@ vi.mock('@/features/areas/api', () => ({
 }))
 
 const mockAuthUser = {
-  current: { id: 'u2', role: 'COMMUNITY', parishId: 'p1', name: 'Ban hành giáo' },
+  current: { id: 'u2', role: 'PARISH', parishId: 'p1', name: 'Ban hành giáo' },
 }
 vi.mock('@/lib/auth', () => ({
   useAuth: () => ({
@@ -113,14 +113,14 @@ describe('SeasonListPage (Flow 4 + Flow 6)', () => {
   })
 
   it('ADMIN hệ thống chỉ xem: ẩn nút Tạo mùa và cột thao tác (12/11/2026)', async () => {
-    mockAuthUser.current = { id: 'u1', role: 'PARISH', parishId: 'p1', name: 'Admin hệ thống' }
+    mockAuthUser.current = { id: 'u1', role: 'ADMIN', parishId: 'p1', name: 'Admin hệ thống' }
     setup()
     expect(screen.queryByRole('button', { name: 'Tạo mùa' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Tạo mùa mới từ mùa cũ' })).toBeNull()
     expect(screen.queryByText('Thao tác')).toBeNull()
     mockAuthUser.current = {
       id: 'u2',
-      role: 'COMMUNITY',
+      role: 'PARISH',
       parishId: 'p1',
       name: 'Ban hành giáo',
     }

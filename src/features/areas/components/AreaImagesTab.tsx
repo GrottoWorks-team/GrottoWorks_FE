@@ -7,6 +7,8 @@ import { ImagePlus, Loader2, Trash2 } from 'lucide-react'
 import { useToast } from '@/components/ui/toast'
 import { ImageUploadDialog } from '@/components/shared/ImageUploadDialog'
 import { useAuth } from '@/lib/auth'
+import { canManageArea } from '@/lib/ownership'
+import { useArea } from '../api'
 import { cn } from '@/lib/utils'
 import { addAreaImage, getAreaImageUrl, listAreaImages, removeAreaImage, type AreaImageMeta } from '../areaImages'
 
@@ -14,7 +16,8 @@ export function AreaImagesTab({ areaId }: { areaId: string }) {
   const { t } = useTranslation()
   const toast = useToast()
   const { user } = useAuth()
-  const canEdit = user?.role === 'COMMUNITY' || user?.role === 'PARISH'
+  const { data: area } = useArea(areaId)
+  const canEdit = user?.role === 'ADMIN' || Boolean(area && canManageArea(user, area))
   const [metas, setMetas] = useState<AreaImageMeta[]>([])
   const [urls, setUrls] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(true)
