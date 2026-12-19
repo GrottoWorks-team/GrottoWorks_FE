@@ -98,7 +98,7 @@ export function DirectDonationDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center p-4" role="dialog" aria-modal="true">
-      <button type="button" aria-label={t('common.cancel')} className="absolute inset-0 bg-[#06281B59]" onClick={onClose} />
+      <div aria-hidden="true" className="absolute inset-0 bg-[#06281B59]" />
       <section className="relative flex max-h-[86vh] w-full max-w-[560px] flex-col overflow-hidden rounded-[18px] border border-[#E3EAE0] bg-white shadow-[0px_24px_60px_#06281B40]">
         <header className="flex w-full items-start justify-between gap-3 px-[18px] pb-3 pt-4">
           <div className="flex flex-col gap-[2px]">

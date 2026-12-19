@@ -137,7 +137,7 @@ export function AppShell({ role }: { role?: Role }) {
               collapsed ? 'justify-center px-0' : 'px-[18px]',
             )}
           >
-            <div className="grid size-[38px] shrink-0 place-items-center rounded-[12px] border border-[#E9B94959] bg-gradient-to-br from-[#12805A] to-[#0A5C36]">
+            <div className="grid size-[38px] shrink-0 place-items-center rounded-[12px] border border-[#E9B94959] bg-[#0A5C36]">
               <Church className="size-[18px] text-[#E9B949]" aria-hidden />
             </div>
             {!collapsed && (

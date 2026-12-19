@@ -609,7 +609,7 @@ export default function ReadinessPage() {
       </Dialog>
 
       {/* Dialog: Reopen Checklist */}
-      <Dialog open={reopenOpen} onClose={() => setReopenOpen(false)} title={t('features.readiness.reopenTitle')}>
+      <Dialog closeOnBackdrop={false} open={reopenOpen} onClose={() => setReopenOpen(false)} title={t('features.readiness.reopenTitle')}>
         <div className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="reopen-reason">{t('features.readiness.reopenReason')} *</Label>
@@ -637,7 +637,7 @@ export default function ReadinessPage() {
       </Dialog>
 
       {/* Dialog: Mark Failed with Note */}
-      <Dialog open={failDialogOpen} onClose={() => setFailDialogOpen(false)} title={t('features.readiness.failDialogTitle')}>
+      <Dialog closeOnBackdrop={false} open={failDialogOpen} onClose={() => setFailDialogOpen(false)} title={t('features.readiness.failDialogTitle')}>
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">
             {t('features.readiness.itemLabel')} <b className="text-foreground">{selectedItem?.name}</b>
@@ -664,7 +664,7 @@ export default function ReadinessPage() {
       </Dialog>
 
       {/* Dialog: Link Corrective Task */}
-      <Dialog open={linkTaskDialogOpen} onClose={() => setLinkTaskDialogOpen(false)} title={t('features.readiness.linkTaskTitle')}>
+      <Dialog closeOnBackdrop={false} open={linkTaskDialogOpen} onClose={() => setLinkTaskDialogOpen(false)} title={t('features.readiness.linkTaskTitle')}>
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">
             {t('features.readiness.linkTaskDesc')} <b className="text-foreground">{selectedItem?.name}</b>
@@ -690,7 +690,7 @@ export default function ReadinessPage() {
       </Dialog>
 
       {/* Dialog: Attach Evidence */}
-      <Dialog open={evidenceDialogOpen} onClose={() => setEvidenceDialogOpen(false)} title={t('features.readiness.evidenceDialogTitle')}>
+      <Dialog closeOnBackdrop={false} open={evidenceDialogOpen} onClose={() => setEvidenceDialogOpen(false)} title={t('features.readiness.evidenceDialogTitle')}>
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">
             {t('features.readiness.evidenceDialogDesc')} <b className="text-foreground">{selectedItem?.name}</b>
@@ -716,7 +716,7 @@ export default function ReadinessPage() {
       </Dialog>
 
       {/* Dialog: Add Item */}
-      <Dialog open={addItemDialogOpen} onClose={() => setAddItemDialogOpen(false)} title={t('features.readiness.addItemTitle')}>
+      <Dialog closeOnBackdrop={false} open={addItemDialogOpen} onClose={() => setAddItemDialogOpen(false)} title={t('features.readiness.addItemTitle')}>
         <div className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="new-item-name">{t('features.readiness.itemNameLabel')}</Label>

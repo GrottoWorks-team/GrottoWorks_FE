@@ -60,6 +60,7 @@ function AcceptDialog({ offer, onClose }: { offer: BorrowedItem; onClose: () => 
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       title={t('features.borrowed.acceptTitle')}
@@ -125,6 +126,7 @@ function ReasonDialog({
   const [reason, setReason] = useState('')
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       title={title}
@@ -177,6 +179,7 @@ function ReturnDialog({ item, onClose }: { item: BorrowedItem; onClose: () => vo
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       title={t('features.borrowed.returnTitle')}
@@ -248,6 +251,7 @@ function IncidentDialog({ item, onClose }: { item: BorrowedItem; onClose: () => 
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       title={t('features.borrowed.incidentTitle')}
@@ -307,6 +311,7 @@ function AssignDialog({ item, onClose }: { item: BorrowedItem; onClose: () => vo
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       title={t('features.borrowed.assignTitle')}

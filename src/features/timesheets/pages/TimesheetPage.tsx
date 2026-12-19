@@ -83,6 +83,7 @@ function ReviewDialog({
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       title={title}

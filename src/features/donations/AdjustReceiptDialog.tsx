@@ -92,6 +92,7 @@ export function AdjustReceiptDialog({
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       title={t('features.donations.adjustTitle')}

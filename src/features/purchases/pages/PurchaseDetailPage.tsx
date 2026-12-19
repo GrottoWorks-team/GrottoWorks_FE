@@ -370,6 +370,7 @@ export default function PurchaseDetailPage() {
       {/* Dialog Duyệt F6 */}
       {approveOpen && (
         <Dialog
+          closeOnBackdrop={false}
           open
           onClose={() => setApproveOpen(false)}
           title={t('features.purchases.approveTitle', { code: request.id.slice(0, 8) })}
@@ -413,6 +414,7 @@ export default function PurchaseDetailPage() {
       {/* Dialog Từ chối F7 */}
       {rejectOpen && (
         <Dialog
+          closeOnBackdrop={false}
           open
           onClose={() => setRejectOpen(false)}
           title={t('features.purchases.rejectTitle', { code: request.id.slice(0, 8) })}

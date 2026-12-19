@@ -1,6 +1,7 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import DistributionListPage from './DistributionListPage'
+import { ToastProvider } from '@/components/ui/toast'
 
 let currentRole = 'PARISH'
 
@@ -98,5 +99,18 @@ describe('DistributionListPage', () => {
 
     expect(await screen.findByText('features.warehouse.receive')).toBeDefined()
     expect(screen.queryByText('features.warehouse.createDistribution')).toBeNull()
+  })
+
+  it('phiếu phân xuống giữ dữ liệu khi bấm nền ngoài và vẫn đóng bằng Esc', () => {
+    render(<ToastProvider><DistributionListPage /></ToastProvider>)
+    fireEvent.click(screen.getByText('features.warehouse.createDistribution'))
+    const dialog = screen.getByRole('dialog')
+    const note = within(dialog).getByRole('textbox') as HTMLTextAreaElement
+    fireEvent.change(note, { target: { value: 'Cấp thêm cho khu 1' } })
+    fireEvent.click(dialog.querySelector('[aria-hidden="true"].absolute.inset-0')!)
+    expect(screen.getByRole('dialog')).toBe(dialog)
+    expect(note.value).toBe('Cấp thêm cho khu 1')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })

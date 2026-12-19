@@ -207,6 +207,7 @@ export default function MaterialReceiptsPage() {
 
       {target && (
         <Dialog
+          closeOnBackdrop={false}
           open
           onClose={() => setTarget(null)}
           title={t('features.supportReceipts.dialogTitle')}

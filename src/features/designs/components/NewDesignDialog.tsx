@@ -69,6 +69,7 @@ export function NewDesignDialog({
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       size="md"

@@ -13,7 +13,8 @@ const SIZES = {
   xl: 'max-w-[820px]',
 } as const
 
-// Dialog tự viết (không Radix): overlay + card grotto. Esc + click overlay đóng,
+// Dialog tự viết (không Radix): overlay + card grotto. Esc đóng; form nhập liệu
+// dùng closeOnBackdrop={false} để bấm nền ngoài không làm mất dữ liệu.
 // mở dialog focus nút close (focus trap đầy đủ hoãn — demo 1 vòng Tab là đủ).
 // Chiều cao: panel bị chặn max-h theo viewport, phần thân cuộn được, header/footer
 // ghim lại — form dài không bao giờ bị cắt mất nội dung.
@@ -24,6 +25,7 @@ export function Dialog({
   children,
   footer,
   size = 'sm',
+  closeOnBackdrop = true,
 }: {
   open: boolean
   onClose: () => void
@@ -32,6 +34,8 @@ export function Dialog({
   footer?: ReactNode
   /** sm (mặc định) | md | lg — lg cho form nhiều trường. */
   size?: keyof typeof SIZES
+  /** Tắt cho form nhập liệu; không ảnh hưởng Esc, nút X hoặc đóng sau khi lưu. */
+  closeOnBackdrop?: boolean
 }) {
   const panelRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
@@ -68,7 +72,7 @@ export function Dialog({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      onClick={onClose}
+      onClick={closeOnBackdrop ? onClose : undefined}
     >
       {/* min-h-full + items-center: hộp thoại ngắn thì căn giữa; hộp thoại cao
           hơn màn hình thì overlay cuộn được — không cắt mất nội dung. */}

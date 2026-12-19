@@ -319,6 +319,7 @@ export default function MaterialCategoriesPage() {
 
       {/* Create / Edit Dialog */}
       <Dialog
+        closeOnBackdrop={false}
         open={dialogOpen}
         onClose={() => setDialogOpen(false)}
         title={editingCategory ? t('features.materials.categories.dialogEdit') : t('features.materials.categories.dialogCreate')}

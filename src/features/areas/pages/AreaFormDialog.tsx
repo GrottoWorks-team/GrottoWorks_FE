@@ -489,6 +489,7 @@ export function AreaFormDialog({
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       size="xl"

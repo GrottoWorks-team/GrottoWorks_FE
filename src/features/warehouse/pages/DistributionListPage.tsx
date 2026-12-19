@@ -138,7 +138,7 @@ function CreateDrawer({ seasonId, onClose }: { seasonId: string; onClose: () => 
 
   return (
     <div className="fixed inset-0 z-[60] flex justify-end" role="dialog" aria-modal="true">
-      <button type="button" aria-label={t('common.cancel')} className="absolute inset-0 bg-[#06281B66]" onClick={onClose} />
+      <div aria-hidden="true" className="absolute inset-0 bg-[#06281B66]" />
       <section className="relative flex h-full w-full max-w-[520px] flex-col overflow-hidden border-l border-[#E3EAE0] bg-white shadow-[-12px_0px_36px_#06281B33]">
         <header className="flex w-full items-center justify-between px-[22px] py-[18px]">
           <div className="flex flex-col gap-[3px]">
@@ -357,6 +357,7 @@ function ConfirmDialog({ distribution, onClose }: { distribution: ParishDistribu
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       size="lg"
@@ -435,6 +436,7 @@ function CancelDialog({ distribution, onClose }: { distribution: ParishDistribut
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       title={t('features.warehouse.cancelDistribution')}

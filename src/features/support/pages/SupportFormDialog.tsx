@@ -181,6 +181,7 @@ export function SupportFormDialog({ open, onClose }: { open: boolean; onClose: (
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open={open}
       onClose={onClose}
       size="lg"

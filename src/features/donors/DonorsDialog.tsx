@@ -86,7 +86,7 @@ export function DonorsDialog({
 
   return (
     <div className="fixed inset-0 z-[70] flex justify-end" role="dialog" aria-modal="true">
-      <button type="button" aria-label={t('common.close')} className="absolute inset-0 bg-[#06281B59]" onClick={onClose} />
+      <div aria-hidden="true" className="absolute inset-0 bg-[#06281B59]" />
       <section className="relative flex h-full w-full max-w-[460px] flex-col overflow-hidden rounded-l-[22px] border-l border-[#E3EAE0] bg-white shadow-[-20px_0px_40px_#06281B26]">
         <header className="flex w-full items-center justify-between gap-3 px-[18px] py-4">
           <div className="flex flex-col gap-[2px]">

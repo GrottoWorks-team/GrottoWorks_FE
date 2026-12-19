@@ -82,6 +82,7 @@ export function SkillDialog({ open, onOpenChange, skill }: SkillDialogProps) {
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open={open}
       onClose={() => onOpenChange(false)}
       title={skill ? t('features.skills.editTitle') : t('features.skills.createTitle')}

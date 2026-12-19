@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ToastProvider } from '@/components/ui/toast'
 import { TaskFormDialog } from './TaskFormDialog'
@@ -58,4 +58,26 @@ test('TaskFormDialog có ô chọn priority và datetime-local startAt', async (
   expect(startAtInput).toBeDefined()
   expect(startAtInput.type).toBe('datetime-local')
   expect(startAtInput.value).toBeTruthy()
+})
+
+test('bấm nền ngoài giữ thông tin nhiệm vụ và lưu thành công vẫn đóng', async () => {
+  const onClose = vi.fn()
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <ToastProvider><TaskFormDialog onClose={onClose} /></ToastProvider>
+    </QueryClientProvider>,
+  )
+  const title = document.getElementById('task-title') as HTMLInputElement
+  fireEvent.change(title, { target: { value: 'Dựng khung hang đá' } })
+  fireEvent.change(document.getElementById('task-criteria')!, { target: { value: 'Khung đã được kiểm tra chắc chắn' } })
+  fireEvent.change(document.getElementById('task-area')!, { target: { value: 'a1' } })
+  fireEvent.change(document.getElementById('task-due')!, { target: { value: '2027-01-10' } })
+  fireEvent.click(screen.getByRole('checkbox', { name: /Điện/ }))
+  fireEvent.click(screen.getByRole('dialog'))
+  expect(onClose).not.toHaveBeenCalled()
+  expect(title.value).toBe('Dựng khung hang đá')
+  expect((screen.getByRole('checkbox', { name: /Điện/ }) as HTMLInputElement).checked).toBe(true)
+  fireEvent.submit(document.getElementById('task-form')!)
+  await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
 })

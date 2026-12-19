@@ -345,6 +345,7 @@ export default function MaterialReportsPage() {
 
       {verifying && (
         <Dialog
+          closeOnBackdrop={false}
           open
           onClose={() => setVerifying(null)}
           title={t('features.materialReports.verifyTitle')}
@@ -412,6 +413,7 @@ export default function MaterialReportsPage() {
 
       {revising && (
         <Dialog
+          closeOnBackdrop={false}
           open
           onClose={() => setRevising(null)}
           title={t('features.materialReports.requestRevision')}

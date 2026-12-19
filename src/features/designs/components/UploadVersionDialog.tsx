@@ -131,6 +131,7 @@ export function UploadVersionDialog({
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       size="md"

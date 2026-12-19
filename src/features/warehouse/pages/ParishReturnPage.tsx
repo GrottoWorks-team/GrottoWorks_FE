@@ -88,6 +88,7 @@ function CreateDialog({ seasonId, isParish, onClose }: { seasonId: string; isPar
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       size="lg"
@@ -235,6 +236,7 @@ function ConfirmDialog({ parishReturn, onClose }: { parishReturn: ParishReturnDt
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       size="lg"
@@ -317,6 +319,7 @@ function CancelDialog({ parishReturn, onClose }: { parishReturn: ParishReturnDto
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       title={t('features.returns.cancelTitle')}

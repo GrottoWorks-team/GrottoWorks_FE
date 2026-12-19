@@ -521,6 +521,7 @@ export default function PointRulesPage() {
 
       {ruleOpen && (
         <Dialog
+          closeOnBackdrop={false}
           open
           onClose={() => setRuleOpen(false)}
           title={t('features.parish.addRule')}
@@ -605,6 +606,7 @@ export default function PointRulesPage() {
 
       {typeOpen && (
         <Dialog
+          closeOnBackdrop={false}
           open
           onClose={() => setTypeOpen(false)}
           title={t('features.parish.addType')}
@@ -658,6 +660,7 @@ export default function PointRulesPage() {
 
       {deactivateTarget && (
         <Dialog
+          closeOnBackdrop={false}
           open
           onClose={() => setDeactivateTarget(null)}
           title={t('features.parish.ruleDeactivate')}

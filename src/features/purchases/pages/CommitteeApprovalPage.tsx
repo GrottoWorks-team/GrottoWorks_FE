@@ -62,6 +62,7 @@ function RejectDialog({
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       title={t('features.purchases.rejectTitle', { code: item.id.slice(0, 8) })}
@@ -137,6 +138,7 @@ function ApproveDialog({
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       title={t('features.purchases.approveTitle', { code: item.id.slice(0, 8) })}

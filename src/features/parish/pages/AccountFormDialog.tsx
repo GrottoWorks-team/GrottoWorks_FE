@@ -120,6 +120,7 @@ export function AccountFormDialog({
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       size="md"

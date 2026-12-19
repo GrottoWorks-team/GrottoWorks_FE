@@ -215,6 +215,7 @@ export function SelfPurchaseDialog({
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open={open}
       onClose={onClose}
       size="lg"

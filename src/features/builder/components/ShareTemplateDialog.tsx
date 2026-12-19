@@ -64,6 +64,7 @@ export function ShareTemplateDialog({
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open={open}
       onClose={onClose}
       title={t('builder.shareTemplateTitle')}

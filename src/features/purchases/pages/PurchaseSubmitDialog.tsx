@@ -78,6 +78,7 @@ export function PurchaseSubmitDialog({
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       title={t('features.purchases.submitReasonTitle', { code: request.id.slice(0, 8) })}

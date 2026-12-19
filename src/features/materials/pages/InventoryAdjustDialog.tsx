@@ -76,6 +76,7 @@ export function InventoryAdjustDialog({
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open={open}
       onClose={onClose}
       title={t('features.inventory.adjustTitle')}

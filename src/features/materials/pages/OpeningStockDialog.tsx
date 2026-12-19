@@ -114,6 +114,7 @@ export function OpeningStockDialog({
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open={open}
       onClose={onClose}
       title={t('features.inventory.dialog.title')}

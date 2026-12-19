@@ -52,6 +52,7 @@ export function ImageUploadDialog({
 
   return (
     <Dialog
+      closeOnBackdrop={false}
       open={open}
       onClose={onClose}
       title={title ?? t('common.uploadTitle', { defaultValue: 'Tải ảnh lên' })}

@@ -197,6 +197,7 @@ export function PurchaseFormDialog({ onClose, initialData }: PurchaseFormDialogP
   return (
     <>
     <Dialog
+      closeOnBackdrop={false}
       open
       onClose={requestClose}
       size="lg"
