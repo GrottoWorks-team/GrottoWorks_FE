@@ -157,7 +157,7 @@ export default function FundLedgerPage() {
 
       <div className="overflow-x-auto rounded-card border border-border bg-card">
         <table className="w-full text-sm">
-          <thead className="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground">
+          <thead className="bg-muted/60 text-sm font-semibold text-muted-foreground">
             <tr>
               <th className="px-3 py-2 text-left">{t('features.fundLedger.date')}</th>
               <th className="px-3 py-2 text-left">{t('features.fundLedger.description')}</th>

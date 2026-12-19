@@ -147,7 +147,7 @@ function ProfileForm({ user, onSaved }: { user: User; onSaved: () => Promise<unk
         <div className="flex w-full flex-col gap-4 px-[18px] pb-[18px] pt-4">
           {/* Hàng avatar */}
           <div className="flex w-full items-center gap-[14px]">
-            <span className="grid size-14 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#12805A] to-[#0A5C36]">
+            <span className="grid size-14 shrink-0 place-items-center rounded-full bg-[#0A5C36]">
               <span className="text-[17px] font-extrabold text-[#F2D07A]">{initialsOf(user.name)}</span>
             </span>
             <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
@@ -398,7 +398,7 @@ export default function Profile() {
         <div className="relative z-[2] flex w-full max-w-[1092px] flex-col items-start justify-between gap-6 px-4 sm:px-8 lg:flex-row lg:items-center lg:gap-6">
           <div className="flex items-center gap-[18px]">
             <span className="grid size-[84px] shrink-0 place-items-center rounded-full border-[1.5px] border-[#E9B94959] bg-[#FFFFFF12]">
-              <span className="grid size-[70px] place-items-center rounded-full bg-gradient-to-br from-[#12805A] to-[#0A5C36]">
+              <span className="grid size-[70px] place-items-center rounded-full bg-[#0A5C36]">
                 <span className="text-[25px] font-extrabold tracking-[-0.5px] text-[#F2D07A]">{initials}</span>
               </span>
             </span>
