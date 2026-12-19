@@ -4,6 +4,7 @@
 // `version` của phiếu (BE trả 412 nếu lệch).
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
+import { useAuth } from '@/lib/auth'
 import type { ReadinessCheck, ReadinessItem, SeasonReadiness } from '@/types'
 
 export const readinessKeys = {
@@ -12,16 +13,18 @@ export const readinessKeys = {
 }
 
 export function useSeasonReadiness(seasonId?: string) {
+  const { user } = useAuth()
   return useQuery({
-    queryKey: readinessKeys.season(seasonId ?? ''),
+    queryKey: [...readinessKeys.season(seasonId ?? ''), user?.id, user?.role, user?.parishId, user?.communityId],
     queryFn: () => api<SeasonReadiness>(`/api/v1/seasons/${seasonId}/readiness`),
     enabled: Boolean(seasonId),
   })
 }
 
 export function useReadinessCheck(checkId?: string) {
+  const { user } = useAuth()
   return useQuery({
-    queryKey: readinessKeys.check(checkId ?? ''),
+    queryKey: [...readinessKeys.check(checkId ?? ''), user?.id, user?.role, user?.parishId, user?.communityId],
     queryFn: () => api<ReadinessCheck>(`/api/v1/readiness-checks/${checkId}`),
     enabled: Boolean(checkId),
   })

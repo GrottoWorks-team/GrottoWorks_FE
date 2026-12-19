@@ -424,7 +424,7 @@ export default function StocktakePage() {
 
   const rows = data?.data ?? []
   const info = data?.page ?? { page: 1, size: pageSize, totalItems: 0, totalPages: 1 }
-  const isParish = user?.role === 'COMMUNITY'
+  const isParish = user?.role === 'PARISH'
   const canCount = isParish
 
   return (

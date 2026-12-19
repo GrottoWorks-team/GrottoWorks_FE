@@ -945,7 +945,7 @@ export default function CommunitiesPage() {
   const scope = useParishScope()
   const { parishId, canPickParish } = scope
   const { user } = useAuth()
-  const canEdit = user?.role === 'PARISH'
+  const canEdit = user?.role === 'ADMIN'
   const [parishCreateOpen, setParishCreateOpen] = useState(false)
 
   // Chip đếm cạnh hàng tab (bản thiết kế Pen): số cộng đoàn + số khu đang chạy.

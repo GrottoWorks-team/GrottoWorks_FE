@@ -24,7 +24,18 @@ export interface NavAlias {
 }
 
 export const NAV: Record<Role, NavGroup[]> = {
-  COMMUNITY: [
+  VOLUNTEER: [],
+  COMMUNITY: [{ section: 'nav.section.overview', items: [
+    { label: 'nav.community.areas', to: '/community-coordinator', icon: 'areas' },
+    { label: 'nav.community.areas', to: '/community-coordinator/areas', icon: 'areas' },
+    { label: 'personnel.title', to: '/community-coordinator/personnel', icon: 'users' },
+    { label: 'nav.community.checklist', to: '/community-coordinator/checklist', icon: 'checklist' },
+    { label: 'nav.communityCoordinator.warehouse', to: '/community-coordinator/warehouse', icon: 'boxes' },
+    { label: 'nav.community.distributions', to: '/community-coordinator/warehouse/distributions', icon: 'boxes' },
+    { label: 'nav.community.returns', to: '/community-coordinator/warehouse/returns', icon: 'boxes' },
+    { label: 'nav.community.notifications', to: '/community-coordinator/notifications', icon: 'bell' },
+  ] }],
+  PARISH: [
     {
       section: 'nav.section.overview',
       items: [
@@ -38,6 +49,7 @@ export const NAV: Record<Role, NavGroup[]> = {
       section: 'nav.section.coordination',
       items: [
         { label: 'nav.community.volunteers', to: '/community/volunteers', icon: 'users' },
+        { label: 'personnel.title', to: '/community/personnel', icon: 'users' },
         {
           label: 'nav.community.support',
           to: '/community/support',
@@ -97,7 +109,7 @@ export const NAV: Record<Role, NavGroup[]> = {
       ],
     },
   ],
-  MATERIAL_OFFICER: [
+  MO: [
     {
       section: 'nav.section.overview',
       items: [
@@ -138,7 +150,7 @@ export const NAV: Record<Role, NavGroup[]> = {
       ],
     },
   ],
-  PARISH: [
+  ADMIN: [
     {
       section: 'nav.section.overview',
       items: [
@@ -179,7 +191,7 @@ export const NAV_ALIASES: Partial<Record<Role, NavAlias[]>> = {
     { pattern: '/leader/areas/:id/design', to: '/leader/tasks' },
   ],
   // ADMIN không còn mục "Khu vực" riêng: khu vực nằm trong hub Giáo xứ & cộng đoàn.
-  PARISH: [
+  ADMIN: [
     { pattern: '/parish/areas/:id/tasks', to: '/parish/communities' },
     { pattern: '/parish/areas/:id/designer', to: '/parish/communities' },
     { pattern: '/parish/areas/:id/design', to: '/parish/communities' },

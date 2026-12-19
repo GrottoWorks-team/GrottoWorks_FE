@@ -82,11 +82,11 @@ export default function AccountsPage() {
           <span
             className={cn(
               'inline-flex whitespace-nowrap rounded-full border px-[9px] py-[4px] text-[10px] font-bold',
-              u.role === 'PARISH' || u.role === 'LEADER'
-                ? u.role === 'PARISH'
+              u.role === 'ADMIN' || u.role === 'LEADER'
+                ? u.role === 'ADMIN'
                   ? 'border-[#0A5C36] bg-[#0A5C36] text-white'
                   : 'border-[#EDD9A6] bg-[#FCF3DE] text-[#9A6A0C]'
-                : u.role === 'MATERIAL_OFFICER'
+                : u.role === 'MO'
                   ? 'border-[#DDE4D9] bg-[#EFF2EE] text-[#5C7468]'
                   : 'border-[#CBE3D2] bg-[#E9F4EC] text-[#1B6B45]',
             )}
@@ -166,7 +166,7 @@ export default function AccountsPage() {
           rows={users}
           columns={columns}
           searchKeys={['name', 'email']}
-          filters={[{ key: 'role', options: ['PARISH', 'COMMUNITY', 'LEADER', 'MATERIAL_OFFICER'] }]}
+          filters={[{ key: 'role', options: ['ADMIN', 'PARISH', 'COMMUNITY', 'LEADER', 'MO', 'VOLUNTEER'] }]}
           emptyText={t('features.parish.empty')}
         />
       )}

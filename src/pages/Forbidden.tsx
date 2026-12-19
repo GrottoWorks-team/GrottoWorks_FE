@@ -25,6 +25,7 @@ const FLOOR = Array.from({ length: 14 }, (_, i) => `rgba(143, 224, 180, ${(0.035
 
 /** Vai trò máy chủ phát hành → nhãn cần có để vào khu vực đã chặn. */
 const NEED_ROLE: Record<string, string> = {
+  '/community-coordinator': 'COMMUNITY',
   '/parish': 'ADMIN',
   '/community': 'PARISH',
   '/leader': 'LEADER',

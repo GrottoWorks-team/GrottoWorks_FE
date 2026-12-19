@@ -13,7 +13,7 @@ vi.mock('@/lib/api', async (importOriginal) => ({
   api: vi.fn(),
 }))
 vi.mock('@/features/files/api', () => ({ uploadFileViaGateway: vi.fn(), getFileDownloadUrl: vi.fn() }))
-vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: { role: 'PARISH' } }) }))
+vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: { role: 'ADMIN' } }) }))
 vi.mock('@/components/ui/toast', () => ({ useToast: () => mocks.toast }))
 vi.mock('@/features/areas/api', () => ({
   useAreas: () => ({ data: [] }),

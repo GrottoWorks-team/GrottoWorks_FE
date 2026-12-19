@@ -38,7 +38,7 @@ export default function SeasonListPage({ embedded = false }: { embedded?: boolea
   const { user } = useAuth()
   // 12/11/2026: chỉ ban hành giáo (COMMUNITY = BE `PARISH`) được tạo/tương tác;
   // ADMIN hệ thống (FE `PARISH`) chỉ xem — trang được nhúng vào hub "Giáo xứ & cộng đoàn".
-  const canManage = user?.role === 'COMMUNITY'
+  const canManage = user?.role === 'PARISH'
   const { data: seasons = [], isPending } = useSeasons()
   const { data: communities = [] } = useCommunities()
   const { data: areas = [] } = useAreas()
@@ -104,9 +104,9 @@ export default function SeasonListPage({ embedded = false }: { embedded?: boolea
 
   // Link "Sửa tại đây" trong dialog kích hoạt → mở đúng khu, đúng mùa.
   const areaFixHref = (areaId: string) => {
-    const base = user?.role === 'COMMUNITY' ? '/community/areas' : '/parish/communities'
+    const base = user?.role === 'PARISH' ? '/community/areas' : '/parish/communities'
     const params = new URLSearchParams({ area: areaId })
-    if (user?.role !== 'COMMUNITY') params.set('tab', 'areas')
+    if (user?.role !== 'PARISH') params.set('tab', 'areas')
     if (activatingCheck?.id) params.set('season', activatingCheck.id)
     return `${base}?${params.toString()}`
   }
@@ -405,7 +405,7 @@ export default function SeasonListPage({ embedded = false }: { embedded?: boolea
                   defaultValue: 'Mùa đang chạy — mọi thay đổi sẽ ghi vào nhật ký hệ thống.',
                 })}
           </span>
-          {user?.role !== 'COMMUNITY' && (
+          {user?.role !== 'PARISH' && (
             <a
               href="/parish/point-rules"
               className="text-[10.5px] font-bold text-[#0A5C36] hover:underline"

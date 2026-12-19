@@ -119,6 +119,7 @@ export interface RoleDto {
 }
 
 export interface CreateAdminUserRequest {
+  communityId?: string | null
   email: string
   displayName: string
   phone?: string | null
@@ -128,6 +129,7 @@ export interface CreateAdminUserRequest {
 }
 
 export interface UpdateAdminUserRequest {
+  communityId?: string | null
   email?: string
   displayName?: string
   phone?: string | null

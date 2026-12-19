@@ -9,7 +9,7 @@ const mockUser = {
   id: 'u8',
   name: 'Officer U8',
   email: 'officer@grottoworks.vn',
-  role: 'MATERIAL_OFFICER' as const,
+  role: 'MO' as const,
   areaId: 'a3',
   skills: [],
   points: 0,

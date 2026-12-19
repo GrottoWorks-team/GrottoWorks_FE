@@ -226,7 +226,7 @@ export function useDashboardData(options: { withCommunities?: boolean } = {}) {
   const areas = useMemo(() => {
     if (!user) return []
     if (user.role === 'LEADER') return allAreas.filter((a) => a.leaderId === user.id)
-    if (user.role === 'MATERIAL_OFFICER') return allAreas.filter((a) => a.officerId === user.id)
+    if (user.role === 'MO') return allAreas.filter((a) => a.officerId === user.id)
     return allAreas
   }, [allAreas, user])
 

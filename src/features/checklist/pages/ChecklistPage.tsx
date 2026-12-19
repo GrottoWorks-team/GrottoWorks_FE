@@ -1,6 +1,6 @@
-// Checklist sẵn sàng (/leader/checklist, /community/checklist) — BE Readiness.
+// Checklist sẵn sàng cho giáo xứ, giáo họ và Leader — BE Readiness.
 // Quy trình 02/12/2026:
-//   1. Ban hành giáo (FE `COMMUNITY` = BE `PARISH`) tạo phiếu + đặt tiêu chí **ngay khi tạo khu vực**.
+//   1. Người điều phối có quyền trên đơn vị tạo phiếu và đặt tiêu chí khi tạo khu vực.
 //   2. LEADER tải minh chứng cho từng mục rồi bấm **Gửi duyệt sẵn sàng** (`submitReadinessForReview`).
 //   3. Ban hành giáo ghi Đạt/Không Đạt, rồi **duyệt sẵn sàng** (`confirmAreaReadiness`) → khu READY.
 //   4. Ban hành giáo **mở lại** phiếu khi cần (BE `reopenReadinessCheck`).
@@ -20,6 +20,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
 import { useScopedAreas } from '@/features/areas/api'
+import { useSeasons } from '@/features/season/api'
 import { useTasks } from '@/features/tasks/api'
 import { ReadinessItemsEditor } from '@/features/checklist/components/ReadinessItemsEditor'
 import { uploadFile } from '@/lib/files'
@@ -103,17 +104,18 @@ export default function ChecklistPage() {
   const { user } = useAuth()
   const { data: areas = [] } = useScopedAreas()
   const isLeader = user?.role === 'LEADER'
-  // FE `COMMUNITY` = ban hành giáo (BE `PARISH`): theo dõi tiến độ, mở lại phiếu khi cần.
-  const isParishBoard = user?.role === 'COMMUNITY'
-  // 02/12/2026: BE chỉ cho PARISH định nghĩa/nghiệm thu/duyệt; LEADER chỉ tải minh chứng + gửi duyệt.
-  const canCreateCheck = isParishBoard
+  // COMMUNITY coordinates only its own unit; evidence and submit remain Leader actions.
+  const isParishBoard = user?.role === 'PARISH' || (user?.role === 'COMMUNITY' && Boolean(user.communityId))
+  // Coordinators define and inspect; LEADER uploads evidence and submits for review.
   const canDecide = isParishBoard
   const myAreas = useMemo(
-    () => (isLeader ? areas.filter((a) => a.leaderId === user?.id) : areas),
-    [isLeader, areas, user?.id],
+    () => isLeader ? areas.filter((a) => a.leaderId === user?.id) : user?.role === 'COMMUNITY' ? areas.filter(a => Boolean(user.communityId) && a.communityId === user.communityId) : areas,
+    [isLeader, areas, user?.id, user?.role, user?.communityId],
   )
   const [areaId, setAreaId] = useState('')
   const selected = myAreas.find((a) => a.id === areaId) ?? myAreas[0]
+  const { data: seasons = [] } = useSeasons()
+  const canCreateCheck = isParishBoard && seasons.find(season => season.id === selected?.seasonId)?.status === 'PLANNING'
 
   const { data: seasonReadiness, isPending: seasonPending, refetch: refetchSeason } = useSeasonReadiness(selected?.seasonId)
   const row = seasonReadiness?.areas.find((a) => a.workAreaId === selected?.id)
@@ -142,7 +144,7 @@ export default function ChecklistPage() {
   const [reopenError, setReopenError] = useState(false)
   const attachEvidence = useAttachReadinessEvidence()
   const linkCorrective = useLinkCorrectiveTask()
-  const { data: areaTasks = [] } = useTasks(selected?.id)
+  const { data: areaTasks = [] } = useTasks(isLeader ? selected?.id : undefined)
   // BR-66: chỉ task loại `CORRECTIVE` còn mở mới gắn được vào hạng mục bắt buộc bị fail.
   const correctiveTasks = useMemo(
     () =>
@@ -553,7 +555,7 @@ export default function ChecklistPage() {
                       {t('features.checklist.submitForReview')}
                     </button>
                   )}
-                  {canDecide && check && check.status !== 'READY' && (
+                  {canDecide && check && check.status === 'IN_REVIEW' && (
                     <button
                       type="button"
                       onClick={() => void onConfirm()}

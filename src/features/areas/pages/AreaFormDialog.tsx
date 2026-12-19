@@ -1,3 +1,5 @@
+import { isAssignable } from '@/lib/ownership'
+import { roleHomePath } from '@/lib/roles'
 // Dialog tạo/sửa khu vực — RHF + zod: seasonId, name, type, level (PARISH/COMMUNITY +
 // communityId khi COMMUNITY), leaderId (LEADER), officerId (OFFICER), deadline, description.
 // Select dùng <select> native — style trùng Input (không thêm dependency).
@@ -117,9 +119,8 @@ export function AreaFormDialog({
   const { t } = useTranslation()
   const toast = useToast()
   const { user } = useAuth()
-  // BE chỉ gán cộng đoàn qua hồ sơ TNV; tài khoản ban hành giáo cấp giáo xứ
-  // không có communityId → xử lý như cấp giáo xứ (được chọn cộng đoàn tự do).
-  const isCommunity = user?.role === 'COMMUNITY' && Boolean(user?.communityId)
+  // Membership comes from the account. Parish ownership is a valid null unit.
+  const isCommunity = user?.role === 'COMMUNITY'
   const { data: users = [] } = useUsers()
   const { data: communities = [] } = useCommunities({ parishId })
   const { data: seasons = [] } = useSeasons()
@@ -177,9 +178,9 @@ export function AreaFormDialog({
   const [pinTouched, setPinTouched] = useState(Boolean(initialPin))
   const [mapImageUrl, setMapImageUrl] = useState('')
   const mapHref =
-    user?.role === 'PARISH'
+    user?.role === 'ADMIN'
       ? '/parish/communities?tab=areas'
-      : '/community/areas'
+      : `${roleHomePath(user?.role ?? 'PARISH')}/areas`
 
   // Ảnh sơ đồ: blob IndexedDB → object URL (thu hồi khi đóng dialog).
   const urlRef = useRef('')
@@ -221,12 +222,6 @@ export function AreaFormDialog({
     setPinValue(null)
     setPinTouched(true)
   }
-
-  // Lead/officer options: lọc theo role VÀ theo giáo xứ của mùa đang chọn —
-  // BE chặn gán chéo giáo xứ (`PARISH_ACCESS_DENIED`), nên danh sách phải cùng
-  // giáo xứ với khu vực (xem mục 4.1 báo cáo E2E).
-  const leaders = users.filter((u) => u.role === 'LEADER')
-  const officers = users.filter((u) => u.role === 'MATERIAL_OFFICER')
 
   const schema = useMemo(() => createSchema(seasons), [seasons])
 
@@ -271,31 +266,18 @@ export function AreaFormDialog({
   })
   const level = watch('level')
   const currentSeasonId = watch('seasonId')
+  const selectedCommunityId = watch('communityId')
+  const unit = editing ? area?.communityId : isCommunity ? user?.communityId : level === 'COMMUNITY' ? selectedCommunityId : undefined
+  const assigneeParishId = seasons.find(season => season.id === currentSeasonId)?.parishId ?? user?.parishId
+  const leaderOptions = users.filter(candidate => isAssignable(candidate, 'LEADER', unit, assigneeParishId))
+  const officerOptions = users.filter(candidate => isAssignable(candidate, 'MO', unit, assigneeParishId))
 
   // 02/12/2026: chỉ ban hành giáo (form này) nhập ước lượng, và chỉ khi mùa còn PLANNING — BE chặn ở trạng thái khác.
-  const estimateEditable = seasons.find((s) => s.id === currentSeasonId)?.status === 'PLANNING'
+  const canConfigure = user?.role === 'PARISH' || user?.role === 'ADMIN' || (isCommunity && Boolean(user?.communityId) && (!area || area.communityId === user?.communityId))
+  const estimateEditable = canConfigure && seasons.find((s) => s.id === currentSeasonId)?.status === 'PLANNING'
 
-  // 08/12/2026: cộng đoàn phụ trách chỉ đổi được khi mùa CHƯA KÍCH HOẠT (BE trả 409 SEASON_INVALID_STATE sau đó).
-  const communityLocked = seasons.find((s) => s.id === currentSeasonId)?.status !== 'PLANNING'
-
-  // Chỉ hiện trưởng khu/MO thuộc đúng giáo xứ của mùa đang chọn (BE trả
-  // `PARISH_ACCESS_DENIED` nếu lệch). Giữ lại người đang gán khi SỬA để không
-  // mất giá trị đã lưu nếu mùa đổi giáo xứ.
-  const seasonParishId = seasons.find((s) => s.id === currentSeasonId)?.parishId
-  const leaderOptions = useMemo(() => {
-    const inParish = (u: { parishId?: string }) =>
-      !seasonParishId || !u.parishId || u.parishId === seasonParishId
-    const list = leaders.filter(inParish)
-    const kept = area?.leaderId ? users.find((u) => u.id === area.leaderId) : undefined
-    return kept && !list.some((u) => u.id === kept.id) ? [...list, kept] : list
-  }, [leaders, users, seasonParishId, area?.leaderId])
-  const officerOptions = useMemo(() => {
-    const inParish = (u: { parishId?: string }) =>
-      !seasonParishId || !u.parishId || u.parishId === seasonParishId
-    const list = officers.filter(inParish)
-    const kept = area?.officerId ? users.find((u) => u.id === area.officerId) : undefined
-    return kept && !list.some((u) => u.id === kept.id) ? [...list, kept] : list
-  }, [officers, users, seasonParishId, area?.officerId])
+  // Ownership is chosen on creation and cannot be changed by this form.
+  const communityLocked = editing || user?.role !== 'ADMIN'
 
   // Cập nhật seasonId khi seasons load xong nếu chưa có giá trị
   useEffect(() => {
@@ -400,18 +382,13 @@ export function AreaFormDialog({
     const rawCommunityId = isCommunity ? (user?.communityId ?? '') : data.communityId
     // 08/12/2026: mùa đã kích hoạt → BE khoá đổi cộng đoàn, nên KHÔNG gửi (undefined = không đổi) thay vì để
     // request 409 làm cả lần lưu thất bại.
-    const communityForUpdate = communityLocked
-      ? undefined
-      : data.level === 'COMMUNITY'
-        ? (rawCommunityId || null)
-        : null
     const communityId = data.level === 'COMMUNITY' ? rawCommunityId : null
     // Tiêu chí sẵn sàng: bắt buộc khi TẠO khu vực — thiếu tiêu chí thì KHÔNG tạo khu vực
     // (tránh khu vực tồn tại mà không có gì để LEADER nộp minh chứng).
     const criteria: ReadinessItemDraft[] = readinessItems
       .map((item) => ({ name: item.name.trim(), mandatory: item.mandatory }))
       .filter((item) => item.name.length > 0)
-    if (!editing) {
+    if (!editing && estimateEditable) {
       if (!readinessName.trim()) {
         setReadinessError(t('features.areas.readinessNameRequired'))
         return
@@ -434,7 +411,6 @@ export function AreaFormDialog({
           startDate: data.startDate || undefined,
           deadline: data.deadline || undefined,
           categoryId: data.categoryId || undefined,
-          communityId: communityForUpdate,
           leaderId: data.leaderId || undefined,
           officerId: data.officerId || undefined,
           // Ghim khu trên sơ đồ (BE lưu trong work area); `null` = bỏ ghim.
@@ -444,7 +420,7 @@ export function AreaFormDialog({
         })
         // Ước lượng vật tư: sửa được khi mùa chưa kích hoạt.
         try {
-          await saveEstimates(area.id, existingRequirements)
+          if (estimateEditable) await saveEstimates(area.id, existingRequirements)
         } catch {
           toast(t('features.areas.estimateSaveFailed'), 'alert')
         }
@@ -476,13 +452,13 @@ export function AreaFormDialog({
           }
           // Tiêu chí sẵn sàng: tạo luôn trong cùng lần lưu (không để PARISH quên).
           try {
-            await createReadinessWithRetry(created.id, readinessName.trim(), criteria)
+            if (estimateEditable) await createReadinessWithRetry(created.id, readinessName.trim(), criteria)
           } catch {
             toast(t('features.areas.readinessCreateFailed'), 'alert')
           }
           // Ước lượng vật tư cần cho khu vực (tạo cùng lần lưu).
           try {
-            await saveEstimates(created.id, [], true)
+            if (estimateEditable) await saveEstimates(created.id, [], true)
           } catch {
             toast(t('features.areas.estimateSaveFailed'), 'alert')
           }
@@ -494,9 +470,10 @@ export function AreaFormDialog({
       toast(
         e instanceof ApiError && e.code === 'SEASON_INVALID_STATE'
           ? t('features.areas.seasonInvalidState')
-          : t('common.error'),
+          : e instanceof Error ? e.message : t('common.error'),
         'alert',
       )
+      if (e instanceof Error && e.name === 'PartialAreaUpdateError') onClose()
     }
   }
 
@@ -631,7 +608,7 @@ export function AreaFormDialog({
             ) : (
               <p className="text-[10px] leading-4 text-[#96AAA0]">
                 {t('features.areas.categoryEmpty')}{' '}
-                {user?.role === 'PARISH' && (
+                {user?.role === 'ADMIN' && (
                   <a href="/parish/categories" className="font-semibold text-[#0A5C36] hover:underline">
                     {t('features.areas.categoryEmptyAction')}
                   </a>
@@ -678,7 +655,7 @@ export function AreaFormDialog({
                     </option>
                   ))}
                 </select>
-                {leaderOptions.length <= 1 && (
+                {leaderOptions.length === 0 && (
                   <p className="text-[10px] text-[#96AAA0]">{t('features.areas.noLeaderInParish')}</p>
                 )}
                 {err(errors.leaderId?.message)}
@@ -733,7 +710,7 @@ export function AreaFormDialog({
 
           {/* Cột phải — khối phụ */}
           <div className="flex h-fit w-full flex-col gap-[10px]">
-            {!editing || estimateEditable ? (
+            {estimateEditable ? (
               <div className={CARD}>
                 <span className={CLABEL}>{t('features.areas.estimateSection')}</span>
                 <p className={CHINT}>{t('features.areas.estimateHint')}</p>
@@ -805,7 +782,7 @@ export function AreaFormDialog({
               </div>
             ) : null}
 
-            {!editing && (
+            {!editing && estimateEditable && (
               <div className={CARD}>
                 <span className={CLABEL}>{t('features.areas.readinessSection')}</span>
                 <p className={CHINT}>{t('features.areas.readinessHint')}</p>
@@ -827,7 +804,7 @@ export function AreaFormDialog({
               </div>
             )}
 
-            {user?.role === 'COMMUNITY' && (
+            {(user?.role === 'PARISH' || user?.role === 'COMMUNITY') && (
               <div className={CARD}>
                 <span className={CLABEL}>{t('features.map.pinSection')}</span>
                 {mapImageUrl ? (

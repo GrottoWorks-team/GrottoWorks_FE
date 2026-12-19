@@ -122,26 +122,27 @@ const mockCommunities = [
 ]
 
 const mockUsers = [
-  { id: 'u3', name: 'Gioan Baotixita Hoàng Nam', role: 'LEADER' },
-  { id: 'u4', name: 'Maria Lê Thị Mai', role: 'MATERIAL_OFFICER' },
-  { id: 'u5', name: 'Giuse Vũ Hải', role: 'LEADER' },
-  { id: 'u6', name: 'Phêrô Đỗ Văn Tuấn', role: 'LEADER' },
-  { id: 'u7', name: 'Tôma Nguyễn Văn Đức', role: 'LEADER' },
-  { id: 'u8', name: 'Phêrô Quang', role: 'MATERIAL_OFFICER' },
+  { id: 'u3', name: 'Gioan Baotixita Hoàng Nam', role: 'LEADER', status: 'ACTIVE', parishId: 'p1' },
+  { id: 'u4', name: 'Maria Lê Thị Mai', role: 'MO', status: 'ACTIVE', parishId: 'p1' },
+  { id: 'u5', name: 'Giuse Vũ Hải', role: 'LEADER', status: 'ACTIVE', parishId: 'p1' },
+  { id: 'u6', name: 'Phêrô Đỗ Văn Tuấn', role: 'LEADER', status: 'ACTIVE', parishId: 'p1', communityId: 'c1' },
+  { id: 'u7', name: 'Tôma Nguyễn Văn Đức', role: 'LEADER', status: 'ACTIVE', parishId: 'p1' },
+  { id: 'u8', name: 'Phêrô Quang', role: 'MO', status: 'ACTIVE', parishId: 'p1' },
 ]
 
 vi.mock('@/lib/auth', () => ({
   useAuth: () => {
     const token = localStorage.getItem('grotto-token')
+    if (token === 'demo-community') return { user: { id: 'uc', name: 'Community', role: 'COMMUNITY', parishId: 'p1', communityId: 'c1' }, isPending: false }
     if (token === 'demo-u2') {
       return {
-        user: { id: 'u2', name: 'Giuse Bình', role: 'COMMUNITY', communityId: 'c1' },
+        user: { id: 'u2', name: 'Giuse Bình', role: 'PARISH', parishId: 'p1' },
         isPending: false,
       }
     }
     if (token === 'demo-u1') {
       return {
-        user: { id: 'u1', name: 'LM. Phaolô', role: 'PARISH' },
+        user: { id: 'u1', name: 'LM. Phaolô', role: 'ADMIN' },
         isPending: false,
       }
     }
@@ -238,7 +239,7 @@ test('hiện 5 thẻ khu vực (grid mặc định) từ seed khi chưa đăng n
 })
 
 test('COMMUNITY chỉ thấy khu vực thuộc giáo khu của mình', async () => {
-  localStorage.setItem('grotto-token', 'demo-u2')
+  localStorage.setItem('grotto-token', 'demo-community')
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
@@ -310,7 +311,7 @@ test('Bộ lọc mùa của trang: đi theo mùa header và chọn "Tất cả m
 })
 
 test('AreaFormDialog: COMMUNITY khóa select communityId', async () => {
-  localStorage.setItem('grotto-token', 'demo-u2')
+  localStorage.setItem('grotto-token', 'demo-community')
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
@@ -322,9 +323,12 @@ test('AreaFormDialog: COMMUNITY khóa select communityId', async () => {
   const selectComm = (await screen.findByLabelText(/Giáo khu/i)) as HTMLSelectElement
   expect(selectComm.disabled).toBe(true)
   expect(selectComm.value).toBe('c1')
+  const leaderSelect = screen.getByLabelText(/^Trưởng khu/i)
+  expect(leaderSelect.querySelector('option[value="u6"]')).toBeTruthy()
+  expect(leaderSelect.querySelector('option[value="u3"]')).toBeNull()
 })
 
-test('AreaFormDialog: PARISH được chọn giáo khu khác', async () => {
+test('AreaFormDialog: ADMIN chọn đơn vị khi tạo mới', async () => {
   localStorage.setItem('grotto-token', 'demo-u1')
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
@@ -335,8 +339,7 @@ test('AreaFormDialog: PARISH được chọn giáo khu khác', async () => {
     </QueryClientProvider>,
   )
   const levelSelect = (await screen.findByLabelText(/^Cấp/i)) as HTMLSelectElement
-  expect(levelSelect.disabled).toBe(true)
-  expect(screen.getByText(/Chỉ đổi được giáo khu phụ trách/)).toBeDefined()
+  expect(levelSelect.disabled).toBe(false)
 })
 
 test('AreaFormDialog: mùa đang lập kế hoạch thì PARISH chọn được giáo khu khác', async () => {
@@ -484,13 +487,14 @@ async function fillCreateAreaForm() {
 }
 
 test('AreaFormDialog: thiếu tiêu chí sẵn sàng thì không tạo khu vực', async () => {
+  seasonCtx.seasonId = 's2'
   localStorage.setItem('grotto-token', 'demo-u1')
   readinessSpy.create.mockReset()
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
       <ToastProvider>
-        <AreaFormDialog onClose={() => {}} />
+        <AreaFormDialog onClose={() => {}} defaultSeasonId="s2" />
       </ToastProvider>
     </QueryClientProvider>,
   )
@@ -505,6 +509,7 @@ test('AreaFormDialog: thiếu tiêu chí sẵn sàng thì không tạo khu vực
 })
 
 test('AreaFormDialog: tạo khu vực xong thì tạo luôn phiếu sẵn sàng với tiêu chí đã nhập', async () => {
+  seasonCtx.seasonId = 's2'
   localStorage.setItem('grotto-token', 'demo-u1')
   readinessSpy.create.mockReset()
   readinessSpy.create.mockResolvedValue({ id: 'check-1' })
@@ -512,7 +517,7 @@ test('AreaFormDialog: tạo khu vực xong thì tạo luôn phiếu sẵn sàng 
   render(
     <QueryClientProvider client={client}>
       <ToastProvider>
-        <AreaFormDialog onClose={() => {}} />
+        <AreaFormDialog onClose={() => {}} defaultSeasonId="s2" />
       </ToastProvider>
     </QueryClientProvider>,
   )

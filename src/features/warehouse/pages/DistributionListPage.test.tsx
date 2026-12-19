@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import DistributionListPage from './DistributionListPage'
 
-let currentRole = 'COMMUNITY'
+let currentRole = 'PARISH'
 
 vi.mock('../api', () => ({
   useParishDistributions: vi.fn(() => ({
@@ -79,7 +79,7 @@ vi.mock('react-i18next', () => ({
 
 describe('DistributionListPage', () => {
   beforeEach(() => {
-    currentRole = 'COMMUNITY'
+    currentRole = 'PARISH'
   })
 
   it('Ban hành giáo tạo và huỷ được phiếu đang chuyển', async () => {
@@ -93,7 +93,7 @@ describe('DistributionListPage', () => {
   })
 
   it('MO chỉ thấy nút nhận phiếu đang chuyển', async () => {
-    currentRole = 'MATERIAL_OFFICER'
+    currentRole = 'MO'
     render(<DistributionListPage />)
 
     expect(await screen.findByText('features.warehouse.receive')).toBeDefined()

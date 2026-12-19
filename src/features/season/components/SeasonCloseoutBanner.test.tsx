@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { SeasonCloseoutBanner } from './SeasonCloseoutBanner'
 
-let currentRole = 'COMMUNITY'
+let currentRole = 'PARISH'
 let currentSeasons: { id: string; year: number; name: string; status: string; settledAt?: string | null; endDate?: string }[] = []
 let currentSeasonId = 'season-1'
 
@@ -36,7 +36,7 @@ function renderBanner() {
 
 describe('SeasonCloseoutBanner', () => {
   it('mùa READY hiện checklist việc thu dọn của Ban hành giáo', () => {
-    currentRole = 'COMMUNITY'
+    currentRole = 'PARISH'
     currentSeasons = [{ id: 'season-1', year: 2025, name: 'Mùa Giáng sinh 2025', status: 'READY' }]
     renderBanner()
 
@@ -46,7 +46,7 @@ describe('SeasonCloseoutBanner', () => {
   })
 
   it('mùa COMPLETED chưa ký tất toán chỉ nhắc bước ký tất toán & lưu trữ', () => {
-    currentRole = 'COMMUNITY'
+    currentRole = 'PARISH'
     currentSeasons = [
       { id: 'season-1', year: 2025, name: 'Mùa Giáng sinh 2025', status: 'COMPLETED', settledAt: null },
     ]
@@ -59,7 +59,7 @@ describe('SeasonCloseoutBanner', () => {
   })
 
   it('mùa đã ký tất toán hoặc đã lưu trữ thì không hiện cảnh báo', () => {
-    currentRole = 'COMMUNITY'
+    currentRole = 'PARISH'
     currentSeasons = [
       {
         id: 'season-1',
@@ -78,7 +78,7 @@ describe('SeasonCloseoutBanner', () => {
   })
 
   it('mùa READY còn xa hạn giáo xứ thì KHÔNG hiện cảnh báo dọn & kết mùa', () => {
-    currentRole = 'COMMUNITY'
+    currentRole = 'PARISH'
     currentSeasons = [
       { id: 'season-1', year: 2026, name: 'Mùa Giáng sinh 2026', status: 'READY', endDate: isoDate(30) },
     ]
@@ -87,7 +87,7 @@ describe('SeasonCloseoutBanner', () => {
   })
 
   it('mùa READY còn ≤ 14 ngày tới hạn thì hiện cảnh báo', () => {
-    currentRole = 'COMMUNITY'
+    currentRole = 'PARISH'
     currentSeasons = [
       { id: 'season-1', year: 2026, name: 'Mùa Giáng sinh 2026', status: 'READY', endDate: isoDate(7) },
     ]
@@ -96,7 +96,7 @@ describe('SeasonCloseoutBanner', () => {
   })
 
   it('mùa READY đã quá hạn giáo xứ vẫn hiện cảnh báo', () => {
-    currentRole = 'COMMUNITY'
+    currentRole = 'PARISH'
     currentSeasons = [
       { id: 'season-1', year: 2026, name: 'Mùa Giáng sinh 2026', status: 'READY', endDate: isoDate(-3) },
     ]

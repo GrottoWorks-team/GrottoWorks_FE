@@ -37,7 +37,7 @@ export function DirectDonationDialog({ onClose }: { onClose: () => void }) {
   const toast = useToast()
   const { user } = useAuth()
   const record = useRecordDirectDonation()
-  const isParish = user?.role === 'COMMUNITY'
+  const isParish = user?.role === 'PARISH'
   // 05/12/2026: danh bạ + tạo mới dùng chung `/donors` (BE cho cả MO và PARISH của giáo xứ).
   const { data: donors = [] } = useDonors()
   const createDonor = useCreateDonor()

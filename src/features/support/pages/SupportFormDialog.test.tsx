@@ -31,7 +31,7 @@ vi.mock('../api', () => ({
 }))
 
 vi.mock('@/lib/auth', () => ({
-  useAuth: () => ({ user: { id: 'u1', role: 'MATERIAL_OFFICER' } }),
+  useAuth: () => ({ user: { id: 'u1', role: 'MO' } }),
 }))
 
 function renderDialog() {

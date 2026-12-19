@@ -56,13 +56,13 @@ export function SupportFormDialog({ open, onClose }: { open: boolean; onClose: (
   const areas = useMemo(() => {
     if (!user) return scopedAreas
     if (user.role === 'LEADER') return scopedAreas.filter((a) => a.leaderId === user.id)
-    if (user.role === 'MATERIAL_OFFICER') return scopedAreas.filter((a) => a.officerId === user.id)
+    if (user.role === 'MO') return scopedAreas.filter((a) => a.officerId === user.id)
     return scopedAreas
   }, [scopedAreas, user])
   // 02/12/2026: LEADER chỉ tạo được YC nhân lực; MO tạo 2 loại vật tư (chuyển giữa khu / kêu gọi giáo dân).
   const typeOptions = useMemo<SupportType[]>(
     () =>
-      user?.role === 'MATERIAL_OFFICER'
+      user?.role === 'MO'
         ? ['MATERIAL', 'MATERIAL_DONATION']
         : ['STAFFING'],
     [user?.role],
@@ -81,7 +81,7 @@ export function SupportFormDialog({ open, onClose }: { open: boolean; onClose: (
     resolver: zodResolver(schema),
     defaultValues: {
       areaId: '',
-      supportType: user?.role === 'MATERIAL_OFFICER' ? 'MATERIAL' : 'STAFFING',
+      supportType: user?.role === 'MO' ? 'MATERIAL' : 'STAFFING',
       description: '',
       deadline: '',
       // 13/11/2026: KHÔNG tạo sẵn dòng vị trí. Trước đây dòng mặc định `name: ''` vẫn bị zod

@@ -6,8 +6,8 @@ import { ToastProvider } from '@/components/ui/toast'
 import AccountsPage from './AccountsPage'
 
 const mockUsers = [
-  { id: 'u1', name: 'LM. Phaolô Nguyễn Văn Hạnh', email: 'u1@test.com', role: 'PARISH', skills: [], points: 0, avatarHue: 0 },
-  { id: 'u2', name: 'Giuse Trần Văn Bình', email: 'u2@test.com', role: 'COMMUNITY', skills: [], points: 0, avatarHue: 0 },
+  { id: 'u1', name: 'LM. Phaolô Nguyễn Văn Hạnh', email: 'u1@test.com', role: 'ADMIN', skills: [], points: 0, avatarHue: 0 },
+  { id: 'u2', name: 'Giuse Trần Văn Bình', email: 'u2@test.com', role: 'PARISH', skills: [], points: 0, avatarHue: 0 },
 ]
 
 vi.mock('@/features/users/api', () => ({

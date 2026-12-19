@@ -80,7 +80,7 @@ export default function DesignReviewPage() {
   // - PARISH (quản trị): chỉ xem + duyệt/yêu cầu chỉnh sửa, KHÔNG tạo/tải phiên bản.
   // - COMMUNITY (ban hành giáo): chỉ xem + bình luận.
   const canCreate = user?.role === 'LEADER'
-  const canApprove = user?.role === 'LEADER' || user?.role === 'PARISH'
+  const canApprove = user?.role === 'LEADER' || user?.role === 'ADMIN'
   const prefix = pathname.startsWith('/parish')
     ? '/parish'
     : pathname.startsWith('/leader')

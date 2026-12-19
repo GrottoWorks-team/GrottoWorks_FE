@@ -102,11 +102,12 @@ export default function ParishOverview() {
     const labelKey: Record<string, string> = {
       ADMIN: 'role.be.ADMIN',
       PARISH: 'role.be.PARISH',
+      COMMUNITY: 'role.be.COMMUNITY',
       LEADER: 'role.be.LEADER',
       MO: 'role.be.MO',
       VOLUNTEER: 'role.be.VOLUNTEER',
     }
-    return ['ADMIN', 'PARISH', 'LEADER', 'MO', 'VOLUNTEER']
+    return ['ADMIN', 'PARISH', 'COMMUNITY', 'LEADER', 'MO', 'VOLUNTEER']
       .filter((code) => counts.has(code))
       .map((code) => ({
         label: labelKey[code] ? t(labelKey[code]) : code,

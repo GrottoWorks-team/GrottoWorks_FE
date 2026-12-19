@@ -1,6 +1,6 @@
 import type { ParishStatus, SeasonPhase, SeasonStatus, WorkAreaStatus } from './parish'
 
-export type Role = 'PARISH' | 'COMMUNITY' | 'LEADER' | 'MATERIAL_OFFICER'
+export type Role = 'ADMIN' | 'PARISH' | 'COMMUNITY' | 'LEADER' | 'MO' | 'VOLUNTEER'
 
 export interface Parish {
   id: string
@@ -29,6 +29,9 @@ export interface User {
   /** Giáo xứ của user — BE dùng để chặn truy cập chéo giáo xứ (403). */
   parishId?: string;
   locked?: boolean;
+  status?: string;
+  version?: number;
+  phone?: string;
   /** Tên kỹ năng để hiển thị (dịch từ `skillIds` qua danh mục /api/v1/skills). */
   skills: string[];
   /** GUID kỹ năng — dùng khi gửi PUT /users/me/skills (BE nhận `skillIds`). */

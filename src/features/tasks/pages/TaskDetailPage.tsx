@@ -146,7 +146,7 @@ export default function TaskDetailPage() {
   // 26/11/2026: task PURCHASE giao cho user giáo xứ (BE `PARISH` = web `COMMUNITY`) làm người mua;
   // trưởng ban vật tư là người ghi nhận lần mua sau đó.
   const isPurchaseTask = task?.taskType === 'PURCHASE'
-  const buyerCandidates = useMemo(() => users.filter((user) => user.role === 'COMMUNITY' && !user.locked), [users])
+  const buyerCandidates = useMemo(() => users.filter((user) => user.role === 'PARISH' && !user.locked), [users])
 
   // Trưởng nhóm nhiệm vụ: chỉ assignment đã ACCEPTED/IN_PROGRESS mới chọn được
   // (BE `TaskTeamLeaderEligibility`). Task COMPLETED/CANCELLED không đổi được.

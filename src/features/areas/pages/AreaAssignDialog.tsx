@@ -1,5 +1,7 @@
 // Dialog gán nhanh trưởng khu + trưởng nhóm vật tư cho 1 khu (mở từ row
 // bảng): hiển thị deadline/thông tin khu, 2 select lọc theo role, PATCH areas/:id, toast.
+import { isAssignable } from '@/lib/ownership'
+import { useAuth } from '@/lib/auth'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -11,7 +13,6 @@ import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
 import { viDate } from '@/lib/format'
 import {
-  useCommunities,
   useUpdateArea,
 } from '../api'
 import { useUsers } from '@/features/users/api'
@@ -19,7 +20,6 @@ import { SELECT_CLS } from './AreaFormDialog'
 import type { WorkArea } from '@/types'
 
 const schema = z.object({
-  communityId: z.string().optional(),
   leaderId: z.string().min(1, 'features.areas.leaderRequired'),
   officerId: z.string().min(1, 'features.areas.officerRequired'),
 })
@@ -38,11 +38,11 @@ export function AreaAssignDialog({
   const { t } = useTranslation()
   const toast = useToast()
   const { data: users = [] } = useUsers()
-  const { data: communities = [] } = useCommunities({ parishId })
   const updateArea = useUpdateArea()
 
-  const leaders = users.filter((u) => u.role === 'LEADER')
-  const officers = users.filter((u) => u.role === 'MATERIAL_OFFICER')
+  const { user } = useAuth()
+  const leaders = users.filter(u => isAssignable(u, 'LEADER', area.communityId, parishId ?? user?.parishId))
+  const officers = users.filter(u => isAssignable(u, 'MO', area.communityId, parishId ?? user?.parishId))
 
   const {
     register,
@@ -51,7 +51,6 @@ export function AreaAssignDialog({
   } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: {
-      communityId: area.communityId ?? '',
       leaderId: area.leaderId,
       officerId: area.officerId,
     },
@@ -64,7 +63,6 @@ export function AreaAssignDialog({
       await updateArea.mutateAsync({
         id: area.id,
         version: area.version,
-        communityId: data.communityId || undefined,
         leaderId: data.leaderId,
         officerId: data.officerId,
       })
@@ -72,6 +70,7 @@ export function AreaAssignDialog({
       onClose()
     } catch (e) {
       toast(e instanceof Error ? e.message : t('common.error'), 'alert')
+      if (e instanceof Error && e.name === 'PartialAreaUpdateError') onClose()
     }
   }
 
@@ -79,7 +78,7 @@ export function AreaAssignDialog({
     msg ? <p className="mt-1 text-xs font-semibold text-destructive">{t(msg)}</p> : null
 
   const select = (
-    id: 'communityId' | 'leaderId' | 'officerId',
+    id: 'leaderId' | 'officerId',
     label: string,
     options: { id: string; name: string }[],
     placeholder = t('features.areas.selectPlaceholder'),
@@ -140,7 +139,6 @@ export function AreaAssignDialog({
       </div>
 
       <form id="assign-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-        {select('communityId', t('features.areas.assignCommunity'), communities)}
         {select('leaderId', t('features.areas.assignLeader'), leaders)}
         {select('officerId', t('features.areas.assignMaterialOfficer'), officers)}
       </form>

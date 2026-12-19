@@ -46,7 +46,7 @@ export default function VolunteerListPage() {
   const { data: users = [], isPending, isError, refetch } = useUsers()
   const { data: communities = [] } = useCommunities()
   // Reporting chỉ mở dashboard mùa cho ban hành giáo (BE PARISH → FE COMMUNITY); leader/ADMIN bỏ trống.
-  const { data: dashboard } = useSeasonDashboard(me?.role === 'COMMUNITY' ? seasonId : undefined)
+  const { data: dashboard } = useSeasonDashboard(me?.role === 'PARISH' ? seasonId : undefined)
 
   const allVolunteers = useMemo(
     () => users.filter((user) => user.rawRole?.toUpperCase() === 'VOLUNTEER'),

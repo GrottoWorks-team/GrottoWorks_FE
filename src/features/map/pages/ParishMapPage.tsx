@@ -10,6 +10,7 @@
 // Ảnh + metadata + toạ độ ghim đều đọc/ghi qua BE (xem `../api.ts`).
 // Khung ảnh tái dùng ImageReviewCanvas (zoom/pan + marker theo %).
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { canManageArea } from '@/lib/ownership'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, MapPin, Trash2, Upload } from 'lucide-react'
@@ -95,10 +96,10 @@ function ParishMapContent({ scope, embedded }: { scope: ParishScope; embedded: b
   // giáo (role FE `COMMUNITY`) — ADMIN chỉ xem, KHÔNG được ghim (11/11/2026).
   // Quyền thật phải do BE chốt khi có `/parishes/{id}/map` — xem
   // GrottoWorks_BE/docs/BE-TODO-demo-2026-11-10.md.
-  const canUpload = user?.role === 'PARISH'
-  const canPin = user?.role === 'COMMUNITY'
+  const canUpload = user?.role === 'ADMIN'
+  const canPin = user?.role === 'PARISH' || user?.role === 'COMMUNITY'
   // Tạo khu vực: BE mở cho ADMIN + PARISH → web là Quản trị và Ban hành giáo.
-  const canCreate = user?.role === 'PARISH' || user?.role === 'COMMUNITY'
+  const canCreate = user?.role === 'ADMIN' || user?.role === 'PARISH' || user?.role === 'COMMUNITY'
 
   // Giữ nguyên thứ tự tạo: khu tạo trước ở trên, tạo sau ở dưới.
   const scopedAreas = useMemo(() => areas, [areas])
@@ -219,7 +220,7 @@ function ParishMapContent({ scope, embedded }: { scope: ParishScope; embedded: b
       setCreatingOnMap(false)
       return
     }
-    if (!placingId) return
+    if (!placingId || !areas.some(area => area.id === placingId && canManageArea(user, area))) return
     try {
       await setPin.mutateAsync({
         areaId: placingId,
@@ -444,7 +445,7 @@ function ParishMapContent({ scope, embedded }: { scope: ParishScope; embedded: b
                         </span>
                       </button>
 
-                      {canPin && (
+                      {canPin && canManageArea(user, area) && (
                         <div className="mt-1 flex gap-2">
                           <Button
                             size="sm"

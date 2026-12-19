@@ -30,7 +30,7 @@ interface Step {
 }
 
 const ROLE_STEPS: Partial<Record<Role, Step[]>> = {
-  COMMUNITY: [
+  PARISH: [
     { labelKey: 'features.season.closeoutCommunityStocktake', to: '/community/stocktake' },
     { labelKey: 'features.season.closeoutCommunityPublish', to: '/community/finance' },
     { labelKey: 'features.season.closeoutCommunityClose', to: '/community/seasons' },
@@ -40,7 +40,7 @@ const ROLE_STEPS: Partial<Record<Role, Step[]>> = {
     { labelKey: 'features.season.closeoutLeaderFinishTasks', to: '/leader/tasks' },
     { labelKey: 'features.season.closeoutLeaderFinance', to: '/leader/finance' },
   ],
-  MATERIAL_OFFICER: [
+  MO: [
     { labelKey: 'features.season.closeoutMoReturn', to: '/material-officer/returns' },
     { labelKey: 'features.season.closeoutMoStocktake', to: '/community/stocktake' },
     { labelKey: 'features.season.closeoutMoBorrowed', to: '/material-officer/borrowed' },
@@ -49,7 +49,7 @@ const ROLE_STEPS: Partial<Record<Role, Step[]>> = {
 
 /** Sau khi mùa đã chốt, việc còn lại là ký tất toán/lưu trữ — chỉ Ban hành giáo bấm được. */
 const SETTLE_STEPS: Partial<Record<Role, Step[]>> = {
-  COMMUNITY: [{ labelKey: 'features.season.closeoutSettleStep', to: '/community/seasons' }],
+  PARISH: [{ labelKey: 'features.season.closeoutSettleStep', to: '/community/seasons' }],
 }
 
 export function SeasonCloseoutBanner() {

@@ -216,7 +216,7 @@ export default function DonationListPage() {
   const seasonLocked = useSeasonLocked()
   const { data: needs = [] } = useContributionNeeds(seasonId ?? undefined)
 
-  const isOfficer = user?.role === 'MATERIAL_OFFICER'
+  const isOfficer = user?.role === 'MO'
   const myAreaIds = useMemo(
     () => new Set(isOfficer ? areas.filter((a) => a.officerId === user.id).map((a) => a.id) : []),
     [areas, isOfficer, user],
@@ -320,7 +320,7 @@ export default function DonationListPage() {
               <Users className="size-[13px] text-[#3F7F5B]" aria-hidden />
               <span className="text-[12px] font-semibold text-[#2C463A]">{t('features.donations.donors')}</span>
             </button>
-            {(user?.role === 'COMMUNITY' || user?.role === 'MATERIAL_OFFICER') && !seasonLocked && (
+            {(user?.role === 'PARISH' || user?.role === 'MO') && !seasonLocked && (
               <button
                 type="button"
                 onClick={() => setDirectOpen(true)}

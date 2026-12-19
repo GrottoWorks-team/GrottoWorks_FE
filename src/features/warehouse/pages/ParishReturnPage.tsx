@@ -1,3 +1,4 @@
+import { useWarehouseScope } from '../scope'
 // Thu hồi vật tư chưa dùng từ khu về kho tổng (F-RES-23) — /material-officer/returns và
 // /community/warehouse/returns. MO gửi phiếu, ban hành giáo xác nhận số thực nhận (chỉ số dùng
 // được vào kho tổng); huỷ trước khi nhận thì hàng quay lại khu.
@@ -48,7 +49,7 @@ function CreateDialog({ seasonId, isParish, onClose }: { seasonId: string; isPar
   const create = useCreateParishReturn()
   const { data: areas = [] } = useAreas([seasonId])
   const myAreas = useMemo(
-    () => (isParish ? areas : areas.filter((area) => !area.officerId || area.officerId === user?.id)),
+    () => (isParish ? areas : areas.filter((area) => area.officerId === user?.id)),
     [areas, isParish, user?.id],
   )
   const [workAreaId, setWorkAreaId] = useState('')
@@ -363,15 +364,16 @@ export default function ParishReturnPage() {
     if (fallback) setSeasonId(fallback.id)
   }, [seasonId, seasons])
 
-  const { data, isPending, isError, refetch } = useParishReturns(
+  const { data, isPending, isError, error: scopeError, refetch } = useParishReturns(
     { seasonId: seasonId || undefined, status: status || undefined, page, size: pageSize },
     { enabled: Boolean(seasonId) },
   )
 
   const rows = data?.data ?? []
   const info = data?.page ?? { page: 1, size: pageSize, totalItems: 0, totalPages: 1 }
-  const isParish = user?.role === 'COMMUNITY'
-  const isOfficer = user?.role === 'MATERIAL_OFFICER'
+  const scope = useWarehouseScope()
+  const isParish = scope.writable
+  const isOfficer = user?.role === 'MO'
 
   return (
     <div className="space-y-6">
@@ -428,7 +430,7 @@ export default function ParishReturnPage() {
         ) : isError ? (
           <div className="p-8 text-center text-sm text-destructive">
             <AlertCircle className="mx-auto mb-2 size-8 text-destructive/80" />
-            <p>{t('features.returns.loadError')}</p>
+            <p>{t((scopeError as { code?: string })?.code === 'COMMUNITY_NOT_FOUND' ? 'warehouse.scopeUnavailable' : 'features.returns.loadError')}</p>
             <Button variant="outline" size="sm" onClick={() => refetch()} className="mt-4">
               {t('common.retry')}
             </Button>

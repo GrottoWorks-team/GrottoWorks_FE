@@ -251,7 +251,7 @@ export default function CategoriesPage() {
   // PARISH — trang này) gọi vào là 403. Vì vậy chỉ trang /community (role
   // COMMUNITY = BE PARISH) mới đếm số lượt dùng; trang admin hiện "—".
   const { user } = useAuth()
-  const canCountDonations = user?.role === 'COMMUNITY'
+  const canCountDonations = user?.role === 'PARISH'
   const { data: donations = [] } = useDonations({ enabled: canCountDonations })
   const { data: skillCatalog = [] } = useSkillsCatalog()
   const { data: areaCategories = [] } = useWorkAreaCategories()
