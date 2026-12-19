@@ -344,5 +344,8 @@
   "features.volunteers.regsEmptyTitle": "No registrations yet.",
   "features.volunteers.regsEmptyHint": "Volunteer registrations for tasks in your area will show up here for you to review.",
   "features.volunteers.regsSubLeader": "Volunteers who registered for tasks in your area.",
-  "features.volunteers.regsFoot": "{{count}} registrations"
+  "features.volunteers.regsFoot": "{{count}} registrations",
+  "features.parish.communityScope": "Community in charge",
+  "features.parish.wholeParish": "Entire parish",
+  "features.parish.communityUnavailable": "The selected community could not be verified. Please reload the list and select it again."
 }

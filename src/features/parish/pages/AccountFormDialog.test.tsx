@@ -4,29 +4,112 @@ import userEvent from '@testing-library/user-event'
 import { AccountFormDialog } from './AccountFormDialog'
 import type { User } from '@/types'
 
-const actions = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), assign: vi.fn() }))
+const actions = vi.hoisted(() => ({
+  create: vi.fn(), update: vi.fn(), assign: vi.fn(),
+  roles: ['ADMIN', 'PARISH', 'COMMUNITY', 'LEADER', 'MO', 'VOLUNTEER'],
+  communities: [{ id: 'a', name: 'Community A' }],
+  communitiesError: false,
+  refetchCommunities: vi.fn(),
+}))
 vi.mock('../api', () => ({
   useCreateUser: () => ({ mutateAsync: actions.create }),
   useUpdateUser: () => ({ mutateAsync: actions.update }),
   useAssignUserRole: () => ({ mutateAsync: actions.assign }),
-  useRoles: () => ({ data: ['ADMIN', 'PARISH', 'COMMUNITY', 'LEADER', 'MO', 'VOLUNTEER'].map(code => ({ code })) }),
+  useRoles: () => ({ data: actions.roles.map(code => ({ code })) }),
 }))
 vi.mock('../hooks', () => ({ useCurrentParishId: () => ({ parishId: 'p' }) }))
-vi.mock('@/features/communities/api', () => ({ useCommunities: () => ({ data: [{ id: 'a', name: 'Community A' }] }) }))
+vi.mock('@/features/communities/api', () => ({ useCommunities: () => ({
+  data: actions.communities, isPending: false, isError: actions.communitiesError,
+  refetch: actions.refetchCommunities,
+}) }))
 vi.mock('@/components/ui/toast', () => ({ useToast: () => vi.fn() }))
 const account: User = { id: 'u', name: 'Leader', email: 'leader@example.com', role: 'LEADER', communityId: 'a', parishId: 'p', version: 4, skills: [], points: 0, avatarHue: 0 }
-beforeEach(() => { vi.clearAllMocks(); actions.create.mockResolvedValue({}); actions.update.mockResolvedValue({ version: 5 }); actions.assign.mockResolvedValue({}) })
+beforeEach(() => {
+  vi.clearAllMocks()
+  actions.roles = ['ADMIN', 'PARISH', 'COMMUNITY', 'LEADER', 'MO', 'VOLUNTEER']
+  actions.communities = [{ id: 'a', name: 'Community A' }]
+  actions.communitiesError = false
+  actions.create.mockResolvedValue({})
+  actions.update.mockResolvedValue({ version: 5 })
+  actions.assign.mockResolvedValue({})
+})
 
-it('requires a community when creating a COMMUNITY account', async () => {
+it.each(['complete', 'missing-community', 'fallback'])('creates COMMUNITY through Parish + community with %s role data', async (mode) => {
+  if (mode === 'missing-community') actions.roles = ['ADMIN', 'PARISH', 'LEADER', 'MO', 'VOLUNTEER']
+  if (mode === 'fallback') actions.roles = []
   const user = userEvent.setup()
   render(<AccountFormDialog onClose={() => {}} />)
   await user.type(screen.getByLabelText('Tên'), 'Coordinator')
   await user.type(screen.getByLabelText('Email'), 'coordinator@example.com')
-  await user.selectOptions(screen.getByLabelText('Vai trò'), 'COMMUNITY')
-  expect((screen.getByLabelText('Giáo khu') as HTMLSelectElement).required).toBe(true)
-  await user.selectOptions(screen.getByLabelText('Giáo khu'), 'a')
+  expect(screen.queryByRole('option', { name: 'Điều phối giáo họ' })).toBeNull()
+  await user.selectOptions(screen.getByLabelText('Vai trò'), 'PARISH')
+  await user.selectOptions(screen.getByLabelText('Giáo khu/cộng đoàn phụ trách'), 'a')
   await user.click(screen.getByRole('button', { name: 'Lưu' }))
   await waitFor(() => expect(actions.create).toHaveBeenCalledWith(expect.objectContaining({ role: 'COMMUNITY', communityId: 'a', parishId: 'p', password: null })))
+})
+
+it('creates PARISH for the entire parish and resets a previous role’s community selection', async () => {
+  const user = userEvent.setup()
+  render(<AccountFormDialog onClose={() => {}} />)
+  await user.type(screen.getByLabelText('Tên'), 'Parish user')
+  await user.type(screen.getByLabelText('Email'), 'parish@example.com')
+  await user.selectOptions(screen.getByLabelText('Giáo khu'), 'a')
+  await user.selectOptions(screen.getByLabelText('Vai trò'), 'PARISH')
+  expect((screen.getByLabelText('Giáo khu/cộng đoàn phụ trách') as HTMLSelectElement).value).toBe('')
+  expect(screen.getByRole('option', { name: 'Toàn giáo xứ' })).toBeDefined()
+  await user.click(screen.getByRole('button', { name: 'Lưu' }))
+  await waitFor(() => expect(actions.create).toHaveBeenCalledWith(expect.objectContaining({ role: 'PARISH', communityId: null, parishId: 'p' })))
+})
+
+it('clears parish and community scope when creating ADMIN', async () => {
+  const user = userEvent.setup()
+  render(<AccountFormDialog onClose={() => {}} />)
+  await user.type(screen.getByLabelText('Tên'), 'Admin user')
+  await user.type(screen.getByLabelText('Email'), 'admin@example.com')
+  await user.selectOptions(screen.getByLabelText('Vai trò'), 'PARISH')
+  await user.selectOptions(screen.getByLabelText('Giáo khu/cộng đoàn phụ trách'), 'a')
+  await user.selectOptions(screen.getByLabelText('Vai trò'), 'ADMIN')
+  expect(screen.queryByLabelText('Giáo khu/cộng đoàn phụ trách')).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Lưu' }))
+  await waitFor(() => expect(actions.create).toHaveBeenCalledWith(expect.objectContaining({ role: 'ADMIN', communityId: null, parishId: null })))
+})
+
+it('keeps direct COMMUNITY selection and unchanged permissions when editing', async () => {
+  const user = userEvent.setup()
+  render(<AccountFormDialog account={{ ...account, role: 'COMMUNITY' }} onClose={() => {}} />)
+  expect(screen.getAllByRole('option', { name: 'Điều phối giáo họ' })).toHaveLength(1)
+  expect((screen.getByLabelText('Vai trò') as HTMLSelectElement).value).toBe('COMMUNITY')
+  expect((screen.getByLabelText('Giáo khu') as HTMLSelectElement).value).toBe('a')
+  await user.click(screen.getByRole('button', { name: 'Lưu' }))
+  await waitFor(() => expect(actions.update).toHaveBeenCalled())
+  expect(actions.assign).not.toHaveBeenCalled()
+})
+
+it('does not invent a community when the parish has none', async () => {
+  actions.communities = []
+  const user = userEvent.setup()
+  render(<AccountFormDialog onClose={() => {}} />)
+  await user.selectOptions(screen.getByLabelText('Vai trò'), 'PARISH')
+  const scope = screen.getByLabelText('Giáo khu/cộng đoàn phụ trách') as HTMLSelectElement
+  expect(scope.value).toBe('')
+  expect(scope.options).toHaveLength(1)
+})
+
+it('blocks an unverified community and offers retry after a load error', async () => {
+  const user = userEvent.setup()
+  const view = render(<AccountFormDialog onClose={() => {}} />)
+  await user.type(screen.getByLabelText('Tên'), 'Community user')
+  await user.type(screen.getByLabelText('Email'), 'community@example.com')
+  await user.selectOptions(screen.getByLabelText('Vai trò'), 'PARISH')
+  await user.selectOptions(screen.getByLabelText('Giáo khu/cộng đoàn phụ trách'), 'a')
+  actions.communitiesError = true
+  view.rerender(<AccountFormDialog onClose={() => {}} />)
+  expect(screen.getByRole('alert')).toBeDefined()
+  await user.click(screen.getByRole('button', { name: 'Lưu' }))
+  await waitFor(() => expect((screen.getByRole('button', { name: 'Lưu' }) as HTMLButtonElement).disabled).toBe(false))
+  expect(actions.create).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: 'Thử lại' }))
+  expect(actions.refetchCommunities).toHaveBeenCalledTimes(1)
 })
 
 it('keeps unchanged membership omitted and clears it explicitly only when selected', async () => {
