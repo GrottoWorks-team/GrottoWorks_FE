@@ -41,7 +41,8 @@ it.each(['complete', 'missing-community', 'fallback'])('creates COMMUNITY throug
   render(<AccountFormDialog onClose={() => {}} />)
   await user.type(screen.getByLabelText('Tên'), 'Coordinator')
   await user.type(screen.getByLabelText('Email'), 'coordinator@example.com')
-  expect(screen.queryByRole('option', { name: 'Điều phối giáo họ' })).toBeNull()
+  const roleSelect = screen.getByLabelText('Vai trò') as HTMLSelectElement
+  expect(Array.from(roleSelect.options).some(option => option.value === 'COMMUNITY')).toBe(false)
   await user.selectOptions(screen.getByLabelText('Vai trò'), 'PARISH')
   await user.selectOptions(screen.getByLabelText('Giáo khu/cộng đoàn phụ trách'), 'a')
   await user.click(screen.getByRole('button', { name: 'Lưu' }))
@@ -77,8 +78,9 @@ it('clears parish and community scope when creating ADMIN', async () => {
 it('keeps direct COMMUNITY selection and unchanged permissions when editing', async () => {
   const user = userEvent.setup()
   render(<AccountFormDialog account={{ ...account, role: 'COMMUNITY' }} onClose={() => {}} />)
-  expect(screen.getAllByRole('option', { name: 'Điều phối giáo họ' })).toHaveLength(1)
-  expect((screen.getByLabelText('Vai trò') as HTMLSelectElement).value).toBe('COMMUNITY')
+  const roleSelect = screen.getByLabelText('Vai trò') as HTMLSelectElement
+  expect(roleSelect.value).toBe('COMMUNITY')
+  expect(roleSelect.selectedOptions[0].textContent).toBe('Ban hành giáo')
   expect((screen.getByLabelText('Giáo khu') as HTMLSelectElement).value).toBe('a')
   await user.click(screen.getByRole('button', { name: 'Lưu' }))
   await waitFor(() => expect(actions.update).toHaveBeenCalled())

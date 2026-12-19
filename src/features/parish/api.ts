@@ -352,7 +352,7 @@ export function useRoleLabel(): Record<Role, string> {
   return {
     ADMIN: 'Quản trị',
     PARISH: 'Ban hành giáo',
-    COMMUNITY: 'Điều phối giáo họ',
+    COMMUNITY: 'Ban hành giáo',
     LEADER: 'Trưởng khu',
     MO: 'Phụ trách vật tư',
     VOLUNTEER: 'Tình nguyện viên',
