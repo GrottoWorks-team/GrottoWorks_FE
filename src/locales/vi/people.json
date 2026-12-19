@@ -344,5 +344,8 @@
   "features.volunteers.regsEmptyTitle": "Chưa có đăng ký nào.",
   "features.volunteers.regsEmptyHint": "Đăng ký của tình nguyện viên cho nhiệm vụ trong khu sẽ xuất hiện tại đây để bạn duyệt.",
   "features.volunteers.regsSubLeader": "Tình nguyện viên đăng ký theo nhiệm vụ khu của bạn.",
-  "features.volunteers.regsFoot": "{{count}} đăng ký"
+  "features.volunteers.regsFoot": "{{count}} đăng ký",
+  "features.parish.communityScope": "Giáo khu/cộng đoàn phụ trách",
+  "features.parish.wholeParish": "Toàn giáo xứ",
+  "features.parish.communityUnavailable": "Không thể xác nhận giáo khu đã chọn. Vui lòng tải lại danh sách và chọn lại."
 }

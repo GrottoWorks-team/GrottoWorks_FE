@@ -49,14 +49,15 @@ export function AccountFormDialog({
   const { data: rolesData } = useRoles()
   const { parishId } = useCurrentParishId()
 
-  const availableRoles = rolesData?.length
-    ? rolesData.map((r) => r.code)
-    : FALLBACK_ROLES
+  const roleCodes = rolesData?.length ? rolesData.map((r) => r.code) : FALLBACK_ROLES
+  // Khi tạo mới, COMMUNITY được suy ra từ phạm vi của Ban hành giáo.
+  const availableRoles = editing ? roleCodes : roleCodes.filter((role) => role !== 'COMMUNITY')
 
   const {
     register,
     watch,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -72,14 +73,29 @@ export function AccountFormDialog({
   })
 
   const targetParishId = account?.parishId ?? parishId
-  const { data: communities = [] } = useCommunities({ parishId: targetParishId })
+  const {
+    data: communities = [],
+    isPending: communitiesPending,
+    isError: communitiesError,
+    refetch: refetchCommunities,
+  } = useCommunities({ parishId: targetParishId })
   const selectedRole = watch('role')
+  const creatingParish = !editing && selectedRole === 'PARISH'
   const onSubmit = async (data: FormData) => {
     if (data.role === 'COMMUNITY' && !data.communityId) {
       toast(t('personnel.communityRequired'), 'alert')
       return
     }
-    const communityId = ['ADMIN', 'PARISH'].includes(data.role) ? null : data.communityId || null
+    const effectiveRole = !editing && data.role === 'PARISH' && data.communityId
+      ? 'COMMUNITY'
+      : data.role
+    if (!editing && effectiveRole === 'COMMUNITY' && (
+      communitiesPending || communitiesError || !communities.some((c) => c.id === data.communityId)
+    )) {
+      toast(t('features.parish.communityUnavailable'), 'alert')
+      return
+    }
+    const communityId = ['ADMIN', 'PARISH'].includes(effectiveRole) ? null : data.communityId || null
     try {
       if (editing && account) {
         const updated = await update.mutateAsync({
@@ -102,9 +118,9 @@ export function AccountFormDialog({
         await create.mutateAsync({
           displayName: data.name,
           email: data.email,
-          role: data.role,
+          role: effectiveRole,
           communityId,
-          parishId: data.role === 'ADMIN' ? null : parishId ?? null,
+          parishId: effectiveRole === 'ADMIN' ? null : parishId ?? null,
           password: data.password && data.password.length >= 8 ? data.password : null,
         })
         toast(t('features.parish.created', { name: data.name }))
@@ -155,7 +171,11 @@ export function AccountFormDialog({
         )}
         <div>
           <Label htmlFor="account-role">{t('features.parish.role')}</Label>
-          <select id="account-role" className={SELECT_CLS} {...register('role')}>
+          <select id="account-role" className={SELECT_CLS} {...register('role', {
+            onChange: (event) => {
+              if (!editing && event.target.value === 'PARISH') setValue('communityId', '')
+            },
+          })}>
             {availableRoles.map((r) => (
               <option key={r} value={r}>
                 {t(`role.be.${r}`, { defaultValue: r })}
@@ -163,12 +183,23 @@ export function AccountFormDialog({
             ))}
           </select>
         </div>
-        {!['ADMIN', 'PARISH'].includes(selectedRole) && <div>
-          <Label htmlFor="account-community">{t('features.areas.community')}</Label>
+        {(creatingParish || !['ADMIN', 'PARISH'].includes(selectedRole)) && <div>
+          <Label htmlFor="account-community">
+            {t(creatingParish ? 'features.parish.communityScope' : 'features.areas.community')}
+          </Label>
           <select id="account-community" className={SELECT_CLS} required={selectedRole === 'COMMUNITY'} {...register('communityId')}>
-            <option value="">{t('warehouse.parish')}</option>
+            <option value="">{t(creatingParish ? 'features.parish.wholeParish' : 'warehouse.parish')}</option>
             {communities.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
+          {creatingParish && communitiesPending && <p className="mt-1 text-sm text-muted-foreground">{t('common.loading')}</p>}
+          {creatingParish && communitiesError && (
+            <div role="alert" className="mt-1 text-sm text-destructive">
+              <p>{t('features.parish.communityUnavailable')}</p>
+              <Button type="button" variant="outline" onClick={() => void refetchCommunities()}>
+                {t('common.retry')}
+              </Button>
+            </div>
+          )}
         </div>}
       </form>
     </Dialog>
