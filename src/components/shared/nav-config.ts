@@ -27,7 +27,6 @@ export const NAV: Record<Role, NavGroup[]> = {
   VOLUNTEER: [],
   COMMUNITY: [{ section: 'nav.section.overview', items: [
     { label: 'nav.community.areas', to: '/community-coordinator', icon: 'areas' },
-    { label: 'nav.community.areas', to: '/community-coordinator/areas', icon: 'areas' },
     { label: 'personnel.title', to: '/community-coordinator/personnel', icon: 'users' },
     { label: 'nav.community.checklist', to: '/community-coordinator/checklist', icon: 'checklist' },
     { label: 'nav.communityCoordinator.warehouse', to: '/community-coordinator/warehouse', icon: 'boxes' },
@@ -184,6 +183,8 @@ export const NAV: Record<Role, NavGroup[]> = {
  * Khai báo ở đây để `resolveActiveNavTo` luôn chọn ĐÚNG MỘT mục cho mọi URL.
  */
 export const NAV_ALIASES: Partial<Record<Role, NavAlias[]>> = {
+  // COMMUNITY: `/areas` là URL cũ của cùng màn danh sách khu vực (index route).
+  COMMUNITY: [{ pattern: '/community-coordinator/areas', to: '/community-coordinator' }],
   // LEADER chưa có mục "Khu vực" — trình dựng 2D/3D mở từ danh sách nhiệm vụ.
   LEADER: [
     { pattern: '/leader/areas/:id/builder', to: '/leader/tasks' },

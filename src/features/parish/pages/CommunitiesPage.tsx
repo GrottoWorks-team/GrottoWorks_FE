@@ -20,6 +20,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Church,
+  Copy,
   Info,
   ListChecks,
   MapPin,
@@ -362,13 +363,34 @@ function ParishCard({ parishId }: { parishId: string }) {
                   v{parish?.version ?? 1}
                 </Badge>
               </div>
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-muted-foreground">
-                  {t('features.parish.code', { defaultValue: 'Mã định danh' })}:
-                </span>
-                <span className="font-mono text-[11px] text-foreground">
-                  {parish?.id ? `#${parish.id.slice(0, 8)}` : 'PARISH-GW'}
-                </span>
+              <div className="space-y-1.5 text-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="shrink-0 text-muted-foreground">
+                    {t('features.parish.code', { defaultValue: 'Mã định danh' })}:
+                  </span>
+                  <span className="min-w-0 break-all text-right font-mono text-[11px] text-foreground">
+                    {parish?.id ?? 'PARISH-GW'}
+                  </span>
+                </div>
+                {parish?.id && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground">{t('features.parish.parishCode')}</span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-7 gap-1.5 px-2 text-[11px]"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(parish.id).catch(() => undefined)
+                        toast(t('features.parish.codeCopied'))
+                      }}
+                    >
+                      <Copy className="size-3.5" />
+                      {t('features.parish.copyCode')}
+                    </Button>
+                  </div>
+                )}
+                <p className="text-[11px] leading-snug text-muted-foreground">{t('features.parish.codeHint')}</p>
               </div>
             </div>
           </div>

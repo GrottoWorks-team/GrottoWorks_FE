@@ -563,8 +563,8 @@ export default function ParishInventoryPage() {
   return (
     <div>
       <PageHeader
-        title={t('features.warehouse.title')}
-        sub={`${t('features.warehouse.sub')}.`}
+        title={t(scope.prefix === 'community' ? 'features.warehouse.communityTitle' : 'features.warehouse.title')}
+        sub={`${t(scope.prefix === 'community' ? 'features.warehouse.communitySub' : 'features.warehouse.sub')}.`}
         actions={
           canWrite && seasonId ? (
             <>
@@ -632,7 +632,7 @@ export default function ParishInventoryPage() {
           <div className="w-full min-w-0 flex-1 overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]">
             <div className="flex w-full items-center justify-between gap-3 px-4 py-[14px]">
               <span className="text-[9.5px] font-semibold uppercase tracking-[1.1px] text-[#8C9F94]">
-                {t('features.warehouse.stockHead', { defaultValue: 'Tồn kho giáo xứ' })}
+                {t(scope.prefix === 'community' ? 'features.warehouse.communityStockHead' : 'features.warehouse.stockHead', { defaultValue: 'Tồn kho giáo xứ' })}
               </span>
               <span className="flex w-fit items-center rounded-full bg-[#F1F6EE] px-[9px] py-1 text-[10px] font-bold text-[#4F7A61]">
                 {t('features.warehouse.stockChip', {
@@ -741,20 +741,24 @@ export default function ParishInventoryPage() {
             <section className="w-full overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]">
               <div className="flex w-full items-center px-4 py-[14px]">
                 <span className="font-mono text-[9px] font-semibold uppercase tracking-[1.1px] text-[#8C9F94]">
-                  {t('features.warehouse.purchaseBtn')}
+                  {t(scope.prefix === 'community' ? 'warehouse.receipt' : 'features.warehouse.purchaseBtn')}
                 </span>
               </div>
               <div className="h-px w-full bg-[#ECF1E9]" />
               <div className="flex w-full flex-col gap-[9px] px-4 pb-[14px] pt-3">
                 <p className="w-full text-[10.5px] leading-[16px] text-[#7C9287]">
-                  {t('features.warehouse.purchaseHint', { defaultValue: 'Vật tư vào thẳng kho tổng, sau đó phân bổ xuống khu vực.' })}
+                  {scope.prefix === 'community'
+                    ? t('warehouse.receiptHint')
+                    : t('features.warehouse.purchaseHint', { defaultValue: 'Vật tư vào thẳng kho tổng, sau đó phân bổ xuống khu vực.' })}
                 </p>
-                <span className="flex w-fit items-center gap-[6px] rounded-[8px] bg-[#FBEDEA] px-[9px] py-[7px]">
-                  <AlertCircle className="size-[11px] text-[#A33F37]" aria-hidden />
-                  <span className="text-[9.5px] font-semibold text-[#A33F37]">
-                    {t('features.warehouse.purchaseInvoiceHint', { defaultValue: 'Bắt buộc đính kèm ảnh hoá đơn' })}
+                {scope.prefix === 'parish' && (
+                  <span className="flex w-fit items-center gap-[6px] rounded-[8px] bg-[#FBEDEA] px-[9px] py-[7px]">
+                    <AlertCircle className="size-[11px] text-[#A33F37]" aria-hidden />
+                    <span className="text-[9.5px] font-semibold text-[#A33F37]">
+                      {t('features.warehouse.purchaseInvoiceHint', { defaultValue: 'Bắt buộc đính kèm ảnh hoá đơn' })}
+                    </span>
                   </span>
-                </span>
+                )}
                 {canWrite && seasonId && !seasonLocked && (
                   <button
                     type="button"
@@ -762,7 +766,9 @@ export default function ParishInventoryPage() {
                     className="flex h-8 w-full items-center justify-center gap-[6px] rounded-[9px] bg-[#0A5C36] transition-colors hover:bg-[#0D7344]"
                   >
                     <ShoppingCart className="size-3 text-[#F2D07A]" aria-hidden />
-                    <span className="text-[11px] font-bold text-white">{t('features.warehouse.purchaseBtn')}</span>
+                    <span className="text-[11px] font-bold text-white">
+                      {t(scope.prefix === 'community' ? 'warehouse.receipt' : 'features.warehouse.purchaseBtn')}
+                    </span>
                   </button>
                 )}
               </div>
@@ -774,7 +780,9 @@ export default function ParishInventoryPage() {
                 {t('features.warehouse.principleHead', { defaultValue: 'Nguyên tắc kho' })}
               </span>
               <p className="relative z-[2] w-full text-[10.5px] leading-[16px] text-[#A9D7BF]">
-                {t('features.warehouse.principleBody', { defaultValue: 'Mọi vật tư phải vào kho tổng trước khi phân xuống khu, để tồn kho và chứng từ luôn khớp nhau.' })}
+                {scope.prefix === 'community'
+                  ? t('features.warehouse.communityPrincipleBody')
+                  : t('features.warehouse.principleBody', { defaultValue: 'Mọi vật tư phải vào kho tổng trước khi phân xuống khu, để tồn kho và chứng từ luôn khớp nhau.' })}
               </p>
             </section>
           </div>

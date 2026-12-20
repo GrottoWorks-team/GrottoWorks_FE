@@ -142,6 +142,8 @@ const PAGES: Record<string, ComponentType> = {
 // Route cÃ³ param â€” nav-config khÃ´ng mÃ´ táº£ Ä‘Æ°á»£c, khai bÃ¡o tÆ°á»ng minh theo role
 // (page tá»± Ä‘á»c useParams/useLocation Ä‘á»ƒ biáº¿t ngá»¯ cáº£nh mount).
 const DYNAMIC: Partial<Record<Role, { path: string; Page: ComponentType }[]>> = {
+  // COMMUNITY: `/areas` là URL cũ/link từ form khu vực → cùng màn danh sách khu vực.
+  COMMUNITY: [{ path: 'areas', Page: AreaListPage }],
   MO: [
     { path: 'purchases/:id', Page: PurchaseDetailPage },
   ],
