@@ -57,6 +57,7 @@ function CreateDrawer({ seasonId, onClose }: { seasonId: string; onClose: () => 
 
   const { t } = useTranslation()
   const toast = useToast()
+  const scope = useWarehouseScope()
   const create = useCreateParishDistribution()
   const { user: manager } = useAuth()
   const { data: allAreas = [] } = useAreas([seasonId])
@@ -300,7 +301,7 @@ function CreateDrawer({ seasonId, onClose }: { seasonId: string; onClose: () => 
           <div className="flex w-full items-start gap-[9px] rounded-[12px] border border-[#EDD9A6] bg-[#F7F4E7] p-[11px_13px]">
             <Boxes className="mt-0.5 size-[14px] shrink-0 text-[#9A6A0C]" aria-hidden />
             <p className="min-w-0 flex-1 text-[10px] leading-[16px] text-[#9A6A0C]">
-              {t('features.warehouse.createHint', { defaultValue: 'Tồn kho tổng sẽ trừ ngay khi lưu; khu nhận xác nhận số thực nhận sau đó.' })}
+              {t(scope.prefix === 'community' ? 'features.warehouse.communityCreateHint' : 'features.warehouse.createHint', { defaultValue: 'Tồn kho tổng sẽ trừ ngay khi lưu; khu nhận xác nhận số thực nhận sau đó.' })}
             </p>
           </div>
         </div>
@@ -906,7 +907,9 @@ export default function DistributionListPage() {
               {t('features.warehouse.principleHead', { defaultValue: 'Nguyên tắc kho' })}
             </span>
             <p className="relative z-[2] w-full text-[10.5px] leading-[17px] text-[#CFE0D4]">
-              {t('features.warehouse.principleBody', { defaultValue: 'Mọi vật tư phải vào kho tổng trước khi phân xuống khu, để tồn kho và chứng từ luôn khớp nhau.' })}
+              {scope.prefix === 'community'
+                ? t('features.warehouse.communityPrincipleBody')
+                : t('features.warehouse.principleBody', { defaultValue: 'Mọi vật tư phải vào kho tổng trước khi phân xuống khu, để tồn kho và chứng từ luôn khớp nhau.' })}
             </p>
           </section>
         </div>

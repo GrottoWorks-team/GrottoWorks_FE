@@ -38,6 +38,7 @@ import {
   useRecheckReadinessItem,
   useRecordReadinessResult,
   useReopenReadiness,
+  useReplaceReadinessItems,
   useSeasonReadiness,
   useSubmitReadiness,
 } from '../api'
@@ -99,6 +100,62 @@ function CreateCheckDialog({ areaId, onClose }: { areaId: string; onClose: () =>
   )
 }
 
+function EditItemsDialog({
+  check,
+  onClose,
+}: {
+  check: { id: string; version: number; items: ReadinessItem[] }
+  onClose: () => void
+}) {
+  const { t } = useTranslation()
+  const toast = useToast()
+  const replace = useReplaceReadinessItems()
+  const [items, setItems] = useState<{ name: string; mandatory: boolean }[]>(() =>
+    check.items.length > 0
+      ? check.items.map((item) => ({ name: item.name, mandatory: item.mandatory }))
+      : [{ name: '', mandatory: true }],
+  )
+
+  const submit = async () => {
+    const cleaned = items.filter((i) => i.name.trim()).map((i) => ({ name: i.name.trim(), mandatory: i.mandatory }))
+    if (cleaned.length === 0) {
+      toast(t('features.checklist.itemRequired'), 'alert')
+      return
+    }
+    try {
+      await replace.mutateAsync({ checkId: check.id, version: check.version, items: cleaned })
+      toast(t('features.checklist.editSaved'))
+      onClose()
+    } catch (error) {
+      toast(error instanceof ApiError ? error.message : t('common.error'), 'alert')
+    }
+  }
+
+  return (
+    <Dialog
+      closeOnBackdrop={false}
+      open
+      onClose={onClose}
+      title={t('features.checklist.editTitle')}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
+          <Button onClick={() => void submit()} disabled={replace.isPending}>
+            {t('common.save')}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        <p className="text-xs text-muted-foreground">{t('features.checklist.editHint')}</p>
+        <ReadinessItemsEditor items={items} onChange={setItems} idPrefix="edit-check-item" />
+      </div>
+    </Dialog>
+  )
+}
+
 export default function ChecklistPage() {
   const { t } = useTranslation()
   const toast = useToast()
@@ -145,7 +202,10 @@ export default function ChecklistPage() {
   const [reopenError, setReopenError] = useState(false)
   const attachEvidence = useAttachReadinessEvidence()
   const linkCorrective = useLinkCorrectiveTask()
-  const { data: areaTasks = [] } = useTasks(isLeader ? selected?.id : undefined)
+  // COMMUNITY sửa tiêu chí được trong PLANNING và liên kết việc khắc phục đã có (không tạo việc).
+  const isCommunity = user?.role === 'COMMUNITY' && Boolean(user.communityId)
+  const canLinkCorrective = isLeader || isCommunity
+  const { data: areaTasks = [] } = useTasks(canLinkCorrective ? selected?.id : undefined)
   // BR-66: chỉ task loại `CORRECTIVE` còn mở mới gắn được vào hạng mục bắt buộc bị fail.
   const correctiveTasks = useMemo(
     () =>
@@ -158,6 +218,8 @@ export default function ChecklistPage() {
     [areaTasks],
   )
   const [creating, setCreating] = useState(false)
+  const [editingItems, setEditingItems] = useState(false)
+  const canEditItems = canCreateCheck && Boolean(check) && check?.status === 'PLANNING'
   const [evidenceBusy, setEvidenceBusy] = useState<string | null>(null)
   const [correctiveTarget, setCorrectiveTarget] = useState<ReadinessItem | null>(null)
   const [correctiveTaskId, setCorrectiveTaskId] = useState('')
@@ -193,6 +255,10 @@ export default function ChecklistPage() {
 
   const submitCorrective = async () => {
     if (!check || !correctiveTarget) return
+    if (!correctiveTaskId) {
+      toast(t('features.checklist.correctivePickRequired'), 'alert')
+      return
+    }
     try {
       await linkCorrective.mutateAsync({
         checkId: check.id,
@@ -343,25 +409,24 @@ export default function ChecklistPage() {
         render: (i: ReadinessItem) => {
           // 03/12/2026 (BR-66): mục Không đạt do ban hành giáo ghi nhận, nhưng việc khắc phục
           // thuộc trưởng khu — LEADER tạo/gắn nhiệm vụ CORRECTIVE của khu mình.
-          if (isLeader) {
-            if (i.status === 'FAILED') {
-              return (
-                <div className="flex justify-end">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      setCorrectiveTaskId(i.correctiveTaskId ?? '')
-                      setCorrectiveTarget(i)
-                    }}
-                  >
-                    <Link2 className="size-4" /> {t('features.checklist.correctiveTask')}
-                  </Button>
-                </div>
-              )
-            }
-            return <span className="text-muted-foreground">—</span>
+          // COMMUNITY chỉ gắn việc khắc phục đang mở sẵn có (BE không cho tạo), vẫn ghi kết quả.
+          if (i.status === 'FAILED' && (isLeader || isCommunity)) {
+            return (
+              <div className="flex justify-end">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setCorrectiveTaskId(i.correctiveTaskId ?? '')
+                    setCorrectiveTarget(i)
+                  }}
+                >
+                  <Link2 className="size-4" /> {t('features.checklist.correctiveTask')}
+                </Button>
+              </div>
+            )
           }
+          if (isLeader) return <span className="text-muted-foreground">—</span>
           if (!canDecide) return <span className="text-muted-foreground">—</span>
           if (i.status === 'PENDING') {
             // Bắt buộc có minh chứng trước khi đánh Đạt (BE trả 422 READINESS_EVIDENCE_REQUIRED).
@@ -397,7 +462,7 @@ export default function ChecklistPage() {
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t, isLeader, canDecide, check?.version],
+    [t, isLeader, isCommunity, canDecide, check?.version],
   )
 
   if (!myAreas.length && isLeader) return <EmptyState text={t('features.tasks.noArea')} />
@@ -546,6 +611,15 @@ export default function ChecklistPage() {
                   {check && <StatusTag status={check.status} />}
                 </div>
                 <div className="flex items-center gap-2">
+                  {canEditItems && check && (
+                    <button
+                      type="button"
+                      onClick={() => setEditingItems(true)}
+                      className="flex h-[30px] items-center rounded-[9px] border border-[#DBE5D6] bg-white px-3 text-[10.5px] font-semibold text-[#2C463A] transition-colors hover:bg-[#F4F8F1]"
+                    >
+                      {t('features.checklist.editItems')}
+                    </button>
+                  )}
                   {canSubmit && check && (
                     <button
                       type="button"
@@ -637,6 +711,9 @@ export default function ChecklistPage() {
       </div>
 
       {creating && selected && <CreateCheckDialog areaId={selected.id} onClose={() => setCreating(false)} />}
+      {editingItems && check && (
+        <EditItemsDialog check={check} onClose={() => setEditingItems(false)} />
+      )}
 
       {correctiveTarget && (
         <Dialog
@@ -677,16 +754,20 @@ export default function ChecklistPage() {
               </select>
             ) : (
               <div className="space-y-2 rounded-md border border-border bg-muted/30 p-3">
-                <p className="text-xs text-muted-foreground">{t('features.checklist.correctiveNone')}</p>
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={creatingCorrective}
-                  onClick={() => void createAndLinkCorrective()}
-                >
-                  <Plus className="size-4" />
-                  {t('features.checklist.correctiveCreate')}
-                </Button>
+                <p className="text-xs text-muted-foreground">
+                  {isLeader ? t('features.checklist.correctiveNone') : t('features.checklist.correctiveNoneCommunity')}
+                </p>
+                {isLeader && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={creatingCorrective}
+                    onClick={() => void createAndLinkCorrective()}
+                  >
+                    <Plus className="size-4" />
+                    {t('features.checklist.correctiveCreate')}
+                  </Button>
+                )}
               </div>
             )}
           </div>

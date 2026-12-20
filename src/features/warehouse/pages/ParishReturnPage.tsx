@@ -209,6 +209,7 @@ function CreateDialog({ seasonId, isParish, onClose }: { seasonId: string; isPar
 function ConfirmDialog({ parishReturn, onClose }: { parishReturn: ParishReturnDto; onClose: () => void }) {
   const { t } = useTranslation()
   const toast = useToast()
+  const scope = useWarehouseScope()
   const confirm = useConfirmParishReturn()
   const [lines, setLines] = useState<Record<string, { usable: string; unusable: string }>>(() =>
     Object.fromEntries(
@@ -254,7 +255,7 @@ function ConfirmDialog({ parishReturn, onClose }: { parishReturn: ParishReturnDt
     >
       <div className="space-y-3">
         <p className="text-sm text-muted-foreground">
-          {t('features.returns.confirmHint', { area: parishReturn.sourceWorkAreaName })}
+          {t(scope.prefix === 'community' ? 'features.returns.communityConfirmHint' : 'features.returns.confirmHint', { area: parishReturn.sourceWorkAreaName })}
         </p>
         {parishReturn.items.map((item) => (
           <div key={item.id} className="grid grid-cols-[1fr_100px_100px] items-end gap-2">
@@ -382,7 +383,7 @@ export default function ParishReturnPage() {
     <div className="space-y-6">
       <PageHeader
         title={t('features.returns.title')}
-        sub={t('features.returns.sub')}
+        sub={t(scope.prefix === 'community' ? 'features.returns.communitySub' : 'features.returns.sub')}
         actions={
           // 03/12/2026: phiếu trả vật tư là chức năng của thủ kho; ban hành giáo chỉ xác nhận nhận hàng.
   isOfficer && seasonId ? (

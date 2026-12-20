@@ -177,7 +177,7 @@ export default function Register() {
               {showPassword ? <EyeOff className="size-[14px]" /> : <Eye className="size-[14px]" />}
             </button>
           </div>
-          <p className={HINT}>{t('register.min6')}</p>
+          <p className={HINT}>{t('register.passwordHint', { defaultValue: 'Tối thiểu 8 ký tự' })}</p>
           {errors.password && (
             <p className="flex items-center gap-1 text-[10px] font-semibold text-[#B42318]">
               <AlertCircle className="size-3 shrink-0" aria-hidden />
