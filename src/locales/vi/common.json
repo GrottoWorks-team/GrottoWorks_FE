@@ -1,6 +1,6 @@
 {
   "app.name": "GrottoWorks",
-  "app.parish": "Giáo xứ Tân Định",
+  "app.parish": "GrottoWorks",
   "common.save": "Lưu",
   "common.cancel": "Huỷ",
   "common.delete": "Xoá",
@@ -1852,7 +1852,7 @@
   "error.parishLabel": "GIÁO XỨ TÂN ĐỊNH",
   "error.code": "LỖI 404 · KHÔNG TÌM THẤY TRANG",
   "error.backPrevious": "Quay lại trang trước",
-  "error.footer": "Giáo xứ Tân Định · Mùa Giáng sinh 2026",
+  "error.footer": "GrottoWorks",
   "error.forbiddenCode": "LỖI 403 · KHÔNG ĐỦ QUYỀN",
   "error.forbiddenLongSub": "Tài khoản của bạn không có quyền truy cập khu vực này. Nếu cần xem dữ liệu, hãy liên hệ Ban hành giáo giáo xứ để được cấp quyền phù hợp.",
   "error.forbiddenPanelHead": "QUYỀN TRUY CẬP YÊU CẦU",

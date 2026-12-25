@@ -1,6 +1,6 @@
 {
   "app.name": "GrottoWorks",
-  "app.parish": "Tan Dinh Parish",
+  "app.parish": "GrottoWorks",
   "common.save": "Save",
   "common.cancel": "Cancel",
   "common.delete": "Delete",
@@ -1852,7 +1852,7 @@
   "error.parishLabel": "TAN DINH PARISH",
   "error.code": "ERROR 404 · PAGE NOT FOUND",
   "error.backPrevious": "Go back",
-  "error.footer": "Tan Dinh Parish · Christmas Season 2026",
+  "error.footer": "GrottoWorks",
   "error.forbiddenCode": "ERROR 403 · INSUFFICIENT PERMISSION",
   "error.forbiddenLongSub": "Your account does not have access to this area. If you need this data, ask the parish committee to grant you the appropriate permission.",
   "error.forbiddenPanelHead": "REQUIRED ACCESS",

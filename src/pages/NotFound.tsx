@@ -118,7 +118,7 @@ export default function NotFound() {
         <span className="font-mono text-[9px] font-bold tracking-[1.6px] text-[#5F8271]">GROTTOWORKS</span>
         <span className="size-[3px] rounded-full bg-[#3E5C4C]" />
         <span className="text-[9.5px] text-[#5F8271]">
-          {t('error.footer', { defaultValue: 'Giáo xứ Tân Định · Mùa Giáng sinh 2026' })}
+          {t('error.footer', { defaultValue: 'GrottoWorks' })}
         </span>
       </footer>
     </main>

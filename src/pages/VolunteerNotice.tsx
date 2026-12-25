@@ -1,3 +1,4 @@
+import { useParishName } from '@/features/parish/useParishName'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -19,6 +20,7 @@ import { useAuth } from '@/lib/auth'
  * bố cục/màu lấy đúng bản thiết kế Pen "Tài Khoản Tình Nguyện Viên".
  */
 export default function VolunteerNotice() {
+  const parishName = useParishName()
   const { t } = useTranslation()
   const { user, logout } = useAuth()
   const navigate = useNavigate()
@@ -58,7 +60,7 @@ export default function VolunteerNotice() {
           <span className="flex flex-col gap-px">
             <span className="text-[12.5px] font-extrabold tracking-[0.6px] text-[#0B2E1F]">GROTTOWORKS</span>
             <span className="text-[7.5px] font-semibold uppercase tracking-[1.6px] text-[#8AA298]">
-              {t('app.parish')}
+              {(parishName ?? t('app.parish'))}
             </span>
           </span>
         </div>

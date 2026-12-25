@@ -17,7 +17,7 @@ vi.mock('../api', () => ({
   useAssignUserRole: () => ({ mutateAsync: actions.assign }),
   useRoles: () => ({ data: actions.roles.map(code => ({ code })) }),
 }))
-vi.mock('../hooks', () => ({ useCurrentParishId: () => ({ parishId: 'p' }) }))
+vi.mock('../hooks', () => ({ useParishScope: () => ({ parishId: 'p', canPickParish: false, parishes: [], isPending: false }) }))
 vi.mock('@/features/communities/api', () => ({ useCommunities: () => ({
   data: actions.communities, isPending: false, isError: actions.communitiesError,
   refetch: actions.refetchCommunities,

@@ -1,3 +1,4 @@
+import { useParishName } from '@/features/parish/useParishName'
 // Hồ sơ cá nhân — RHF + zod: sửa tên (PATCH /users/me), kỹ năng
 // (PUT /users/me/skills — BE nhận `skillIds` GUID), thời gian rảnh
 // (PUT /users/me/availability).
@@ -320,6 +321,7 @@ function ProfileForm({ user, onSaved }: { user: User; onSaved: () => Promise<unk
 }
 
 export default function Profile() {
+  const parishName = useParishName()
   const { t } = useTranslation()
   const { user, refresh, logout } = useAuth()
   const { data: timesheets = [] } = useTimesheets(user?.id)
@@ -341,7 +343,7 @@ export default function Profile() {
             <span className="flex flex-col gap-px">
               <span className="text-[12px] font-extrabold tracking-[0.6px] text-[#0B2E1F]">GROTTOWORKS</span>
               <span className="text-[7.5px] font-semibold uppercase tracking-[1.5px] text-[#8AA298]">
-                {t('app.parish')}
+                {(parishName ?? t('app.parish'))}
               </span>
             </span>
           </a>
@@ -417,7 +419,7 @@ export default function Profile() {
                 <span className="flex w-fit items-center gap-[6px] rounded-full border border-[#FFFFFF1F] bg-[#FFFFFF10] px-[10px] py-1">
                   <Church className="size-[11px] text-[#9DBBA9]" aria-hidden />
                   <span className="font-mono text-[8.5px] font-bold uppercase tracking-[1px] text-[#9DBBA9]">
-                    {t('app.parish')}
+                    {(parishName ?? t('app.parish'))}
                   </span>
                 </span>
               </div>
@@ -465,7 +467,7 @@ export default function Profile() {
               <div className="flex w-full flex-col px-4 pb-3 pt-1.5">
                 {[
                   { k: t('profile.roleLabel', { defaultValue: 'Vai trò' }), v: t(`role.${user.role}`) },
-                  { k: t('profile.parishLabel', { defaultValue: 'Giáo xứ' }), v: t('app.parish') },
+                  { k: t('profile.parishLabel', { defaultValue: 'Giáo xứ' }), v: (parishName ?? t('app.parish')) },
                   {
                     k: t('profile.scopeLabel', { defaultValue: 'Phạm vi' }),
                     v: t('profile.scopeValue', { defaultValue: 'Quản lý vật tư toàn giáo xứ' }),
