@@ -126,3 +126,19 @@ it('keeps unchanged membership omitted and clears it explicitly only when select
   await user.click(screen.getByRole('button', { name: 'Lưu' }))
   await waitFor(() => expect(actions.assign).toHaveBeenCalledWith({ id: 'u', version: 5, role: 'LEADER', communityId: null, parishId: 'p' }))
 })
+
+it.each(['COMMUNITY', 'LEADER', 'MO'] as const)('preserves the existing %s community when options arrive after the form opens', async (role) => {
+  actions.communities = []
+  const user = userEvent.setup()
+  const onClose = vi.fn()
+  const view = render(<AccountFormDialog account={{ ...account, role }} onClose={onClose} />)
+  actions.communities = [{ id: 'a', name: 'Community A' }]
+  view.rerender(<AccountFormDialog account={{ ...account, role }} onClose={onClose} />)
+  expect((screen.getByLabelText('Giáo khu') as HTMLSelectElement).value).toBe('a')
+  await user.clear(screen.getByLabelText('Tên'))
+  await user.type(screen.getByLabelText('Tên'), 'Updated name')
+  await user.click(screen.getByRole('button', { name: 'Lưu' }))
+  await waitFor(() => expect(actions.update).toHaveBeenCalledWith({ id: 'u', version: 4, displayName: 'Updated name', email: 'leader@example.com' }))
+  expect(actions.assign).not.toHaveBeenCalled()
+  expect(onClose).toHaveBeenCalledTimes(1)
+})

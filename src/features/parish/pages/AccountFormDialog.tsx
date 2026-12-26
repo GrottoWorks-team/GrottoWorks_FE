@@ -83,6 +83,7 @@ export function AccountFormDialog({
     refetch: refetchCommunities,
   } = useCommunities({ parishId: targetParishId })
   const selectedRole = watch('role')
+  const selectedCommunityId = watch('communityId')
   const creatingParish = !editing && selectedRole === 'PARISH'
   const onSubmit = async (data: FormData) => {
     if (data.role !== 'ADMIN' && !targetParishId) {
@@ -205,7 +206,7 @@ export function AccountFormDialog({
           <Label htmlFor="account-community">
             {t(creatingParish ? 'features.parish.communityScope' : 'features.areas.community')}
           </Label>
-          <select id="account-community" className={SELECT_CLS} required={selectedRole === 'COMMUNITY'} {...register('communityId')}>
+          <select id="account-community" className={SELECT_CLS} required={selectedRole === 'COMMUNITY'} {...register('communityId')} value={selectedCommunityId}>
             <option value="">{t(creatingParish ? 'features.parish.wholeParish' : 'warehouse.parish')}</option>
             {communities.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>

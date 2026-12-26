@@ -51,10 +51,10 @@ export const parishReturnKeys = {
   list: (params: Record<string, unknown>) => ['parish-returns', 'list', params] as const,
 }
 
-function buildQuery(params: Record<string, string | number | undefined>): string {
+function buildQuery(params: Record<string, string | number | null | undefined>): string {
   const query = new URLSearchParams()
   for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== '') query.set(key, String(value))
+    if (value !== undefined && value !== null && value !== '') query.set(key, String(value))
   }
   const qs = query.toString()
   return qs ? `?${qs}` : ''

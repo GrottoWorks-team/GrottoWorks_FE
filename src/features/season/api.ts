@@ -41,7 +41,7 @@ export function useSeason(id?: string) {
 }
 
 // Invalidate chung sau mọi mutation season.
-function useSeasonMutation<TVars>(fn: (vars: TVars) => Promise<unknown>) {
+function useSeasonMutation<TVars, TData>(fn: (vars: TVars) => Promise<TData>) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: fn,
