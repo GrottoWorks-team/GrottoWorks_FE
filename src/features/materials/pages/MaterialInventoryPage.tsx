@@ -76,7 +76,7 @@ export default function MaterialInventoryPage() {
 
   // Master data for filters
   const { data: seasons = [] } = useSeasons()
-  const { data: areas = [] } = useAreas(selectedSeason ? [selectedSeason] : undefined)
+  const { data: areas = [], isPending: areasPending } = useAreas(selectedSeason ? [selectedSeason] : undefined)
   // 03/12/2026: MO/trưởng khu cần biết khu thuộc giáo họ/cộng đoàn nào (trước đây chỉ thấy tên khu).
   const { data: communities = [] } = useCommunities()
   const communityNameOf = (id?: string | null) =>
@@ -84,13 +84,25 @@ export default function MaterialInventoryPage() {
   // 26/11/2026: MO chỉ thấy vật tư của khu mình phụ trách — không lộ khu của người khác.
   const { user } = useAuth()
   const myAreas = useMemo(
-    () => (user?.id ? areas.filter((area) => !area.officerId || area.officerId === user.id) : areas),
-    [areas, user?.id],
+    () => (user?.role === 'MO' ? areas.filter((area) => area.officerId === user.id) : areas),
+    [areas, user?.id, user?.role],
   )
   useEffect(() => {
+    if (areasPending) return
+    if (selectedWorkArea && !myAreas.some(area => area.id === selectedWorkArea)) {
+      setSelectedWorkArea('')
+      setPage(1)
+      setAdjustOpen(false)
+      setSelfPurchaseOpen(false)
+      setTaskReimbursementOpen(false)
+      setHistoryTarget(null)
+      setDetailRow(null)
+      setDetailAreaId(null)
+      return
+    }
     if (selectedWorkArea) return
     if (myAreas.length === 1) setSelectedWorkArea(myAreas[0].id)
-  }, [myAreas, selectedWorkArea])
+  }, [myAreas, selectedWorkArea, areasPending])
   const { data: catalogResult } = useMaterialCatalog({ page: 1, size: 100 })
   const catalogMaterials = catalogResult?.data || []
 
