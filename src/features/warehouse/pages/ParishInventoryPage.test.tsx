@@ -98,6 +98,22 @@ describe('ParishInventoryPage', () => {
     }))
   })
 
+  it('prefills the remaining quantity from the previous season and saves unchanged lines', async () => {
+    render(<ParishInventoryPage />)
+
+    fireEvent.click(await screen.findByText('features.warehouse.openingBtn'))
+    const input = await screen.findByLabelText('features.warehouse.remainingFor') as HTMLInputElement
+    expect(input.value).toBe('20')
+    fireEvent.click(screen.getByText('common.save'))
+
+    await waitFor(() => expect(openingRecordMutation).toHaveBeenCalledWith({
+      seasonId: 'season-1',
+      materialId: 'mat-old',
+      quantity: 20,
+      note: null,
+    }))
+  })
+
   it('records the remaining quantity and variance reason for a previous-season material', async () => {
     render(<ParishInventoryPage />)
 

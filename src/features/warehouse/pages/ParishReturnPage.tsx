@@ -376,13 +376,16 @@ export default function ParishReturnPage() {
   const rows = data?.data ?? []
   const info = data?.page ?? { page: 1, size: pageSize, totalItems: 0, totalPages: 1 }
   const scope = useWarehouseScope()
+  const returnsTitle = scope.name
+    ? `${t('features.returns.title')} — ${scope.name}`
+    : t('features.returns.title')
   const isParish = scope.writable
   const isOfficer = user?.role === 'MO'
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title={t('features.returns.title')}
+        title={returnsTitle}
         sub={t(scope.prefix === 'community' ? 'features.returns.communitySub' : 'features.returns.sub')}
         actions={
           // 03/12/2026: phiếu trả vật tư là chức năng của thủ kho; ban hành giáo chỉ xác nhận nhận hàng.

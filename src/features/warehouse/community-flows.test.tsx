@@ -6,7 +6,7 @@ import type { User } from '@/types'
 import { api, apiPaged } from '@/lib/api'
 import { useParishInventory, useCreateParishDistribution, useConfirmParishDistribution, useParishPurchases, useParishMaterialHistory, useAdjustParishInventory, useCancelParishDistribution } from './api'
 import { useCreateParishReturn, useConfirmParishReturn, useCancelParishReturn } from './returnsApi'
-import { warehouseScope, withWarehouseScope } from './scope'
+import { useWarehouseScope, warehouseScope, withWarehouseScope } from './scope'
 import { useSupplementCandidates } from './api'
 
 let user: User
@@ -50,12 +50,17 @@ describe('community warehouse routing', () => {
   })
   it('PARISH community selection changes endpoint/cache scope and remains read only', async () => {
     user = { ...user, role: 'PARISH', communityId: undefined }
-    function Page() { const scope = warehouseScope(user); useParishInventory({ seasonId: 's' }); return <span>{scope.prefix}</span> }
+    vi.mocked(api).mockResolvedValue({ name: 'Giáo xứ Thánh Tâm' })
+    function Page() { const scope = useWarehouseScope(); useParishInventory({ seasonId: 's' }); return <span>{scope.prefix}:{scope.name}</span> }
     const PageWithScope = withWarehouseScope(Page)
     render(<PageWithScope />, { wrapper })
     await waitFor(() => expect(apiPaged).toHaveBeenCalledWith(expect.stringContaining('/api/v1/parish-inventory?')))
+    expect(await screen.findByText('parish:Giáo xứ Thánh Tâm')).toBeDefined()
+    expect(screen.getByRole('option', { name: 'Giáo xứ Thánh Tâm' })).toBeDefined()
+    expect(screen.getByRole('option', { name: 'Community A' })).toBeDefined()
     fireEvent.change(screen.getByLabelText('Kho đang xem'), { target: { value: 'a' } })
     await waitFor(() => expect(apiPaged).toHaveBeenCalledWith(expect.stringContaining('/api/v1/community-inventory?communityId=a')))
+    expect(await screen.findByText('community:Community A')).toBeDefined()
     expect(warehouseScope(user, 'a').writable).toBe(false)
     expect(warehouseScope(user).writable).toBe(true)
   })
