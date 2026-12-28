@@ -1,4 +1,4 @@
-// Duyệt yêu cầu mua (route /leader/purchases — BE chỉ cho LEADER approve/reject):
+// Ban hành giáo giáo xứ/giáo họ duyệt yêu cầu của khu thuộc phạm vi mình quản lý.
 // Kết nối GET /api/v1/purchase-requests (F1),
 // hỗ trợ F6 (Duyệt POST /api/v1/purchase-requests/{id}/approve)
 // và F7 (Từ chối POST /api/v1/purchase-requests/{id}/reject kèm reason 1–500 ký tự).
@@ -14,9 +14,10 @@ import { Dialog } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
 import { useAuth } from '@/lib/auth'
+import { canManageArea } from '@/lib/ownership'
 import { exportCsv } from '@/lib/csv'
 import { cn } from '@/lib/utils'
-import { useSeasonContext } from '@/features/season/season-context'
+import { useSeasonContext, useSeasonLocked } from '@/features/season/season-context'
 import { viDateTime } from '@/lib/format'
 import { rolePrefix } from '@/lib/roles'
 import {
@@ -183,12 +184,13 @@ function ApproveDialog({
 export default function CommitteeApprovalPage() {
   const { t } = useTranslation()
   const { user } = useAuth()
-  const { season } = useSeasonContext()
-  const { data: requests = [], isPending } = usePurchaseRequests()
+  const { season, seasonId } = useSeasonContext()
+  const seasonLocked = useSeasonLocked()
+  const { data: requests = [], isPending } = usePurchaseRequests({ seasonId })
   // Trang dùng chung cho nhiều role → link chi tiết phải theo prefix của role hiện tại.
   const basePath = `/${rolePrefix(user?.role ?? 'LEADER')}/purchases`
-  // BE chỉ cho role PARISH (web COMMUNITY) duyệt/từ chối purchase request.
-  const canDecide = user?.role === 'PARISH'
+  const canDecide = (request: PurchaseRequestDto) => !seasonLocked &&
+    canManageArea(user, { communityId: request.communityId ?? undefined }) && user?.id !== request.requestedBy
 
   const [search, setSearch] = useState('')
   const [tab, setTab] = useState<'ALL' | 'PENDING_APPROVAL' | 'PURCHASED' | 'PLANNING'>('ALL')
@@ -409,7 +411,7 @@ export default function CommitteeApprovalPage() {
                       <StatusTag status={request.status} />
                     </span>
                     <span className="flex w-[140px] shrink-0 items-center justify-end gap-1">
-                      {request.status === 'PENDING_APPROVAL' && canDecide && (
+                      {request.status === 'PENDING_APPROVAL' && canDecide(request) && (
                         <>
                           <button
                             type="button"

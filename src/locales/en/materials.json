@@ -161,7 +161,7 @@
   "features.purchases.rejectReason": "Rejection reason",
   "features.purchases.area": "Area",
   "features.purchases.workArea": "Work area",
-  "features.purchases.reasonLabel": "Purchase reason",
+  "features.purchases.reasonLabel": "Reason",
   "features.purchases.reasonSubmitHint": "A reason is required before submitting the request.",
   "features.purchases.submitReasonTitle": "Submit request {{code}}",
   "features.purchases.submitReasonHint": "State the purchase reason before submitting so the committee can review it.",

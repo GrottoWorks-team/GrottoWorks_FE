@@ -12,6 +12,7 @@ import { Dialog } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
 import { useAuth } from '@/lib/auth'
+import { canManageArea } from '@/lib/ownership'
 import { viDateTime } from '@/lib/format'
 import { useSeasonLocked } from '@/features/season/season-context'
 import {
@@ -32,9 +33,9 @@ export default function PurchaseDetailPage() {
   const toast = useToast()
   const { user } = useAuth()
   // 05/12/2026: mùa đã chốt → BE chặn sửa/gửi/duyệt/ghi nhận mua (SEASON_CLOSED).
-  const seasonLocked = useSeasonLocked()
 
   const { data: request, isLoading, isError } = usePurchaseRequest(id)
+  const seasonLocked = useSeasonLocked(request?.seasonId)
   const { data: history = [], isLoading: historyLoading } = usePurchaseRequestHistory(id)
 
   const approve = useApproveRequest()
@@ -65,7 +66,7 @@ export default function PurchaseDetailPage() {
   }
 
   // 02/12/2026: leader khu không còn tạo nhiệm vụ đi mua; PARISH duyệt đơn, MO ghi nhận lần mua của giáo xứ.
-  const isParish = user?.role === 'PARISH'
+  const canDecide = canManageArea(user, { communityId: request.communityId ?? undefined }) && user?.id !== request.requestedBy
   const isOfficer = user?.role === 'MO'
 
   const handleApprove = async () => {
@@ -143,7 +144,7 @@ export default function PurchaseDetailPage() {
             </>
           )}
 
-          {request.status === 'PENDING_APPROVAL' && isParish && !seasonLocked && (
+          {request.status === 'PENDING_APPROVAL' && canDecide && !seasonLocked && (
             <>
               <button
                 type="button"

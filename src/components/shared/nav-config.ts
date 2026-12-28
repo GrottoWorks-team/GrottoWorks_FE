@@ -29,6 +29,7 @@ export const NAV: Record<Role, NavGroup[]> = {
     { label: 'nav.community.areas', to: '/community-coordinator', icon: 'areas' },
     { label: 'personnel.title', to: '/community-coordinator/personnel', icon: 'users' },
     { label: 'nav.community.checklist', to: '/community-coordinator/checklist', icon: 'checklist' },
+    { label: 'nav.community.purchases', to: '/community-coordinator/purchases', icon: 'cart', badge: 'purchases' },
     { label: 'nav.communityCoordinator.warehouse', to: '/community-coordinator/warehouse', icon: 'boxes' },
     { label: 'nav.community.distributions', to: '/community-coordinator/warehouse/distributions', icon: 'boxes' },
     { label: 'nav.community.returns', to: '/community-coordinator/warehouse/returns', icon: 'boxes' },

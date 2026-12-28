@@ -77,9 +77,9 @@ export function AppShell({ role }: { role?: Role }) {
   // - support: chưa nối badge (có thể đếm bằng `GET /support-requests?status=OPEN&size=1`
   //   lấy page.totalItems) → hiện giữ 0.
   const canReadPurchases =
-    r === 'PARISH' || r === 'LEADER' || r === 'MO'
+    r === 'PARISH' || r === 'COMMUNITY' || r === 'LEADER' || r === 'MO'
   const { data: pendingPurchases = [] } = useQuery({
-    queryKey: ['purchaseRequests', 'pendingApproval'],
+    queryKey: ['purchaseRequests', 'pendingApproval', user?.id, user?.role, user?.communityId],
     enabled: canReadPurchases,
     queryFn: () =>
       api<{ id: string }[]>('/api/v1/purchase-requests?status=PENDING_APPROVAL&size=50'),

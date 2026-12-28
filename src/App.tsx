@@ -78,6 +78,7 @@ const PAGES: Record<string, ComponentType> = {
   '/community-coordinator/personnel': lazy(() => import('@/features/personnel/PersonnelPage')),
   '/community-coordinator/areas': AreaListPage,
   '/community-coordinator/checklist': ChecklistPage,
+  '/community-coordinator/purchases': CommitteeApprovalPage,
   '/community-coordinator/warehouse': ScopedInventory,
   '/community-coordinator/warehouse/distributions': ScopedDistributions,
   '/community-coordinator/warehouse/returns': ScopedReturns,
@@ -143,7 +144,7 @@ const PAGES: Record<string, ComponentType> = {
 // (page tá»± Ä‘á»c useParams/useLocation Ä‘á»ƒ biáº¿t ngá»¯ cáº£nh mount).
 const DYNAMIC: Partial<Record<Role, { path: string; Page: ComponentType }[]>> = {
   // COMMUNITY: `/areas` là URL cũ/link từ form khu vực → cùng màn danh sách khu vực.
-  COMMUNITY: [{ path: 'areas', Page: AreaListPage }],
+  COMMUNITY: [{ path: 'areas', Page: AreaListPage }, { path: 'purchases/:id', Page: PurchaseDetailPage }],
   MO: [
     { path: 'purchases/:id', Page: PurchaseDetailPage },
   ],

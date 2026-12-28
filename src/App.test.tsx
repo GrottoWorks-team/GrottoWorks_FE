@@ -56,6 +56,8 @@ describe('App', () => {
     // ADMIN không đọc được /purchase-requests (BE trả 403) → không còn mục duyệt mua.
     expect(parishPaths).not.toContain('/parish/purchases')
 
+    expect(NAV.COMMUNITY.flatMap(g => g.items).map(i => i.to)).toContain('/community-coordinator/purchases')
+
     const leaderPaths = NAV.LEADER.flatMap((g) => g.items).map((i) => i.to)
     // BE chỉ cho PARISH duyệt mua → LEADER không còn mục duyệt mua.
     expect(leaderPaths).not.toContain('/leader/purchases')

@@ -1,7 +1,7 @@
 // Hồi quy 12/11/2026: BE trả `PurchaseRequestStatus.Planning` → JSON "PLANNING" (BA R-12: không có DRAFT).
 // FE từng so sánh 'DRAFT' nên trang chi tiết không hiện nút "Gửi duyệt" cho MO.
 // Test này khoá hợp đồng: dữ liệu PLANNING ⇒ có nút Gửi duyệt; bộ lọc gửi đúng "PLANNING" lên BE.
-import { describe, expect, test, vi } from 'vitest'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -9,6 +9,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ToastProvider } from '@/components/ui/toast'
 import PurchaseDetailPage from './PurchaseDetailPage'
 import PurchaseListPage from './PurchaseListPage'
+import CommitteeApprovalPage from './CommitteeApprovalPage'
 import type { PurchaseRequestDto } from '../api'
 
 const request: PurchaseRequestDto = {
@@ -43,18 +44,21 @@ const request: PurchaseRequestDto = {
   purchases: [],
 }
 
+const authState = vi.hoisted(() => ({ user: { id: 'mo-1', role: 'MO', communityId: undefined as string | undefined }, locked: false }))
+const approveMutate = vi.fn().mockResolvedValue(undefined)
+const rejectMutate = vi.fn().mockResolvedValue(undefined)
 const sendMutate = vi.fn().mockResolvedValue(undefined)
 const listFilter = vi.fn()
 const seasonCtx = { seasonId: 'season-9', season: null, seasons: [], selectSeason: vi.fn(), isPending: false }
 
 vi.mock('@/features/season/season-context', () => ({
   useSeasonContext: () => seasonCtx,
-  useSeasonLocked: () => false,
+  useSeasonLocked: () => authState.locked,
   SeasonSelect: () => null,
 }))
 
 vi.mock('@/lib/auth', () => ({
-  useAuth: () => ({ user: { id: 'mo-1', role: 'MO' }, isPending: false }),
+  useAuth: () => ({ user: authState.user, isPending: false }),
 }))
 
 vi.mock('react-router-dom', async () => {
@@ -72,6 +76,8 @@ vi.mock('../api', async () => {
       listFilter(filter)
       return { data: [request], isPending: false }
     },
+    useApproveRequest: () => ({ mutateAsync: approveMutate, isPending: false }),
+    useRejectRequest: () => ({ mutateAsync: rejectMutate, isPending: false }),
     useSendForApproval: () => ({ mutateAsync: sendMutate, isPending: false }),
     useUpdatePurchaseRequest: () => ({ mutateAsync: vi.fn(), isPending: false }),
   }
@@ -119,4 +125,61 @@ describe('purchase request status PLANNING', () => {
     // 03/12/2026: danh sách phải gửi mùa đang chọn lên BE (trước đây thiếu ⇒ lọt mùa cũ).
     expect(listFilter).toHaveBeenCalledWith(expect.objectContaining({ seasonId: 'season-9' }))
   })
+})
+
+
+beforeEach(() => {
+  authState.user = { id: 'mo-1', role: 'MO', communityId: undefined }
+  authState.locked = false
+  request.status = 'PLANNING'
+  request.communityId = null
+  vi.clearAllMocks()
+})
+
+test.each([
+  ['COMMUNITY', 'c1', 'c1', true],
+  ['COMMUNITY', 'c1', 'c2', false],
+  ['COMMUNITY', 'c1', null, false],
+  ['PARISH', undefined, null, true],
+  ['PARISH', undefined, 'c1', false],
+  ['LEADER', 'c1', 'c1', false],
+  ['MO', 'c1', 'c1', false],
+  ['ADMIN', undefined, null, false],
+] as const)('detail: %s with membership %s may decide area scope %s = %s', async (role, membership, areaCommunity, allowed) => {
+  authState.user = { id: 'manager', role, communityId: membership }
+  request.status = 'PENDING_APPROVAL'
+  request.communityId = areaCommunity
+  wrap(<PurchaseDetailPage />)
+  const button = screen.queryByRole('button', { name: 'Duyệt yêu cầu' })
+  expect(Boolean(button)).toBe(allowed)
+  expect(Boolean(screen.queryByRole('button', { name: 'Từ chối yêu cầu' }))).toBe(allowed)
+  if (button) {
+    await userEvent.click(button)
+    await userEvent.click(screen.getByRole('button', { name: 'Xác nhận' }))
+    await waitFor(() => expect(approveMutate).toHaveBeenCalledWith(expect.objectContaining({ requestId: request.id, version: request.version })))
+  }
+})
+
+test('community list opens approval and rejection for an owned request and links to community detail', async () => {
+  authState.user = { id: 'manager', role: 'COMMUNITY', communityId: 'c1' }
+  request.status = 'PENDING_APPROVAL'
+  request.communityId = 'c1'
+  wrap(<CommitteeApprovalPage />)
+  expect(screen.getByRole('link', { name: 'Chi tiết' }).getAttribute('href')).toBe('/community-coordinator/purchases/' + request.id)
+  await userEvent.click(screen.getByRole('button', { name: 'Duyệt' }))
+  await userEvent.click(document.getElementById('btn-confirm-approve')!)
+  await waitFor(() => expect(approveMutate).toHaveBeenCalled())
+  await userEvent.click(screen.getByRole('button', { name: 'Từ chối' }))
+  await userEvent.type(document.getElementById('reject-reason')!, 'Đã đủ vật tư')
+  await userEvent.click(document.getElementById('btn-confirm-reject')!)
+  await waitFor(() => expect(rejectMutate).toHaveBeenCalledWith({ requestId: request.id, version: request.version, reason: 'Đã đủ vật tư' }))
+})
+
+test.each(['self', 'closed'] as const)('community approval stays blocked for %s', (condition) => {
+  authState.user = { id: condition === 'self' ? request.requestedBy : 'manager', role: 'COMMUNITY', communityId: 'c1' }
+  authState.locked = condition === 'closed'
+  request.status = 'PENDING_APPROVAL'
+  request.communityId = 'c1'
+  wrap(<PurchaseDetailPage />)
+  expect(screen.queryByRole('button', { name: 'Duyệt yêu cầu' })).toBeNull()
 })
