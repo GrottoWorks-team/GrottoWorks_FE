@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { ToastProvider } from '@/components/ui/toast'
 import SeasonListPage from './SeasonListPage'
+import type { Season } from '@/types'
 
-const mockSeasons = [
+const mockSeasonActions = vi.hoisted(() => ({ settle: vi.fn(), archive: vi.fn() }))
+const mockSeasons: Season[] = [
   {
     id: 's1',
     parishId: 'p1',
@@ -37,15 +39,42 @@ const mockCommunities = [
   { id: 'c3', name: 'Giáo khu Gioan' },
 ]
 
-vi.mock('../api', () => ({
-  useSeasons: () => ({ data: mockSeasons, isPending: false }),
-  useSeason: () => ({ data: undefined, isPending: false }),
-  useCloseSeason: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useCompleteSeason: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useActivateSeason: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useArchiveSeason: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useCreateSeason: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useUpdateSeason: () => ({ mutateAsync: vi.fn(), isPending: false }),
+vi.mock('../api', async () => {
+  const { useState } = await import('react')
+  return {
+    useSeasons: () => ({ data: mockSeasons, isPending: false }),
+    useSeason: () => ({ data: undefined, isPending: false }),
+    useCloseSeason: () => ({ mutateAsync: vi.fn(), isPending: false }),
+    useCompleteSeason: () => ({ mutateAsync: vi.fn(), isPending: false }),
+    useActivateSeason: () => ({ mutateAsync: vi.fn(), isPending: false }),
+    useArchiveSeason: () => ({ mutateAsync: mockSeasonActions.archive, isPending: false }),
+    useSettleSeason: () => {
+      const [data, setData] = useState<Season>()
+      return {
+        data, isPending: false,
+        mutateAsync: async (input: unknown) => {
+          const settled = await mockSeasonActions.settle(input)
+          setData(settled)
+          return settled
+        },
+      }
+    },
+    useCreateSeason: () => ({ mutateAsync: vi.fn(), isPending: false }),
+    useUpdateSeason: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  }
+})
+
+vi.mock('@/features/stocktake/api', () => ({
+  useStocktakes: () => ({ data: { page: { totalItems: 0 } }, isPending: false, isError: false }),
+}))
+vi.mock('@/features/warehouse/returnsApi', () => ({
+  useParishReturns: () => ({ data: { page: { totalItems: 0 } }, isPending: false, isError: false }),
+}))
+vi.mock('@/features/borrowed/api', () => ({
+  useBorrowedItems: () => ({ data: [], isPending: false, isError: false }),
+}))
+vi.mock('@/features/finance/statementApi', () => ({
+  useFinanceStatement: () => ({ data: { status: 'PUBLISHED' }, isPending: false, isError: false }),
 }))
 
 vi.mock('@/features/communities/api', () => ({
@@ -85,6 +114,25 @@ function setup() {
 }
 
 describe('SeasonListPage (Flow 4 + Flow 6)', () => {
+  it('archives from the same dialog with the version returned by settlement, while the list still has its old snapshot', async () => {
+    const season: Season = { ...mockSeasons[0], id: 's-completed', status: 'COMPLETED', version: 5 }
+    mockSeasons.push(season)
+    mockSeasonActions.settle.mockResolvedValue({ ...season, version: 6, settledAt: '2026-12-25T14:00:00Z' })
+    mockSeasonActions.archive.mockResolvedValue({ ...season, status: 'ARCHIVED', version: 7 })
+    try {
+      setup()
+      fireEvent.click(screen.getByRole('button', { name: 'Lưu trữ' }))
+      const dialog = screen.getByRole('dialog')
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Xác nhận tất toán' }))
+      await waitFor(() => expect(mockSeasonActions.settle).toHaveBeenCalledWith({ id: season.id, version: 5 }))
+      fireEvent.click(await within(dialog).findByRole('button', { name: 'Lưu trữ' }))
+      await waitFor(() => expect(mockSeasonActions.archive).toHaveBeenCalledWith({ id: season.id, version: 6 }))
+      expect(season.settledAt).toBeUndefined()
+    } finally {
+      mockSeasons.pop()
+      vi.clearAllMocks()
+    }
+  })
   it('hiển thị danh sách mùa kèm cột Mô tả và cột Cộng đoàn (suy ra từ khu vực)', async () => {
     setup()
     const elements2026 = await screen.findAllByText(/2026/)

@@ -29,7 +29,7 @@ export function useSeasonAreas(seasonId?: string) {
       const list = await api<WorkAreaDto[]>(
         `/api/v1/seasons/${seasonId}/work-areas?size=100`,
       )
-      return list.map(toWorkArea)
+      return list.map(toWorkArea).filter((area) => user?.role !== 'MO' || area.officerId === user.id)
     },
     enabled: Boolean(seasonId),
   })
@@ -47,7 +47,7 @@ export function useAreas(seasonIds?: string[]) {
         const list = await api<WorkAreaDto[]>(
           `/api/v1/seasons/${seasonId}/work-areas?size=100`,
         )
-        return list.map(toWorkArea)
+        return list.map(toWorkArea).filter((area) => user?.role !== 'MO' || area.officerId === user.id)
       },
       enabled: Boolean(seasonId),
     })),
@@ -80,7 +80,7 @@ export function useMyOfficerAreas() {
   const { user } = useAuth()
   const { data, isPending } = useScopedAreas()
   const data2 = useMemo(
-    () => (user?.id ? data.filter((area) => !area.officerId || area.officerId === user.id) : data),
+    () => (user?.id ? data.filter((area) => area.officerId === user.id) : []),
     [data, user?.id],
   )
   return { data: data2, isPending }

@@ -74,6 +74,9 @@ export default function AreaListPage() {
   const headerSeasonRef = useRef(headerSeasonId)
 
   const { data: seasons = [], isPending: isSeasonsPending } = useSeasons()
+  const createSeasonId = selectedSeason !== 'all' ? selectedSeason : headerSeasonId ??
+    [...seasons].filter((season) => season.status === 'PLANNING').sort((a, b) => b.year - a.year)[0]?.id
+  const canCreateAreas = canEdit && seasons.some((season) => season.id === createSeasonId && season.status === 'PLANNING')
 
   // 03/12/2026: sau khi seed lại dữ liệu, `?season=<id>` cũ (mùa đã bị xoá) sẽ làm
   // `GET /seasons/{id}/work-areas` trả 404 liên tục. Bỏ qua id không còn trong danh sách mùa.
@@ -174,7 +177,7 @@ export default function AreaListPage() {
   // Dashboard Mùa tạo khu vực (nút "Thêm khu vực").
   const createRequested = searchParams.get('create')
   useEffect(() => {
-    if (!createRequested || !canManageAreas) return
+    if (!createRequested || !canCreateAreas) return
     setEditing(null)
     setFormOpen(true)
     setSearchParams(
@@ -185,7 +188,7 @@ export default function AreaListPage() {
       },
       { replace: true },
     )
-  }, [createRequested, canManageAreas, setSearchParams])
+  }, [createRequested, canCreateAreas, setSearchParams])
 
   const nameOf = (id: string) => users.find((u) => u.id === id)?.name ?? '—'
   const communityNameOf = (id?: string | null) =>
@@ -346,7 +349,7 @@ export default function AreaListPage() {
                 </button>
               ))}
             </div>
-            {canManageAreas && (
+            {canCreateAreas && (
               <button
                 type="button"
                 onClick={() => {
@@ -605,7 +608,7 @@ export default function AreaListPage() {
       {formOpen && (
         <AreaFormDialog
           area={editing}
-          defaultSeasonId={selectedSeason !== 'all' ? selectedSeason : undefined}
+          defaultSeasonId={editing?.seasonId ?? createSeasonId}
           onClose={() => setFormOpen(false)}
         />
       )}

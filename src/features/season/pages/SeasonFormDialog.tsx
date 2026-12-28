@@ -17,6 +17,7 @@ import { useAuth } from '@/lib/auth'
 import { viDate } from '@/lib/format'
 import { useCreateSeason, useSeason, useUpdateSeason } from '../api'
 import type { Season } from '@/types'
+import { isSeasonStartBeforeChristmasEve } from '../dateRules'
 
 // BE `CreateSeasonRequest`/`SeasonDto` KHÔNG có cộng đoàn của mùa (quan hệ nằm ở
 // WorkArea.CommunityId) → form không hỏi trường này nữa.
@@ -44,6 +45,10 @@ const schema = z
   .refine((d) => !d.startDate || !d.endDate || d.startDate < d.endDate, {
     path: ['endDate'],
     message: 'features.season.endAfterStart',
+  })
+  .refine((d) => !d.startDate || isSeasonStartBeforeChristmasEve(d.startDate, d.year), {
+    path: ['startDate'],
+    message: 'features.season.startBeforeChristmasEve',
   })
 
 type FormData = z.infer<typeof schema>
@@ -164,7 +169,9 @@ export function SeasonFormDialog({
           ? t('features.season.yearConflict')
           : e instanceof ApiError && e.code === 'SEASON_NAME_CONFLICT'
             ? t('features.season.nameConflict')
-            : t('common.error'),
+            : e instanceof ApiError && e.code === 'SEASON_START_DATE_INVALID'
+              ? t('features.season.startBeforeChristmasEve')
+              : t('common.error'),
         'alert',
       )
     }
@@ -280,7 +287,7 @@ export function SeasonFormDialog({
         <div className="grid grid-cols-2 gap-3">
           <div>
             <Label htmlFor="season-start">{t('features.season.startDate')}</Label>
-            <Input id="season-start" type="date" {...register('startDate')} />
+            <Input id="season-start" type="date" max={`${watch('year')}-12-23`} {...register('startDate')} />
             {err(errors.startDate?.message)}
           </div>
           <div>

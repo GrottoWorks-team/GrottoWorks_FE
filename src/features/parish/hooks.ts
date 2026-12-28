@@ -49,11 +49,12 @@ export function useParishScope(): ParishScope {
   const { data: parishes = [], isPending } = useParishes({ enabled: canPickParish })
 
   const parishId = canPickParish
-    ? params.get('parish') || user?.parishId || parishes[0]?.id || ''
+    ? params.get('parish') || sessionStorage.getItem(`parish-scope:${user?.id}`) || user?.parishId || parishes[0]?.id || ''
     : user?.parishId || ''
   const parish = parishes.find((p) => p.id === parishId)
 
   const setParish = (nextId: string) => {
+    sessionStorage.setItem(`parish-scope:${user?.id}`, nextId)
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev)

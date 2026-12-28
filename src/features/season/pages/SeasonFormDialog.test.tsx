@@ -43,6 +43,18 @@ const submit = () => {
 }
 
 describe('SeasonFormDialog validation', () => {
+  it.each(['2026-12-24', '2026-12-25'])('chặn ngày bắt đầu %s trước khi gọi API', async (startDate) => {
+    const onClose = vi.fn()
+    setup(onClose)
+    fireEvent.change(screen.getByLabelText('Tên mùa'), { target: { value: 'Mùa thử ngày' } })
+    fireEvent.change(screen.getByLabelText(/Tiền được cấp cho mùa/i), { target: { value: '1000000' } })
+    setDate('Ngày mở', startDate)
+    setDate('Ngày kết thúc', '2027-01-15')
+    submit()
+    expect(await screen.findByText('Ngày bắt đầu phải trước ngày 24/12 của năm mùa đã chọn')).toBeTruthy()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
   it('bấm nền ngoài giữ dữ liệu, lưu hợp lệ vẫn gọi đóng form', async () => {
     const onClose = vi.fn()
     setup(onClose)

@@ -27,6 +27,8 @@ export function SeasonSettleDialog({ season, onClose }: { season: Season; onClos
   const toast = useToast()
   const settle = useSettleSeason()
   const archive = useArchiveSeason()
+  // The open dialog still receives the list's pre-settlement snapshot.
+  const currentSeason = settle.data?.id === season.id ? settle.data : season
 
   const draftStocktakes = useStocktakes({ seasonId: season.id, status: 'DRAFT', size: 100 })
   const submittedStocktakes = useStocktakes({ seasonId: season.id, status: 'SUBMITTED', size: 100 })
@@ -71,7 +73,7 @@ export function SeasonSettleDialog({ season, onClose }: { season: Season; onClos
   const blockers = checks.filter((c) => c.known && c.open > 0)
   const loading =
     draftStocktakes.isPending || submittedStocktakes.isPending || inTransitReturns.isPending
-  const settled = Boolean(season.settledAt)
+  const settled = Boolean(currentSeason.settledAt)
 
   const onSettle = async () => {
     try {
@@ -84,7 +86,7 @@ export function SeasonSettleDialog({ season, onClose }: { season: Season; onClos
 
   const onArchive = async () => {
     try {
-      await archive.mutateAsync({ id: season.id, version: season.version })
+      await archive.mutateAsync({ id: currentSeason.id, version: currentSeason.version })
       toast(t('features.season.archived', { year: season.year }))
       onClose()
     } catch (error) {
@@ -152,7 +154,7 @@ export function SeasonSettleDialog({ season, onClose }: { season: Season; onClos
 
         {settled && (
           <p className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-            {t('features.season.settle.settledAt', { date: viDate(season.settledAt ?? '') })}
+            {t('features.season.settle.settledAt', { date: viDate(currentSeason.settledAt ?? '') })}
           </p>
         )}
 

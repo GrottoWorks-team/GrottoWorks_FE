@@ -13,7 +13,8 @@ import { Input } from '@/components/ui/input'
 import { CriteriaEditor } from '../components/CriteriaEditor'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
-import { useScopedAreas } from '@/features/areas/api'
+import { useScopedAreas, useSeasons } from '@/features/areas/api'
+import { isSeasonStartBeforeChristmasEve } from '@/features/season/dateRules'
 import { useMaterials } from '@/features/materials/api'
 import { viDate } from '@/lib/format'
 import {
@@ -125,6 +126,7 @@ export function TaskFormDialog({
     register,
     handleSubmit,
     watch,
+    setError,
     setValue,
     formState: { errors, isSubmitting },
   } = useForm<FormData>({
@@ -212,6 +214,8 @@ export function TaskFormDialog({
   }
   // BE chặn deadline của task vượt deadline khu vực (`TASK_DATE_OUT_OF_WORK_AREA`).
   const areaDeadline = areas.find((a) => a.id === areaId)?.deadline?.slice(0, 10)
+  const { data: seasons = [] } = useSeasons()
+  const selectedSeason = seasons.find((season) => season.id === areas.find((area) => area.id === areaId)?.seasonId)
   const selectedMaterialIds = watch('materialIds') ?? []
   const materialRows = selectedMaterialIds.map((materialId) => ({
     materialId,
@@ -219,6 +223,20 @@ export function TaskFormDialog({
   }))
 
   const onSubmit = async (data: FormData) => {
+    const season = seasons.find((item) => item.id === areas.find((area) => area.id === data.areaId)?.seasonId)
+    if (!season) {
+      toast(t('features.schedule.seasonUnavailable'), 'alert')
+      return
+    }
+    const startDate = data.startAt.slice(0, 10)
+    if (startDate < season.startDate) {
+      setError('startAt', { type: 'validate', message: 'features.schedule.startBeforeSeason' })
+      return
+    }
+    if (!isSeasonStartBeforeChristmasEve(startDate, Number(season.startDate.slice(0, 4)))) {
+      setError('startAt', { type: 'validate', message: 'features.schedule.startBeforeChristmasEve' })
+      return
+    }
     try {
       if (areaDeadline && data.dueDate && data.dueDate > areaDeadline) {
         toast(
@@ -455,7 +473,10 @@ export function TaskFormDialog({
           </div>
           <div>
             <Label htmlFor="task-start">{t('features.tasks.startAt')}</Label>
-            <Input id="task-start" type="datetime-local" className="tabular" {...register('startAt')} />
+            <Input id="task-start" type="datetime-local" className="tabular"
+              min={selectedSeason ? `${selectedSeason.startDate}T00:00` : undefined}
+              max={selectedSeason ? `${selectedSeason.startDate.slice(0, 4)}-12-23T23:59` : undefined}
+              {...register('startAt')} />
             {err(errors.startAt?.message)}
           </div>
         </div>

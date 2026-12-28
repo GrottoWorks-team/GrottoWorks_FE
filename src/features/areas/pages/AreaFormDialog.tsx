@@ -19,6 +19,8 @@ import { useToast } from '@/components/ui/toast'
 import { ApiError } from '@/lib/api'
 import { viDate } from '@/lib/format'
 import { useAuth } from '@/lib/auth'
+import { useSeasonContext } from '@/features/season/season-context'
+import { isSeasonStartBeforeChristmasEve } from '@/features/season/dateRules'
 import { MAX_PAGE_SIZE } from '@/lib/paging'
 import { getFileDownloadUrl } from '@/features/files/api'
 import { useCommunities, useCreateArea, useSeasons, useUpdateArea, useUsers } from '../api'
@@ -64,6 +66,15 @@ const createSchema = (seasons: Season[]) =>
       description: z.string().max(300, 'features.areas.descriptionMax').optional(),
     })
     .superRefine((data, ctx) => {
+      const season = seasons.find((s) => s.id === data.seasonId)
+      if (data.startDate && season) {
+        if (data.startDate < season.startDate) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['startDate'], message: 'features.schedule.startBeforeSeason' })
+        }
+        if (!isSeasonStartBeforeChristmasEve(data.startDate, Number(season.startDate.slice(0, 4)))) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['startDate'], message: 'features.schedule.startBeforeChristmasEve' })
+        }
+      }
       if (data.level === 'COMMUNITY' && !data.communityId) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
@@ -124,6 +135,7 @@ export function AreaFormDialog({
   const { data: users = [] } = useUsers()
   const { data: communities = [] } = useCommunities({ parishId })
   const { data: seasons = [] } = useSeasons()
+  const { seasonId: contextSeasonId } = useSeasonContext()
   // Khi SỬA: lấy mọi trạng thái để không mất hạng mục đã gán (BE chặn gán hạng mục
   // INACTIVE nhưng vẫn phải hiển thị giá trị hiện tại); khi TẠO: chỉ lấy ACTIVE.
   const { data: categories = [] } = useWorkAreaCategories(area ? undefined : 'ACTIVE')
@@ -158,13 +170,15 @@ export function AreaFormDialog({
   ])
   const [readinessError, setReadinessError] = useState<string | null>(null)
 
-  // Mùa mặc định: ưu tiên season của area, defaultSeasonId prop, hoặc mùa ACTIVE/PLANNED đầu tiên
+  // Mùa thuộc ngữ cảnh mở form; không chuyển khu vực sang mùa khác trong form.
   const initialSeasonId = useMemo(() => {
     if (area?.seasonId) return area.seasonId
     if (defaultSeasonId) return defaultSeasonId
-    const activeOrPlanned = seasons.find((s) => s.status === 'ACTIVE' || s.status === 'PLANNING')
-    return activeOrPlanned?.id ?? seasons[0]?.id ?? 's1'
-  }, [area?.seasonId, defaultSeasonId, seasons])
+    if (contextSeasonId) return contextSeasonId
+    return [...seasons]
+      .filter((s) => s.status === 'PLANNING' && (!parishId || s.parishId === parishId))
+      .sort((a, b) => b.year - a.year)[0]?.id ?? ''
+  }, [area?.seasonId, defaultSeasonId, contextSeasonId, parishId, seasons])
 
   // ── Ghim vị trí trên sơ đồ ngay trong form ───────────────────────────────
   // Ảnh sơ đồ do ADMIN (role FE `PARISH`) tải lên; quyền GHIM vị trí thuộc Ban
@@ -266,6 +280,8 @@ export function AreaFormDialog({
   })
   const level = watch('level')
   const currentSeasonId = watch('seasonId')
+  const currentSeason = seasons.find((season) => season.id === currentSeasonId)
+  const canCreateInSeason = currentSeason?.status === 'PLANNING'
   const selectedCommunityId = watch('communityId')
   const unit = editing ? area?.communityId : isCommunity ? user?.communityId : level === 'COMMUNITY' ? selectedCommunityId : undefined
   const assigneeParishId = seasons.find(season => season.id === currentSeasonId)?.parishId ?? user?.parishId
@@ -279,9 +295,9 @@ export function AreaFormDialog({
   // Ownership is chosen on creation and cannot be changed by this form.
   const communityLocked = editing || user?.role !== 'ADMIN'
 
-  // Cập nhật seasonId khi seasons load xong nếu chưa có giá trị
+  // Đồng bộ trường ẩn khi mùa hiện tại tải xong hoặc ngữ cảnh thay đổi.
   useEffect(() => {
-    if (!currentSeasonId && initialSeasonId) {
+    if (currentSeasonId !== initialSeasonId) {
       setValue('seasonId', initialSeasonId)
     }
   }, [currentSeasonId, initialSeasonId, setValue])
@@ -377,6 +393,10 @@ export function AreaFormDialog({
   }
 
   const onSubmit = async (data: FormData) => {
+    if (!editing && (!canCreateInSeason || data.seasonId !== initialSeasonId)) {
+      toast(t('features.areas.createPlanningOnly'), 'alert')
+      return
+    }
     // PARISH: update gửi null để mock PATCH xoá communityId cũ (shallow merge
     // giữ key); create bỏ key (undefined khỏi JSON).
     const rawCommunityId = isCommunity ? (user?.communityId ?? '') : data.communityId
@@ -506,7 +526,7 @@ export function AreaFormDialog({
           <button
             type="submit"
             form="area-form"
-            disabled={isSubmitting}
+            disabled={isSubmitting || (!editing && !canCreateInSeason)}
             className="flex h-[34px] items-center justify-center rounded-[10px] bg-[#0A5C36] px-4 transition-colors hover:bg-[#0D7344] disabled:opacity-55"
           >
             <span className="text-[11.5px] font-bold text-white">{t('common.save')}</span>
@@ -549,13 +569,13 @@ export function AreaFormDialog({
               <Label htmlFor="area-season" className={LBL}>
                 {t('features.areas.season')}
               </Label>
-              <select id="area-season" className={FIELD} {...register('seasonId')}>
-                {seasons.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {t('features.season.optionLabel', { year: s.year, status: t(`status.${s.status}`, s.status) })}
-                  </option>
-                ))}
-              </select>
+              <input type="hidden" {...register('seasonId')} />
+              <Input id="area-season" className={FIELD} readOnly value={currentSeason
+                ? `${currentSeason.name} (${currentSeason.year})`
+                : '—'} />
+              {!editing && !canCreateInSeason && (
+                <p className="text-xs text-destructive">{t('features.areas.createPlanningOnly')}</p>
+              )}
               {err(errors.seasonId?.message)}
             </div>
 
@@ -682,7 +702,10 @@ export function AreaFormDialog({
                 <Label htmlFor="area-start-date" className={LBL}>
                   {t('features.areas.startDate')}
                 </Label>
-                <Input id="area-start-date" type="date" className={FIELD} {...register('startDate')} />
+                <Input id="area-start-date" type="date" className={FIELD}
+                  min={currentSeason?.startDate}
+                  max={currentSeason ? `${currentSeason.startDate.slice(0, 4)}-12-23` : undefined}
+                  {...register('startDate')} />
                 {err(errors.startDate?.message)}
               </div>
               <div className="flex min-w-0 flex-1 flex-col gap-[5px]">

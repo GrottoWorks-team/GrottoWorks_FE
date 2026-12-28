@@ -487,6 +487,9 @@ export default function DistributionListPage() {
   const rows = data?.data ?? []
   const pageInfo = data?.page ?? { page: 1, size: pageSize, totalItems: 0, totalPages: 1 }
   const scope = useWarehouseScope()
+  const distributionTitle = scope.name
+    ? `${t('features.warehouse.distributionTitle')} — ${scope.name}`
+    : t('features.warehouse.distributionTitle')
   const isParish = scope.writable
   const isOfficer = user?.role === 'MO'
 
@@ -532,7 +535,7 @@ export default function DistributionListPage() {
     return (
       <div>
         <PageHeader
-          title={t('features.warehouse.distributionTitle')}
+          title={distributionTitle}
           sub={t('features.warehouse.distributionSub')}
         />
 
@@ -689,7 +692,7 @@ export default function DistributionListPage() {
   return (
     <div>
       <PageHeader
-        title={t('features.warehouse.distributionTitle')}
+        title={distributionTitle}
         sub={`${t('features.warehouse.distributionSub')}.`}
         actions={
           isParish && seasonId ? (

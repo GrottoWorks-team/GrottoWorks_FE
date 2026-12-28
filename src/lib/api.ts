@@ -54,7 +54,54 @@ export function errorCodeLabel(error: unknown): string | undefined {
   return error instanceof ApiError && error.code ? error.code : undefined
 }
 
-let isRefreshing = false
+let tokenRefresh: { refreshToken: string; expiredAccessToken: string; promise: Promise<string> } | undefined
+
+function expireSession(expectedAccessToken: string | null, expectedRefreshToken?: string) {
+  if (!expectedAccessToken || localStorage.getItem('grotto-token') !== expectedAccessToken) return
+  if (expectedRefreshToken && localStorage.getItem('grotto-refresh-token') !== expectedRefreshToken) return
+  localStorage.removeItem('grotto-token')
+  localStorage.removeItem('grotto-refresh-token')
+  window.dispatchEvent(new Event('grotto:unauthorized'))
+}
+
+function refreshAccessToken(refreshToken: string, expiredAccessToken: string): Promise<string> {
+  // Keep a successful result for late 401 responses sent with the previous token pair.
+  if (tokenRefresh?.refreshToken === refreshToken && tokenRefresh.expiredAccessToken === expiredAccessToken) return tokenRefresh.promise
+  if (localStorage.getItem('grotto-refresh-token') !== refreshToken || localStorage.getItem('grotto-token') !== expiredAccessToken) {
+    return Promise.reject(new ApiError(401, 'Session changed.', 'AUTH_SESSION_CHANGED'))
+  }
+  const pending = { refreshToken, expiredAccessToken, promise: Promise.resolve('') }
+  pending.promise = (async () => {
+    const refreshRes = await fetch(location.origin + '/api/v1/auth/refresh', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken }),
+    })
+    if (!refreshRes.ok) {
+      if (refreshRes.status === 401 || refreshRes.status === 403) {
+        expireSession(localStorage.getItem('grotto-token'), refreshToken)
+      }
+      throw new ApiError(refreshRes.status, 'Unable to refresh session.', 'AUTH_REFRESH_FAILED')
+    }
+    const body = await refreshRes.json()
+    const pair = body?.data ?? body
+    if (typeof pair?.accessToken !== 'string' || !pair.accessToken) {
+      throw new ApiError(503, 'Invalid refresh response.', 'AUTH_REFRESH_INVALID_RESPONSE')
+    }
+    // A logout/new login while refreshing must not restore the previous account.
+    if (localStorage.getItem('grotto-refresh-token') !== refreshToken) {
+      throw new ApiError(401, 'Session changed.', 'AUTH_SESSION_CHANGED')
+    }
+    localStorage.setItem('grotto-token', pair.accessToken)
+    if (pair.refreshToken) localStorage.setItem('grotto-refresh-token', pair.refreshToken)
+    return pair.accessToken as string
+  })().catch((error: unknown) => {
+    if (tokenRefresh === pending) tokenRefresh = undefined
+    throw error
+  })
+  tokenRefresh = pending
+  return pending.promise
+}
 
 /** Bóc envelope `{ data, meta }` — dùng chung cho mọi endpoint BE. */
 function unwrap<T>(body: unknown): T {
@@ -70,6 +117,7 @@ function unwrap<T>(body: unknown): T {
  */
 async function request<T = unknown>(path: string, init?: RequestInit): Promise<T> {
   const token = localStorage.getItem('grotto-token')
+  const refreshToken = localStorage.getItem('grotto-refresh-token')
   const headers = new Headers(init?.headers)
   if (!(init?.body instanceof FormData) && !(init?.body instanceof Blob)) {
     headers.set('Content-Type', 'application/json')
@@ -81,50 +129,24 @@ async function request<T = unknown>(path: string, init?: RequestInit): Promise<T
   const fullPath = path.startsWith('/api') ? path : `/api${path.startsWith('/') ? path : '/' + path}`
   const url = location.origin + fullPath
 
-  const res = await fetch(url, { ...init, headers })
+  let res = await fetch(url, { ...init, headers })
+
+  if (res.status === 401 && token && headers.get('Authorization') === `Bearer ${token}` &&
+      !path.includes('/auth/refresh') && !path.includes('/auth/login')) {
+    if (refreshToken) {
+      const accessToken = await refreshAccessToken(refreshToken, token)
+      if (localStorage.getItem('grotto-token') !== accessToken) {
+        throw new ApiError(401, 'Session changed.', 'AUTH_SESSION_CHANGED')
+      }
+      headers.set('Authorization', `Bearer ${accessToken}`)
+      res = await fetch(url, { ...init, headers })
+      if (res.status === 401) expireSession(accessToken)
+    } else {
+      expireSession(token)
+    }
+  }
 
   if (!res.ok) {
-    if (res.status === 401) {
-      const refreshToken = localStorage.getItem('grotto-refresh-token')
-      if (refreshToken && !path.includes('/auth/refresh') && !path.includes('/auth/login') && !isRefreshing) {
-        isRefreshing = true
-        try {
-          const refreshRes = await fetch(location.origin + '/api/v1/auth/refresh', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ refreshToken }),
-          })
-          if (refreshRes.ok) {
-            const refreshData = await refreshRes.json()
-            const tokenPair = refreshData?.data ?? refreshData
-            if (tokenPair?.accessToken) {
-              localStorage.setItem('grotto-token', tokenPair.accessToken)
-              if (tokenPair.refreshToken) {
-                localStorage.setItem('grotto-refresh-token', tokenPair.refreshToken)
-              }
-              headers.set('Authorization', `Bearer ${tokenPair.accessToken}`)
-              isRefreshing = false
-              const retryRes = await fetch(url, { ...init, headers })
-              if (retryRes.ok) {
-                if (retryRes.status === 204) return undefined as T
-                return (await retryRes.json()) as T
-              }
-            }
-          }
-        } catch {
-          // refresh failure handled below
-        } finally {
-          isRefreshing = false
-        }
-      }
-
-      if (token) {
-        localStorage.removeItem('grotto-token')
-        localStorage.removeItem('grotto-refresh-token')
-        window.dispatchEvent(new Event('grotto:unauthorized'))
-      }
-    }
-
     let message = `${res.status} ${res.statusText}`
     let code: string | undefined
     let errors: Record<string, string[]> | undefined

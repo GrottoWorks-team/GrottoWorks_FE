@@ -1,3 +1,4 @@
+import { useParishName } from '@/features/parish/useParishName'
 import { useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
@@ -39,6 +40,7 @@ export const ICONS: Record<string, LucideIcon> = {
 const SIDEBAR_KEY = 'grotto-sidebar-collapsed'
 
 export function AppShell({ role }: { role?: Role }) {
+  const parishName = useParishName()
   const { user, logout } = useAuth()
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -145,7 +147,7 @@ export function AppShell({ role }: { role?: Role }) {
                 <span className="truncate text-[14.5px] font-extrabold tracking-[-0.2px] text-white">
                   GrottoWorks
                 </span>
-                <span className="truncate text-[11px] text-[#8FAF9D]">{t('app.parish')}</span>
+                <span className="truncate text-[11px] text-[#8FAF9D]">{(parishName ?? t('app.parish'))}</span>
               </div>
             )}
           </div>

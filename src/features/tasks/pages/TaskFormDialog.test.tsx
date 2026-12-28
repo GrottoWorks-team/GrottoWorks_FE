@@ -6,7 +6,8 @@ import { TaskFormDialog } from './TaskFormDialog'
 
 vi.mock('@/features/areas/api', () => ({
   useAreas: () => ({ data: [{ id: 'a1', name: 'Hang đá Bê-lem' }], isPending: false }),
-  useScopedAreas: () => ({ data: [{ id: 'a1', name: 'Hang đá Bê-lem' }], isPending: false }),
+  useScopedAreas: () => ({ data: [{ id: 'a1', seasonId: 'season1', name: 'Hang đá Bê-lem' }], isPending: false }),
+  useSeasons: () => ({ data: [{ id: 'season1', year: 2026, startDate: '2026-10-01', endDate: '2027-01-15' }] }),
 }))
 
 vi.mock('@/features/materials/api', () => ({
@@ -73,6 +74,7 @@ test('bấm nền ngoài giữ thông tin nhiệm vụ và lưu thành công v�
   fireEvent.change(document.getElementById('task-criteria')!, { target: { value: 'Khung đã được kiểm tra chắc chắn' } })
   fireEvent.change(document.getElementById('task-area')!, { target: { value: 'a1' } })
   fireEvent.change(document.getElementById('task-due')!, { target: { value: '2027-01-10' } })
+  fireEvent.change(document.getElementById('task-start')!, { target: { value: '2026-12-23T10:00' } })
   fireEvent.click(screen.getByRole('checkbox', { name: /Điện/ }))
   fireEvent.click(screen.getByRole('dialog'))
   expect(onClose).not.toHaveBeenCalled()
@@ -80,4 +82,21 @@ test('bấm nền ngoài giữ thông tin nhiệm vụ và lưu thành công v�
   expect((screen.getByRole('checkbox', { name: /Điện/ }) as HTMLInputElement).checked).toBe(true)
   fireEvent.submit(document.getElementById('task-form')!)
   await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+})
+
+test.each([
+  ['2026-09-30T10:00', 'Ngày bắt đầu không được trước ngày bắt đầu mùa'],
+  ['2026-12-24T00:00', 'Ngày bắt đầu phải trước 24/12 của năm bắt đầu mùa'],
+])('task chặn ngày bắt đầu %s', async (startAt, message) => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const onClose = vi.fn()
+  render(<QueryClientProvider client={client}><ToastProvider><TaskFormDialog onClose={onClose} /></ToastProvider></QueryClientProvider>)
+  fireEvent.change(document.getElementById('task-title')!, { target: { value: 'Kiểm tra lịch task' } })
+  fireEvent.change(document.getElementById('task-criteria')!, { target: { value: 'Hoàn thành đúng yêu cầu đã giao' } })
+  fireEvent.change(document.getElementById('task-area')!, { target: { value: 'a1' } })
+  fireEvent.change(document.getElementById('task-due')!, { target: { value: '2027-01-10' } })
+  fireEvent.change(document.getElementById('task-start')!, { target: { value: startAt } })
+  fireEvent.submit(document.getElementById('task-form')!)
+  expect(await screen.findByText(message)).toBeTruthy()
+  expect(onClose).not.toHaveBeenCalled()
 })

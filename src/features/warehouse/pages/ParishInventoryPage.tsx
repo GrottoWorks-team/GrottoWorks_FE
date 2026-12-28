@@ -79,7 +79,7 @@ function OpeningStockDialog({
       materialName: row.materialName,
       unit: row.unit,
       previousQuantity: row.confirmedAvailable,
-      quantity: '',
+      quantity: String(row.confirmedAvailable),
       reason: '',
     })))
     setNewMaterialId('')
@@ -511,6 +511,8 @@ export default function ParishInventoryPage() {
   const rows = inventory?.data ?? []
   const pageInfo = inventory?.page ?? { page: 1, size: 100, totalItems: 0, totalPages: 1 }
   const scope = useWarehouseScope()
+  const warehouseBaseTitle = t(scope.prefix === 'community' ? 'features.warehouse.communityTitle' : 'features.warehouse.title')
+  const warehouseTitle = scope.name ? `${warehouseBaseTitle} — ${scope.name}` : warehouseBaseTitle
   const canWrite = scope.writable
   // 07/12/2026: không cộng số lượng của các đơn vị khác nhau (bao + tấm + mét + cuộn = 312 là
   // con số vô nghĩa) — tổng vật tư tính theo MẶT HÀNG; số lượng chính xác xem ở từng dòng.
@@ -563,7 +565,7 @@ export default function ParishInventoryPage() {
   return (
     <div>
       <PageHeader
-        title={t(scope.prefix === 'community' ? 'features.warehouse.communityTitle' : 'features.warehouse.title')}
+        title={warehouseTitle}
         sub={`${t(scope.prefix === 'community' ? 'features.warehouse.communitySub' : 'features.warehouse.sub')}.`}
         actions={
           canWrite && seasonId ? (

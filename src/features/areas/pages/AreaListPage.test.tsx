@@ -310,6 +310,20 @@ test('Bộ lọc mùa của trang: đi theo mùa header và chọn "Tất cả m
   await waitFor(() => expect(seasonSelect.value).toBe('s0'))
 })
 
+test('AreaFormDialog: mùa cố định theo ngữ cảnh, không có combobox đổi mùa', async () => {
+  localStorage.setItem('grotto-token', 'demo-u1')
+  seasonCtx.seasonId = 's2'
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <ToastProvider><AreaFormDialog onClose={() => {}} /></ToastProvider>
+    </QueryClientProvider>,
+  )
+  await waitFor(() => expect((document.querySelector('input[name="seasonId"]') as HTMLInputElement).value).toBe('s2'))
+  expect(document.querySelector('select#area-season')).toBeNull()
+  expect((document.getElementById('area-season') as HTMLInputElement).readOnly).toBe(true)
+})
+
 test('AreaFormDialog: COMMUNITY khóa select communityId', async () => {
   localStorage.setItem('grotto-token', 'demo-community')
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -369,7 +383,7 @@ test('AreaFormDialog: validate deadline trước ngày bắt đầu mùa', async
   render(
     <QueryClientProvider client={client}>
       <ToastProvider>
-        <AreaFormDialog onClose={() => {}} />
+        <AreaFormDialog onClose={() => {}} defaultSeasonId="s2" />
       </ToastProvider>
     </QueryClientProvider>,
   )
@@ -384,7 +398,7 @@ test('AreaFormDialog: validate deadline trước ngày bắt đầu mùa', async
   await userEvent.selectOptions(officerSelect, 'u4')
 
   const deadlineInput = await screen.findByLabelText(/Hạn hoàn thành/i)
-  await userEvent.type(deadlineInput, '2026-09-01')
+  await userEvent.type(deadlineInput, '2027-09-01')
 
   const saveBtn = screen.getByRole('button', { name: /Lưu/i })
   await userEvent.click(saveBtn)
@@ -398,7 +412,7 @@ test('AreaFormDialog: hiển thị ô startDate, categoryId và validate startDa
   render(
     <QueryClientProvider client={client}>
       <ToastProvider>
-        <AreaFormDialog onClose={() => {}} />
+        <AreaFormDialog onClose={() => {}} defaultSeasonId="s2" />
       </ToastProvider>
     </QueryClientProvider>,
   )
@@ -419,9 +433,9 @@ test('AreaFormDialog: hiển thị ô startDate, categoryId và validate startDa
   const officerSelect = await screen.findByLabelText(/^Trưởng ban hành giáo/i)
   await userEvent.selectOptions(officerSelect, 'u4')
 
-  await userEvent.type(startDateInput, '2026-12-25')
+  await userEvent.type(startDateInput, '2027-12-23')
   const deadlineInput = await screen.findByLabelText(/Hạn hoàn thành/i)
-  await userEvent.type(deadlineInput, '2026-12-20')
+  await userEvent.type(deadlineInput, '2027-12-20')
 
   const saveBtn = screen.getByRole('button', { name: /Lưu/i })
   await userEvent.click(saveBtn)

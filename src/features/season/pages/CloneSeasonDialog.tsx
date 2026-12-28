@@ -17,6 +17,7 @@ import { parseMoneyDigits } from '@/lib/money'
 import { useSeasons, useCloneSeason } from '../api'
 import { useSeasonAreas } from '@/features/areas/api'
 import type { Season } from '@/types'
+import { isSeasonStartBeforeChristmasEve } from '../dateRules'
 
 const SELECT_CLASS =
   'mt-1 flex h-10 w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30'
@@ -77,18 +78,24 @@ export function CloneSeasonDialog({ onClose }: { onClose: () => void }) {
       current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
     )
 
+  const startDateValid = !startDate || isSeasonStartBeforeChristmasEve(startDate, year)
   const canSubmit =
     Boolean(sourceId) &&
     name.trim().length > 0 &&
     Boolean(startDate) &&
     Boolean(endDate) &&
     startDate < endDate &&
+    startDateValid &&
     selectedAreas.length > 0 &&
     budgetValid &&
     !clone.isPending
 
   const onSubmit = async () => {
     if (!source) return
+    if (!startDateValid) {
+      toast(t('features.season.startBeforeChristmasEve'), 'alert')
+      return
+    }
     if (!budgetValid) {
       toast(t('features.season.budgetInvalid'), 'alert')
       return
@@ -128,11 +135,13 @@ export function CloneSeasonDialog({ onClose }: { onClose: () => void }) {
             ? t('features.season.yearConflict')
             : code === 'SEASON_DATE_INVALID'
               ? t('features.season.endAfterStart')
-              : code === 'SOURCE_SEASON_NOT_FOUND'
-                ? t('features.season.cloneSourceMissing')
-                : e instanceof Error
-                  ? e.message
-                  : t('common.error')
+              : code === 'SEASON_START_DATE_INVALID'
+                ? t('features.season.startBeforeChristmasEve')
+                : code === 'SOURCE_SEASON_NOT_FOUND'
+                  ? t('features.season.cloneSourceMissing')
+                  : e instanceof Error
+                    ? e.message
+                    : t('common.error')
       toast(message, 'alert')
     }
   }
@@ -204,9 +213,15 @@ export function CloneSeasonDialog({ onClose }: { onClose: () => void }) {
             <Input
               id="clone-start"
               type="date"
+              max={`${year}-12-23`}
               value={startDate}
               onChange={(event) => setStartDate(event.target.value)}
             />
+            {!startDateValid && (
+              <p className="mt-1 text-xs font-semibold text-destructive">
+                {t('features.season.startBeforeChristmasEve')}
+              </p>
+            )}
           </div>
           <div>
             <Label htmlFor="clone-end">{t('features.season.endDate')}</Label>

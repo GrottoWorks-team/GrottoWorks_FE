@@ -187,10 +187,10 @@ export const parishWarehouseKeys = {
   purchases: (params: Record<string, unknown>) => ['parish-warehouse', 'purchases', params] as const,
 }
 
-function buildQuery(params: Record<string, string | number | boolean | undefined>): string {
+function buildQuery(params: Record<string, string | number | boolean | null | undefined>): string {
   const query = new URLSearchParams()
   for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== '') query.set(key, String(value))
+    if (value != null && value !== '') query.set(key, String(value))
   }
   const qs = query.toString()
   return qs ? `?${qs}` : ''
