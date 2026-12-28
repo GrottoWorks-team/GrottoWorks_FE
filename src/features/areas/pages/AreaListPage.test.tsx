@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -216,6 +216,7 @@ vi.mock('@/features/parish/api', () => ({
 beforeEach(() => {
   localStorage.removeItem('grotto-token')
   seasonCtx.seasonId = 's1'
+  mockSeasons[0].status = 'COMPLETED'
   mockSeasons[1].status = 'ACTIVE'
 })
 
@@ -314,7 +315,7 @@ test('Bộ lọc mùa của trang: đi theo mùa header và chọn "Tất cả m
   await waitFor(() => expect(seasonSelect.value).toBe('s0'))
 })
 
-test('AreaFormDialog: mặc định mùa hiện tại nhưng vẫn cho đổi mùa như trước', async () => {
+test('AreaFormDialog: tự lấy mùa hiện tại, không có combobox chọn mùa', async () => {
   localStorage.setItem('grotto-token', 'demo-u1')
   seasonCtx.seasonId = 's2'
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -323,10 +324,9 @@ test('AreaFormDialog: mặc định mùa hiện tại nhưng vẫn cho đổi m�
       <ToastProvider><AreaFormDialog onClose={() => {}} /></ToastProvider>
     </QueryClientProvider>,
   )
-  const select = screen.getByLabelText(/^Mùa Giáng sinh$/i) as HTMLSelectElement
-  await waitFor(() => expect(select.value).toBe('s2'))
-  await userEvent.selectOptions(select, 's1')
-  await waitFor(() => expect(select.value).toBe('s1'))
+  await waitFor(() => expect((document.querySelector('input[name="seasonId"]') as HTMLInputElement).value).toBe('s2'))
+  expect(document.querySelector('select#area-season')).toBeNull()
+  expect((screen.getByLabelText(/^Mùa Giáng sinh$/i) as HTMLInputElement).readOnly).toBe(true)
 })
 
 test('AreaFormDialog: COMMUNITY khóa select communityId', async () => {
@@ -399,7 +399,7 @@ test('AreaFormDialog: validate deadline trước ngày bắt đầu mùa', async
   const leaderSelect = await screen.findByLabelText(/^Trưởng khu/i)
   await userEvent.selectOptions(leaderSelect, 'u3')
 
-  const officerSelect = await screen.findByLabelText(/^Trưởng ban hành giáo/i)
+  const officerSelect = await screen.findByLabelText(/^Thủ kho/i)
   await userEvent.selectOptions(officerSelect, 'u4')
 
   const deadlineInput = await screen.findByLabelText(/Hạn hoàn thành/i)
@@ -435,7 +435,7 @@ test('AreaFormDialog: hiển thị ô startDate, categoryId và validate startDa
   const leaderSelect = await screen.findByLabelText(/^Trưởng khu/i)
   await userEvent.selectOptions(leaderSelect, 'u3')
 
-  const officerSelect = await screen.findByLabelText(/^Trưởng ban hành giáo/i)
+  const officerSelect = await screen.findByLabelText(/^Thủ kho/i)
   await userEvent.selectOptions(officerSelect, 'u4')
 
   await userEvent.type(startDateInput, '2027-12-23')
@@ -478,7 +478,7 @@ test('AreaAssignDialog: hiển thị thông tin thời hạn và phân công th�
   expect(await screen.findByText(/Phân công khu vực Hang đá Bê-lem/i)).toBeDefined()
   expect(screen.getByText('20/12/2026')).toBeDefined()
 
-  const officerSelect = (await screen.findByLabelText(/Gán phụ trách vật tư|Trưởng ban hành giáo/i)) as HTMLSelectElement
+  const officerSelect = (await screen.findByLabelText(/Gán thủ kho|Thủ kho/i)) as HTMLSelectElement
   await screen.findByRole('option', { name: /Phêrô Quang/i })
   await userEvent.selectOptions(officerSelect, 'u8')
 
@@ -501,7 +501,7 @@ async function fillCreateAreaForm() {
   await userEvent.type(nameInput, 'Khu sẵn sàng')
   const leaderSelect = await screen.findByLabelText(/^Trưởng khu/i)
   await userEvent.selectOptions(leaderSelect, 'u3')
-  const officerSelect = await screen.findByLabelText(/^Trưởng ban hành giáo/i)
+  const officerSelect = await screen.findByLabelText(/^Thủ kho/i)
   await userEvent.selectOptions(officerSelect, 'u4')
 }
 
@@ -604,6 +604,72 @@ test.each(
   }
   expect(create).not.toBeNull()
   await userEvent.click(create!)
-  await waitFor(() => expect((document.getElementById('area-season') as HTMLSelectElement).value).toBe('s1'))
+  await waitFor(() => expect((document.querySelector('input[name="seasonId"]') as HTMLInputElement).value).toBe('s1'))
   expect((screen.getByRole('button', { name: /^Lưu$/i }) as HTMLButtonElement).disabled).toBe(false)
+})
+
+test.each(['COMPLETED', 'ARCHIVED'] as const)('tạo khu vực bỏ qua mùa cũ %s và lấy mùa hiện tại', async status => {
+  localStorage.setItem('grotto-token', 'demo-u2')
+  seasonCtx.seasonId = 's0'
+  mockSeasons[0].status = status
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(<QueryClientProvider client={client}><ToastProvider>
+    <AreaFormDialog defaultSeasonId="s0" onClose={() => {}} />
+  </ToastProvider></QueryClientProvider>)
+  await waitFor(() => expect((document.querySelector('input[name="seasonId"]') as HTMLInputElement).value).toBe('s1'))
+  expect(document.querySelector('select#area-season')).toBeNull()
+})
+
+
+function renderAssignmentList(token: string) {
+  localStorage.setItem('grotto-token', token)
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <ToastProvider><MemoryRouter><AreaListPage /></MemoryRouter></ToastProvider>
+    </QueryClientProvider>,
+  )
+}
+
+test.each([
+  ['demo-u2', 'Hang đá Bê-lem', 'u3', 'u4'],
+  ['demo-community', 'Sân khấu', 'u6', ''],
+])('grid: %s mở phân công cho khu vực của mình', async (token, name, leaderId, officerId) => {
+  renderAssignmentList(token)
+  const card = (await screen.findByText(name)).closest('section')!
+  await userEvent.click(within(card).getByRole('button', { name: 'Phân công' }))
+  const dialog = await screen.findByRole('dialog')
+  expect(within(dialog).getByText('Phân công khu vực ' + name)).toBeDefined()
+  expect((within(dialog).getByLabelText(/Gán trưởng ban/i) as HTMLSelectElement).value).toBe(leaderId)
+  expect((within(dialog).getByLabelText(/Gán thủ kho|Thủ kho/i) as HTMLSelectElement).value).toBe(officerId)
+})
+
+test('grid: giáo xứ không phân công khu vực thuộc giáo họ', async () => {
+  renderAssignmentList('demo-u2')
+  const card = (await screen.findByText('Sân khấu')).closest('section')!
+  expect(within(card).queryByRole('button', { name: 'Phân công' })).toBeNull()
+})
+
+test.each([
+  ['demo-u2', 'Hang đá Bê-lem'],
+  ['demo-community', 'Sân khấu'],
+])('panel chi tiết: %s chuyển sang form phân công và đóng panel cũ', async (token, name) => {
+  renderAssignmentList(token)
+  const card = (await screen.findByText(name)).closest('section')!
+  await userEvent.click(within(card).getByRole('button', { name: 'Chi tiết' }))
+  const panel = await screen.findByRole('dialog')
+  await userEvent.click(within(panel).getByRole('button', { name: 'Phân công' }))
+  expect(await screen.findByText('Phân công khu vực ' + name)).toBeDefined()
+  expect(screen.getAllByRole('dialog')).toHaveLength(1)
+  expect(document.body.contains(panel)).toBe(false)
+})
+
+test('mùa đã hoàn tất: grid và panel chi tiết không có nút phân công', async () => {
+  mockSeasons[1].status = 'COMPLETED'
+  renderAssignmentList('demo-u2')
+  const card = (await screen.findByText('Hang đá Bê-lem')).closest('section')!
+  expect(within(card).queryByRole('button', { name: 'Phân công' })).toBeNull()
+  await userEvent.click(within(card).getByRole('button', { name: 'Chi tiết' }))
+  const panel = await screen.findByRole('dialog')
+  expect(within(panel).queryByRole('button', { name: 'Phân công' })).toBeNull()
 })

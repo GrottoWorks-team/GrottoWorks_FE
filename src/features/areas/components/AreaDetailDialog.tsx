@@ -2,7 +2,11 @@
 // "Khu vực — Chi tiết Thông tin chung / Nhu cầu vật tư / Hình ảnh".
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ShieldCheck, X } from 'lucide-react'
+import { ShieldCheck, UserPlus, X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { useAuth } from '@/lib/auth'
+import { canManageArea } from '@/lib/ownership'
+import type { WorkArea } from '@/types'
 import { useArea, useAreaProgress, useSeasons, useUsers } from '../api'
 import { useCommunities } from '@/features/communities/api'
 import { AreaMaterialsTab } from './AreaMaterialsTab'
@@ -13,6 +17,7 @@ interface AreaDetailDialogProps {
   areaId: string | null
   open: boolean
   onClose: () => void
+  onAssign?: (area: WorkArea) => void
 }
 
 type Tab = 'info' | 'materials' | 'images'
@@ -27,14 +32,17 @@ const STATUS_STYLE: Record<string, { pill: string; dot: string; text: string }> 
 
 const LABEL = 'font-mono text-[8.5px] font-semibold uppercase tracking-[1px] text-[#8C9F94]'
 
-export function AreaDetailDialog({ areaId, open, onClose }: AreaDetailDialogProps) {
+export function AreaDetailDialog({ areaId, open, onClose, onAssign }: AreaDetailDialogProps) {
   const { t } = useTranslation()
+  const { user } = useAuth()
   const { data: area, isPending } = useArea(areaId ?? undefined)
   const { data: progress, isPending: progressPending } = useAreaProgress(areaId ?? undefined)
   const { data: seasons = [] } = useSeasons()
   const { data: users = [] } = useUsers()
   const { data: communities = [] } = useCommunities()
   const season = seasons.find((row) => row.id === area?.seasonId)
+  const canAssign = Boolean(onAssign && area && canManageArea(user, area) && season &&
+    season.status !== 'COMPLETED' && season.status !== 'ARCHIVED')
   const nameOf = (id?: string | null) =>
     (id ? users.find((row) => row.id === id)?.name : '') ?? '—'
   const [activeTab, setActiveTab] = useState<Tab>('info')
@@ -241,7 +249,15 @@ export function AreaDetailDialog({ areaId, open, onClose }: AreaDetailDialogProp
               </div>
 
               <div className="flex w-full flex-col gap-2 rounded-[12px] border border-[#E3EAE0] bg-white px-[13px] py-[11px]">
-                <span className={LABEL}>{t('features.areas.assignment', { defaultValue: 'Phân công' })}</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className={LABEL}>{t('features.areas.assignment', { defaultValue: 'Phân công' })}</span>
+                  {canAssign && area && (
+                    <Button variant="outline" size="sm" onClick={() => onAssign?.(area)}>
+                      <UserPlus className="size-3.5" aria-hidden />
+                      {t('features.areas.assign')}
+                    </Button>
+                  )}
+                </div>
                 {[
                   { key: 'leader', label: t('features.areas.leader'), value: nameOf(area.leaderId) },
                   { key: 'officer', label: t('features.areas.officer'), value: nameOf(area.officerId) },

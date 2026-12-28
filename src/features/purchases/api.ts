@@ -77,6 +77,7 @@ export interface PurchaseRequestDto {
   workAreaName: string
   seasonId: string
   requestedBy: string
+  communityId?: string | null
   reason?: string | null
   status: PurchaseRequestStatusType
   items: PurchaseRequestItemDto[]
@@ -252,7 +253,7 @@ export function useSendForApproval() {
 }
 
 /**
- * F6: POST /api/v1/purchase-requests/{requestId}/approve (LEADER duyệt)
+ * F6: POST /api/v1/purchase-requests/{requestId}/approve (Ban hành giáo sở hữu khu duyệt)
  */
 export function useApproveRequest() {
   return usePurchaseMutation(
@@ -262,6 +263,15 @@ export function useApproveRequest() {
         body: JSON.stringify({ version, note: note || null }),
       })
     },
+  )
+}
+
+export function useCancelRequest() {
+  return usePurchaseMutation(async ({ requestId, version }: { requestId: string; version: number }) =>
+    api<PurchaseRequestDto>(`/api/v1/purchase-requests/${requestId}/cancel`, {
+      method: 'POST',
+      body: JSON.stringify({ version }),
+    }),
   )
 }
 

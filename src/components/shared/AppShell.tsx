@@ -1,4 +1,5 @@
 import { useParishName } from '@/features/parish/useParishName'
+import { useCommunities } from '@/features/communities/api'
 import { useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
@@ -42,6 +43,13 @@ const SIDEBAR_KEY = 'grotto-sidebar-collapsed'
 export function AppShell({ role }: { role?: Role }) {
   const parishName = useParishName()
   const { user, logout } = useAuth()
+  const { data: communities = [] } = useCommunities({
+    parishId: user?.parishId,
+    enabled: Boolean(user?.communityId),
+  })
+  const organizationName = user?.communityId
+    ? communities.find((community) => community.id === user.communityId)?.name
+    : parishName
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -69,9 +77,9 @@ export function AppShell({ role }: { role?: Role }) {
   // - support: chưa nối badge (có thể đếm bằng `GET /support-requests?status=OPEN&size=1`
   //   lấy page.totalItems) → hiện giữ 0.
   const canReadPurchases =
-    r === 'PARISH' || r === 'LEADER' || r === 'MO'
+    r === 'PARISH' || r === 'COMMUNITY' || r === 'LEADER' || r === 'MO'
   const { data: pendingPurchases = [] } = useQuery({
-    queryKey: ['purchaseRequests', 'pendingApproval'],
+    queryKey: ['purchaseRequests', 'pendingApproval', user?.id, user?.role, user?.communityId],
     enabled: canReadPurchases,
     queryFn: () =>
       api<{ id: string }[]>('/api/v1/purchase-requests?status=PENDING_APPROVAL&size=50'),
@@ -147,7 +155,7 @@ export function AppShell({ role }: { role?: Role }) {
                 <span className="truncate text-[14.5px] font-extrabold tracking-[-0.2px] text-white">
                   GrottoWorks
                 </span>
-                <span className="truncate text-[11px] text-[#8FAF9D]">{(parishName ?? t('app.parish'))}</span>
+                <span className="truncate text-[11px] text-[#8FAF9D]">{organizationName ?? t('app.parish')}</span>
               </div>
             )}
           </div>

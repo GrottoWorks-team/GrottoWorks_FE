@@ -6,12 +6,14 @@ import { useTranslation } from 'react-i18next'
 import { AlertTriangle, ArrowLeft, CheckCircle2, Clock, Edit, Send, XCircle } from 'lucide-react'
 import { PurchaseFormDialog } from './PurchaseFormDialog'
 import { PurchaseSubmitDialog } from './PurchaseSubmitDialog'
+import { PurchaseCancelDialog } from './PurchaseCancelDialog'
 import { StatusTag } from '@/components/shared/StatusTag'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
 import { useAuth } from '@/lib/auth'
+import { canManageArea } from '@/lib/ownership'
 import { viDateTime } from '@/lib/format'
 import { useSeasonLocked } from '@/features/season/season-context'
 import {
@@ -32,9 +34,9 @@ export default function PurchaseDetailPage() {
   const toast = useToast()
   const { user } = useAuth()
   // 05/12/2026: mùa đã chốt → BE chặn sửa/gửi/duyệt/ghi nhận mua (SEASON_CLOSED).
-  const seasonLocked = useSeasonLocked()
 
   const { data: request, isLoading, isError } = usePurchaseRequest(id)
+  const seasonLocked = useSeasonLocked(request?.seasonId)
   const { data: history = [], isLoading: historyLoading } = usePurchaseRequestHistory(id)
 
   const approve = useApproveRequest()
@@ -47,6 +49,7 @@ export default function PurchaseDetailPage() {
   const [editOpen, setEditOpen] = useState(false)
   // BR-27: gửi duyệt cần lý do → mở dialog nhập/xác nhận lý do trước khi submit.
   const [submitOpen, setSubmitOpen] = useState(false)
+  const [cancelOpen, setCancelOpen] = useState(false)
 
   if (isLoading) {
     return <p className="lbl-mono p-6">{t('common.loading')}</p>
@@ -65,7 +68,7 @@ export default function PurchaseDetailPage() {
   }
 
   // 02/12/2026: leader khu không còn tạo nhiệm vụ đi mua; PARISH duyệt đơn, MO ghi nhận lần mua của giáo xứ.
-  const isParish = user?.role === 'PARISH'
+  const canDecide = canManageArea(user, { communityId: request.communityId ?? undefined }) && user?.id !== request.requestedBy
   const isOfficer = user?.role === 'MO'
 
   const handleApprove = async () => {
@@ -143,7 +146,14 @@ export default function PurchaseDetailPage() {
             </>
           )}
 
-          {request.status === 'PENDING_APPROVAL' && isParish && !seasonLocked && (
+          {isOfficer && !seasonLocked && ['PLANNING', 'PENDING_APPROVAL'].includes(request.status) && (
+            <Button variant="destructive" onClick={() => setCancelOpen(true)}>
+              <XCircle className="size-4" aria-hidden />
+              {t('features.purchases.cancelRequest')}
+            </Button>
+          )}
+
+          {request.status === 'PENDING_APPROVAL' && canDecide && !seasonLocked && (
             <>
               <button
                 type="button"
@@ -453,6 +463,8 @@ export default function PurchaseDetailPage() {
           </div>
         </Dialog>
       )}
+
+      {cancelOpen && <PurchaseCancelDialog request={request} onClose={() => setCancelOpen(false)} />}
 
       {/* Dialog Gửi duyệt F5 — BR-27 bắt buộc có lý do */}
       {submitOpen && (

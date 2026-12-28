@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { CheckCircle2, Clock3, FileText, Plus, Send } from 'lucide-react'
+import { CheckCircle2, Clock3, FileText, Plus, Send, XCircle } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { useSeasonContext, useSeasonLocked } from '@/features/season/season-context'
@@ -14,6 +14,8 @@ import { cn } from '@/lib/utils'
 import { usePurchaseRequests, type PurchaseRequestDto } from '../api'
 import { PurchaseFormDialog } from './PurchaseFormDialog'
 import { PurchaseSubmitDialog } from './PurchaseSubmitDialog'
+import { PurchaseCancelDialog } from './PurchaseCancelDialog'
+import { useAuth } from '@/lib/auth'
 
 const CARD =
   'w-full overflow-hidden rounded-[16px] border border-[#E3EAE0] bg-white shadow-[0px_1px_2px_#06281B0A]'
@@ -32,6 +34,7 @@ const PILL: Record<string, string> = {
 
 export default function PurchaseListPage() {
   const { t } = useTranslation()
+  const { user } = useAuth()
   // 03/12/2026: danh sách phải theo mùa đang chọn trên header; trước đây thiếu `seasonId`
   // nên BE trả mọi khu vực của giáo xứ ⇒ dữ liệu mùa cũ lọt vào mùa đang xem.
   const { seasonId } = useSeasonContext()
@@ -41,6 +44,7 @@ export default function PurchaseListPage() {
   const [selectedStatus, setSelectedStatus] = useState<string>('')
   const [formOpen, setFormOpen] = useState(false)
   const [submitTarget, setSubmitTarget] = useState<PurchaseRequestDto | null>(null)
+  const [cancelTarget, setCancelTarget] = useState<PurchaseRequestDto | null>(null)
 
   const { data: requests = [], isPending } = usePurchaseRequests({
     seasonId,
@@ -161,6 +165,7 @@ export default function PurchaseListPage() {
                 <option value="PENDING_APPROVAL">{t('status.PENDING_APPROVAL')}</option>
                 <option value="APPROVED">{t('status.APPROVED')}</option>
                 <option value="REJECTED">{t('status.REJECTED')}</option>
+                <option value="CANCELLED">{t('status.CANCELLED')}</option>
               </select>
               <span className="flex w-fit items-center rounded-full bg-[#F1F6EE] px-[9px] py-1 text-[10px] font-bold text-[#4F7A61]">
                 {t('features.purchases.requestsCount', { defaultValue: '{{count}} yêu cầu', count: requests.length })}
@@ -241,6 +246,13 @@ export default function PurchaseListPage() {
                     >
                       {t('features.purchases.viewDetailAction')}
                     </Link>
+                    {user?.role === 'MO' && !seasonLocked && ['PLANNING', 'PENDING_APPROVAL'].includes(r.status) && (
+                      <button type="button" aria-label={t('features.purchases.cancelRequest')}
+                        title={t('features.purchases.cancelRequest')} onClick={() => setCancelTarget(r)}
+                        className="grid size-6 shrink-0 place-items-center rounded-[7px] bg-destructive/10 text-destructive hover:bg-destructive/20">
+                        <XCircle className="size-3" aria-hidden />
+                      </button>
+                    )}
                     {r.status === 'PLANNING' && !seasonLocked && (
                       <button
                         type="button"
@@ -270,6 +282,8 @@ export default function PurchaseListPage() {
       </div>
 
       {formOpen && <PurchaseFormDialog onClose={() => setFormOpen(false)} />}
+
+      {cancelTarget && <PurchaseCancelDialog request={cancelTarget} onClose={() => setCancelTarget(null)} />}
 
       {submitTarget && (
         <PurchaseSubmitDialog request={submitTarget} onClose={() => setSubmitTarget(null)} />

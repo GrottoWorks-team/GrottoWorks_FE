@@ -230,6 +230,7 @@ export function useUpdateUser() {
     email?: string
     phone?: string | null
     parishId?: string | null
+    password?: string
     status?: 'ACTIVE' | 'INACTIVE'
     communityId?: string | null
   }) =>
@@ -354,7 +355,7 @@ export function useRoleLabel(): Record<Role, string> {
     PARISH: 'Ban hành giáo',
     COMMUNITY: 'Ban hành giáo',
     LEADER: 'Trưởng khu',
-    MO: 'Phụ trách vật tư',
+    MO: 'Thủ kho',
     VOLUNTEER: 'Tình nguyện viên',
   }
 }
