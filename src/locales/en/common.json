@@ -351,7 +351,6 @@
   "features.schedule.startBeforeSeason": "Start date cannot be before the season starts",
   "features.schedule.startBeforeChristmasEve": "Start date must be before December 24 of the season's starting year",
   "features.schedule.seasonUnavailable": "Season information is unavailable. Please try again.",
-  "features.areas.createPlanningOnly": "Areas can only be created in a planning season. Select the appropriate season on the previous screen.",
   "features.areas.nameRequired": "Please enter the area name",
   "features.areas.communityRequired": "Pick a community for community-level areas",
   "features.areas.leaderRequired": "Pick an area leader",

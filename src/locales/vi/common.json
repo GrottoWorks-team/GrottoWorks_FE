@@ -351,7 +351,6 @@
   "features.schedule.startBeforeSeason": "Ngày bắt đầu không được trước ngày bắt đầu mùa",
   "features.schedule.startBeforeChristmasEve": "Ngày bắt đầu phải trước 24/12 của năm bắt đầu mùa",
   "features.schedule.seasonUnavailable": "Chưa tải được thông tin mùa. Vui lòng thử lại.",
-  "features.areas.createPlanningOnly": "Chỉ tạo khu vực trong mùa đang lập kế hoạch. Hãy chọn mùa phù hợp ở màn trước.",
   "features.areas.nameRequired": "Vui lòng nhập tên khu vực",
   "features.areas.communityRequired": "Chọn giáo khu cho khu cấp cộng đoàn",
   "features.areas.leaderRequired": "Chọn trưởng khu",

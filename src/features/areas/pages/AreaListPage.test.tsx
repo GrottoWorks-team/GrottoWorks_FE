@@ -189,7 +189,10 @@ vi.mock('@/features/season/season-context', () => ({
     selectSeason: () => undefined,
     isPending: false,
   }),
-  useSeasonLocked: () => false,
+  useSeasonLocked: (seasonId?: string) => {
+    const season = mockSeasons.find(item => item.id === (seasonId ?? seasonCtx.seasonId))
+    return season?.status === 'COMPLETED' || season?.status === 'ARCHIVED'
+  },
 }))
 
 vi.mock('@/features/communities/api', () => ({
@@ -213,6 +216,7 @@ vi.mock('@/features/parish/api', () => ({
 beforeEach(() => {
   localStorage.removeItem('grotto-token')
   seasonCtx.seasonId = 's1'
+  mockSeasons[1].status = 'ACTIVE'
 })
 
 test('hiện 5 thẻ khu vực (grid mặc định) từ seed khi chưa đăng nhập', async () => {
@@ -310,7 +314,7 @@ test('Bộ lọc mùa của trang: đi theo mùa header và chọn "Tất cả m
   await waitFor(() => expect(seasonSelect.value).toBe('s0'))
 })
 
-test('AreaFormDialog: mùa cố định theo ngữ cảnh, không có combobox đổi mùa', async () => {
+test('AreaFormDialog: mặc định mùa hiện tại nhưng vẫn cho đổi mùa như trước', async () => {
   localStorage.setItem('grotto-token', 'demo-u1')
   seasonCtx.seasonId = 's2'
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -319,9 +323,10 @@ test('AreaFormDialog: mùa cố định theo ngữ cảnh, không có combobox �
       <ToastProvider><AreaFormDialog onClose={() => {}} /></ToastProvider>
     </QueryClientProvider>,
   )
-  await waitFor(() => expect((document.querySelector('input[name="seasonId"]') as HTMLInputElement).value).toBe('s2'))
-  expect(document.querySelector('select#area-season')).toBeNull()
-  expect((document.getElementById('area-season') as HTMLInputElement).readOnly).toBe(true)
+  const select = screen.getByLabelText(/^Mùa Giáng sinh$/i) as HTMLSelectElement
+  await waitFor(() => expect(select.value).toBe('s2'))
+  await userEvent.selectOptions(select, 's1')
+  await waitFor(() => expect(select.value).toBe('s1'))
 })
 
 test('AreaFormDialog: COMMUNITY khóa select communityId', async () => {
@@ -577,4 +582,28 @@ test('bấm bút chì trong bảng mở dialog sửa khu vực và không điề
 
   expect(await screen.findByRole('dialog', { name: /Sửa khu vực/i })).toBeDefined()
   expect(screen.queryByText('TRANG NHIỆM VỤ')).toBeNull()
+})
+
+// Preserve the button behavior from before 96b0aca; planning-only creation remains a BE rule.
+test.each(
+  (['demo-u2', 'demo-community'] as const).flatMap(token =>
+    (['PLANNING', 'ACTIVE', 'READY', 'COMPLETED', 'ARCHIVED'] as const).map(status => ({ token, status }))),
+)('nút tạo khu vực giữ hành vi cũ: $token / $status', async ({ token, status }) => {
+  localStorage.setItem('grotto-token', token)
+  mockSeasons[1].status = status
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <ToastProvider><MemoryRouter><AreaListPage /></MemoryRouter></ToastProvider>
+    </QueryClientProvider>,
+  )
+  const create = screen.queryByRole('button', { name: /^Tạo khu vực$/i })
+  if (status === 'COMPLETED' || status === 'ARCHIVED') {
+    expect(create).toBeNull()
+    return
+  }
+  expect(create).not.toBeNull()
+  await userEvent.click(create!)
+  await waitFor(() => expect((document.getElementById('area-season') as HTMLSelectElement).value).toBe('s1'))
+  expect((screen.getByRole('button', { name: /^Lưu$/i }) as HTMLButtonElement).disabled).toBe(false)
 })

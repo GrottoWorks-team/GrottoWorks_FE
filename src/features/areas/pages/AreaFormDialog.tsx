@@ -135,7 +135,7 @@ export function AreaFormDialog({
   const { data: users = [] } = useUsers()
   const { data: communities = [] } = useCommunities({ parishId })
   const { data: seasons = [] } = useSeasons()
-  const { seasonId: contextSeasonId } = useSeasonContext()
+  const { seasonId: contextSeasonId, season: contextSeason } = useSeasonContext()
   // Khi SỬA: lấy mọi trạng thái để không mất hạng mục đã gán (BE chặn gán hạng mục
   // INACTIVE nhưng vẫn phải hiển thị giá trị hiện tại); khi TẠO: chỉ lấy ACTIVE.
   const { data: categories = [] } = useWorkAreaCategories(area ? undefined : 'ACTIVE')
@@ -170,15 +170,16 @@ export function AreaFormDialog({
   ])
   const [readinessError, setReadinessError] = useState<string | null>(null)
 
-  // Mùa thuộc ngữ cảnh mở form; không chuyển khu vực sang mùa khác trong form.
+  // Chọn sẵn mùa của ngữ cảnh mở form; người dùng vẫn đổi được mùa như trước.
   const initialSeasonId = useMemo(() => {
     if (area?.seasonId) return area.seasonId
     if (defaultSeasonId) return defaultSeasonId
     if (contextSeasonId) return contextSeasonId
+    if (contextSeason) return contextSeason.id
     return [...seasons]
-      .filter((s) => s.status === 'PLANNING' && (!parishId || s.parishId === parishId))
+      .filter((s) => ['ACTIVE', 'READY', 'PLANNING'].includes(s.status) && (!parishId || s.parishId === parishId))
       .sort((a, b) => b.year - a.year)[0]?.id ?? ''
-  }, [area?.seasonId, defaultSeasonId, contextSeasonId, parishId, seasons])
+  }, [area?.seasonId, defaultSeasonId, contextSeasonId, contextSeason, parishId, seasons])
 
   // ── Ghim vị trí trên sơ đồ ngay trong form ───────────────────────────────
   // Ảnh sơ đồ do ADMIN (role FE `PARISH`) tải lên; quyền GHIM vị trí thuộc Ban
@@ -281,7 +282,6 @@ export function AreaFormDialog({
   const level = watch('level')
   const currentSeasonId = watch('seasonId')
   const currentSeason = seasons.find((season) => season.id === currentSeasonId)
-  const canCreateInSeason = currentSeason?.status === 'PLANNING'
   const selectedCommunityId = watch('communityId')
   const unit = editing ? area?.communityId : isCommunity ? user?.communityId : level === 'COMMUNITY' ? selectedCommunityId : undefined
   const assigneeParishId = seasons.find(season => season.id === currentSeasonId)?.parishId ?? user?.parishId
@@ -295,9 +295,9 @@ export function AreaFormDialog({
   // Ownership is chosen on creation and cannot be changed by this form.
   const communityLocked = editing || user?.role !== 'ADMIN'
 
-  // Đồng bộ trường ẩn khi mùa hiện tại tải xong hoặc ngữ cảnh thay đổi.
+  // Điền mùa mặc định khi dữ liệu tải xong, không ghi đè mùa người dùng đã chọn.
   useEffect(() => {
-    if (currentSeasonId !== initialSeasonId) {
+    if (!currentSeasonId && initialSeasonId) {
       setValue('seasonId', initialSeasonId)
     }
   }, [currentSeasonId, initialSeasonId, setValue])
@@ -393,10 +393,6 @@ export function AreaFormDialog({
   }
 
   const onSubmit = async (data: FormData) => {
-    if (!editing && (!canCreateInSeason || data.seasonId !== initialSeasonId)) {
-      toast(t('features.areas.createPlanningOnly'), 'alert')
-      return
-    }
     // PARISH: update gửi null để mock PATCH xoá communityId cũ (shallow merge
     // giữ key); create bỏ key (undefined khỏi JSON).
     const rawCommunityId = isCommunity ? (user?.communityId ?? '') : data.communityId
@@ -526,7 +522,7 @@ export function AreaFormDialog({
           <button
             type="submit"
             form="area-form"
-            disabled={isSubmitting || (!editing && !canCreateInSeason)}
+            disabled={isSubmitting}
             className="flex h-[34px] items-center justify-center rounded-[10px] bg-[#0A5C36] px-4 transition-colors hover:bg-[#0D7344] disabled:opacity-55"
           >
             <span className="text-[11.5px] font-bold text-white">{t('common.save')}</span>
@@ -569,13 +565,13 @@ export function AreaFormDialog({
               <Label htmlFor="area-season" className={LBL}>
                 {t('features.areas.season')}
               </Label>
-              <input type="hidden" {...register('seasonId')} />
-              <Input id="area-season" className={FIELD} readOnly value={currentSeason
-                ? `${currentSeason.name} (${currentSeason.year})`
-                : '—'} />
-              {!editing && !canCreateInSeason && (
-                <p className="text-xs text-destructive">{t('features.areas.createPlanningOnly')}</p>
-              )}
+              <select id="area-season" className={FIELD} {...register('seasonId')}>
+                {seasons.map((season) => (
+                  <option key={season.id} value={season.id}>
+                    {t('features.season.optionLabel', { year: season.year, status: t(`status.${season.status}`, season.status) })}
+                  </option>
+                ))}
+              </select>
               {err(errors.seasonId?.message)}
             </div>
 
