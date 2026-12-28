@@ -447,7 +447,7 @@ export default function AreaListPage() {
               const pct = Math.round(progress?.progressPercent ?? 0)
               return (
                 <section key={a.id} className={CARD}>
-                  <div className="flex items-center gap-3 px-4 pb-[14px] pt-4">
+                  <div className="flex flex-wrap items-center gap-3 px-4 pb-[14px] pt-4">
                     <span className="grid size-9 shrink-0 place-items-center rounded-[11px] border border-[#DDE8D6] bg-[#EDF4EA]">
                       <MapPin className="size-[15px] text-[#3F7F5B]" aria-hidden />
                     </span>
@@ -470,6 +470,12 @@ export default function AreaListPage() {
                         {t(`status.${a.status}`)}
                       </span>
                     </span>
+                    {canManageAreas && canManageArea(user, a) && (
+                      <Button variant="outline" size="sm" onClick={() => setAssigning(a)}>
+                        <UserPlus className="size-3.5" aria-hidden />
+                        {t('features.areas.assign')}
+                      </Button>
+                    )}
                     {canManageAreas && canManageArea(user, a) && (a.status === 'PLANNED' || a.status === 'IN_PROGRESS') && (
                       <button
                         type="button"
@@ -626,6 +632,11 @@ export default function AreaListPage() {
         areaId={detailAreaId}
         open={Boolean(detailAreaId)}
         onClose={() => setDetailAreaId(null)}
+        onAssign={canManageAreas ? (area) => {
+          if (!canManageArea(user, area)) return
+          setDetailAreaId(null)
+          setAssigning(area)
+        } : undefined}
       />
     </div>
   )

@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -618,4 +618,58 @@ test.each(['COMPLETED', 'ARCHIVED'] as const)('tạo khu vực bỏ qua mùa cũ
   </ToastProvider></QueryClientProvider>)
   await waitFor(() => expect((document.querySelector('input[name="seasonId"]') as HTMLInputElement).value).toBe('s1'))
   expect(document.querySelector('select#area-season')).toBeNull()
+})
+
+
+function renderAssignmentList(token: string) {
+  localStorage.setItem('grotto-token', token)
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <ToastProvider><MemoryRouter><AreaListPage /></MemoryRouter></ToastProvider>
+    </QueryClientProvider>,
+  )
+}
+
+test.each([
+  ['demo-u2', 'Hang đá Bê-lem', 'u3', 'u4'],
+  ['demo-community', 'Sân khấu', 'u6', ''],
+])('grid: %s mở phân công cho khu vực của mình', async (token, name, leaderId, officerId) => {
+  renderAssignmentList(token)
+  const card = (await screen.findByText(name)).closest('section')!
+  await userEvent.click(within(card).getByRole('button', { name: 'Phân công' }))
+  const dialog = await screen.findByRole('dialog')
+  expect(within(dialog).getByText('Phân công khu vực ' + name)).toBeDefined()
+  expect((within(dialog).getByLabelText(/Gán trưởng ban/i) as HTMLSelectElement).value).toBe(leaderId)
+  expect((within(dialog).getByLabelText(/Gán thủ kho|Thủ kho/i) as HTMLSelectElement).value).toBe(officerId)
+})
+
+test('grid: giáo xứ không phân công khu vực thuộc giáo họ', async () => {
+  renderAssignmentList('demo-u2')
+  const card = (await screen.findByText('Sân khấu')).closest('section')!
+  expect(within(card).queryByRole('button', { name: 'Phân công' })).toBeNull()
+})
+
+test.each([
+  ['demo-u2', 'Hang đá Bê-lem'],
+  ['demo-community', 'Sân khấu'],
+])('panel chi tiết: %s chuyển sang form phân công và đóng panel cũ', async (token, name) => {
+  renderAssignmentList(token)
+  const card = (await screen.findByText(name)).closest('section')!
+  await userEvent.click(within(card).getByRole('button', { name: 'Chi tiết' }))
+  const panel = await screen.findByRole('dialog')
+  await userEvent.click(within(panel).getByRole('button', { name: 'Phân công' }))
+  expect(await screen.findByText('Phân công khu vực ' + name)).toBeDefined()
+  expect(screen.getAllByRole('dialog')).toHaveLength(1)
+  expect(document.body.contains(panel)).toBe(false)
+})
+
+test('mùa đã hoàn tất: grid và panel chi tiết không có nút phân công', async () => {
+  mockSeasons[1].status = 'COMPLETED'
+  renderAssignmentList('demo-u2')
+  const card = (await screen.findByText('Hang đá Bê-lem')).closest('section')!
+  expect(within(card).queryByRole('button', { name: 'Phân công' })).toBeNull()
+  await userEvent.click(within(card).getByRole('button', { name: 'Chi tiết' }))
+  const panel = await screen.findByRole('dialog')
+  expect(within(panel).queryByRole('button', { name: 'Phân công' })).toBeNull()
 })
