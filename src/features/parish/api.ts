@@ -230,6 +230,7 @@ export function useUpdateUser() {
     email?: string
     phone?: string | null
     parishId?: string | null
+    password?: string
     status?: 'ACTIVE' | 'INACTIVE'
     communityId?: string | null
   }) =>

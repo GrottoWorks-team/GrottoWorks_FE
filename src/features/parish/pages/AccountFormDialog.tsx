@@ -61,6 +61,7 @@ export function AccountFormDialog({
     watch,
     handleSubmit,
     setValue,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -85,7 +86,15 @@ export function AccountFormDialog({
   const selectedRole = watch('role')
   const selectedCommunityId = watch('communityId')
   const creatingParish = !editing && selectedRole === 'PARISH'
+  const canChangePassword = editing && ['PARISH', 'COMMUNITY', 'LEADER', 'MO', 'VOLUNTEER'].includes(account?.role ?? '')
   const onSubmit = async (data: FormData) => {
+    if (canChangePassword && data.password && (
+      data.password.length < 8 || data.password.length > 128 ||
+      !/\p{L}/u.test(data.password) || !/\p{Nd}/u.test(data.password)
+    )) {
+      setError('password', { message: 'features.parish.passwordPolicy' })
+      return
+    }
     if (data.role !== 'ADMIN' && !targetParishId) {
       toast(t('common.required'), 'alert')
       return
@@ -111,6 +120,7 @@ export function AccountFormDialog({
           version: account.version,
           displayName: data.name,
           email: data.email,
+          ...(canChangePassword && data.password ? { password: data.password } : {}),
         })
         if (data.role !== account.role || communityId !== (account.communityId ?? null)) {
           await assignRole.mutateAsync({
@@ -171,10 +181,12 @@ export function AccountFormDialog({
           <Input id="account-email" type="email" {...register('email')} />
           {err(errors.email?.message)}
         </div>
-        {!editing && (
+        {(!editing || canChangePassword) && (
           <div>
-            <Label htmlFor="account-password">{t('features.parish.password')}</Label>
-            <Input id="account-password" type="password" placeholder={t('features.parish.passwordHint')} {...register('password')} />
+            <Label htmlFor="account-password">{t(editing ? 'features.parish.newPassword' : 'features.parish.password')}</Label>
+            <Input id="account-password" type="password" autoComplete="new-password" maxLength={128} placeholder={t(editing ? 'features.parish.keepPasswordHint' : 'features.parish.passwordHint')} {...register('password')} />
+            {editing && <p className="mt-1 text-sm text-muted-foreground">{t('features.parish.keepPasswordHint')}</p>}
+            {err(errors.password?.message)}
           </div>
         )}
         {!editing && scope.canPickParish && selectedRole !== 'ADMIN' && (

@@ -142,3 +142,33 @@ it.each(['COMMUNITY', 'LEADER', 'MO'] as const)('preserves the existing %s commu
   expect(actions.assign).not.toHaveBeenCalled()
   expect(onClose).toHaveBeenCalledTimes(1)
 })
+
+
+it.each(['PARISH', 'COMMUNITY', 'LEADER', 'MO', 'VOLUNTEER'] as const)('updates %s password when supplied and omits it when blank', async (role) => {
+  const target = { ...account, role, communityId: role === 'PARISH' ? undefined : 'a' }
+  const user = userEvent.setup()
+  const view = render(<AccountFormDialog account={target} onClose={() => {}} />)
+  await user.click(screen.getByRole('button', { name: 'Lưu' }))
+  await waitFor(() => expect(actions.update).toHaveBeenCalledTimes(1))
+  expect(actions.update.mock.calls[0][0]).not.toHaveProperty('password')
+  view.unmount()
+  render(<AccountFormDialog account={target} onClose={() => {}} />)
+  await user.type(screen.getByLabelText('Mật khẩu mới'), 'NewPassword123')
+  await user.click(screen.getByRole('button', { name: 'Lưu' }))
+  await waitFor(() => expect(actions.update).toHaveBeenCalledTimes(2))
+  expect(actions.update.mock.calls[1][0]).toEqual(expect.objectContaining({ id: 'u', password: 'NewPassword123' }))
+})
+
+it.each(['short1', 'LettersOnly', '123456789'])('rejects invalid new password %s without submitting', async (password) => {
+  const user = userEvent.setup()
+  render(<AccountFormDialog account={account} onClose={() => {}} />)
+  await user.type(screen.getByLabelText('Mật khẩu mới'), password)
+  await user.click(screen.getByRole('button', { name: 'Lưu' }))
+  expect(await screen.findByText(/Mật khẩu phải có 8–128 ký tự/)).toBeDefined()
+  expect(actions.update).not.toHaveBeenCalled()
+})
+
+it('does not offer password updates for an ADMIN account', () => {
+  render(<AccountFormDialog account={{ ...account, role: 'ADMIN' }} onClose={() => {}} />)
+  expect(screen.queryByLabelText('Mật khẩu mới')).toBeNull()
+})
