@@ -266,6 +266,15 @@ export function useApproveRequest() {
   )
 }
 
+export function useCancelRequest() {
+  return usePurchaseMutation(async ({ requestId, version }: { requestId: string; version: number }) =>
+    api<PurchaseRequestDto>(`/api/v1/purchase-requests/${requestId}/cancel`, {
+      method: 'POST',
+      body: JSON.stringify({ version }),
+    }),
+  )
+}
+
 export function useRejectRequest() {
   return usePurchaseMutation(
     async ({ requestId, version, reason }: { requestId: string; version?: number; reason: string }) => {

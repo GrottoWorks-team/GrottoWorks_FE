@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { AlertTriangle, ArrowLeft, CheckCircle2, Clock, Edit, Send, XCircle } from 'lucide-react'
 import { PurchaseFormDialog } from './PurchaseFormDialog'
 import { PurchaseSubmitDialog } from './PurchaseSubmitDialog'
+import { PurchaseCancelDialog } from './PurchaseCancelDialog'
 import { StatusTag } from '@/components/shared/StatusTag'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
@@ -48,6 +49,7 @@ export default function PurchaseDetailPage() {
   const [editOpen, setEditOpen] = useState(false)
   // BR-27: gửi duyệt cần lý do → mở dialog nhập/xác nhận lý do trước khi submit.
   const [submitOpen, setSubmitOpen] = useState(false)
+  const [cancelOpen, setCancelOpen] = useState(false)
 
   if (isLoading) {
     return <p className="lbl-mono p-6">{t('common.loading')}</p>
@@ -142,6 +144,13 @@ export default function PurchaseDetailPage() {
                 {t('features.purchases.actions.submit')}
               </button>
             </>
+          )}
+
+          {isOfficer && !seasonLocked && ['PLANNING', 'PENDING_APPROVAL'].includes(request.status) && (
+            <Button variant="destructive" onClick={() => setCancelOpen(true)}>
+              <XCircle className="size-4" aria-hidden />
+              {t('features.purchases.cancelRequest')}
+            </Button>
           )}
 
           {request.status === 'PENDING_APPROVAL' && canDecide && !seasonLocked && (
@@ -454,6 +463,8 @@ export default function PurchaseDetailPage() {
           </div>
         </Dialog>
       )}
+
+      {cancelOpen && <PurchaseCancelDialog request={request} onClose={() => setCancelOpen(false)} />}
 
       {/* Dialog Gửi duyệt F5 — BR-27 bắt buộc có lý do */}
       {submitOpen && (

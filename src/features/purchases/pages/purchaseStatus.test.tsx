@@ -2,7 +2,7 @@
 // FE từng so sánh 'DRAFT' nên trang chi tiết không hiện nút "Gửi duyệt" cho MO.
 // Test này khoá hợp đồng: dữ liệu PLANNING ⇒ có nút Gửi duyệt; bộ lọc gửi đúng "PLANNING" lên BE.
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -47,6 +47,7 @@ const request: PurchaseRequestDto = {
 const authState = vi.hoisted(() => ({ user: { id: 'mo-1', role: 'MO', communityId: undefined as string | undefined }, locked: false }))
 const approveMutate = vi.fn().mockResolvedValue(undefined)
 const rejectMutate = vi.fn().mockResolvedValue(undefined)
+const cancelMutate = vi.fn().mockResolvedValue(undefined)
 const sendMutate = vi.fn().mockResolvedValue(undefined)
 const listFilter = vi.fn()
 const seasonCtx = { seasonId: 'season-9', season: null, seasons: [], selectSeason: vi.fn(), isPending: false }
@@ -78,6 +79,7 @@ vi.mock('../api', async () => {
     },
     useApproveRequest: () => ({ mutateAsync: approveMutate, isPending: false }),
     useRejectRequest: () => ({ mutateAsync: rejectMutate, isPending: false }),
+    useCancelRequest: () => ({ mutateAsync: cancelMutate, isPending: false }),
     useSendForApproval: () => ({ mutateAsync: sendMutate, isPending: false }),
     useUpdatePurchaseRequest: () => ({ mutateAsync: vi.fn(), isPending: false }),
   }
@@ -182,4 +184,57 @@ test.each(['self', 'closed'] as const)('community approval stays blocked for %s'
   request.communityId = 'c1'
   wrap(<PurchaseDetailPage />)
   expect(screen.queryByRole('button', { name: 'Duyệt yêu cầu' })).toBeNull()
+})
+
+
+test.each(['PLANNING', 'PENDING_APPROVAL'] as const)('MO cancels %s from the detail page with confirmation and the current version', async (status) => {
+  request.status = status
+  const view = wrap(<PurchaseDetailPage />)
+  await userEvent.click(screen.getByRole('button', { name: 'Huỷ yêu cầu' }))
+  expect(cancelMutate).not.toHaveBeenCalled()
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Huỷ yêu cầu' }))
+  await waitFor(() => expect(cancelMutate).toHaveBeenCalledWith({ requestId: request.id, version: request.version }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  request.status = 'CANCELLED'
+  view.rerender(<QueryClientProvider client={new QueryClient()}><ToastProvider><MemoryRouter><PurchaseDetailPage /></MemoryRouter></ToastProvider></QueryClientProvider>)
+  expect(screen.queryByRole('button', { name: 'Huỷ yêu cầu' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Gửi duyệt' })).toBeNull()
+})
+
+test.each(['PLANNING', 'PENDING_APPROVAL'] as const)('MO cancels %s directly from the list', async (status) => {
+  request.status = status
+  wrap(<PurchaseListPage />)
+  expect(document.querySelector('option[value="CANCELLED"]')).not.toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Huỷ yêu cầu' }))
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Huỷ yêu cầu' }))
+  await waitFor(() => expect(cancelMutate).toHaveBeenCalledWith({ requestId: request.id, version: request.version }))
+})
+
+test.each(['APPROVED', 'BUYER_ASSIGNED', 'PURCHASED', 'PARTIALLY_RECEIVED', 'COMPLETED', 'REJECTED', 'CANCELLED'] as const)('MO cannot cancel a request with status %s', (status) => {
+  request.status = status
+  wrap(<PurchaseDetailPage />)
+  expect(screen.queryByRole('button', { name: 'Huỷ yêu cầu' })).toBeNull()
+})
+
+test.each(['PARISH', 'COMMUNITY', 'LEADER', 'VOLUNTEER', 'ADMIN'])('%s has no cancel action', (role) => {
+  authState.user.role = role
+  request.status = 'PENDING_APPROVAL'
+  wrap(<PurchaseDetailPage />)
+  expect(screen.queryByRole('button', { name: 'Huỷ yêu cầu' })).toBeNull()
+})
+
+test('MO cannot cancel in a closed season', () => {
+  authState.locked = true
+  request.status = 'PENDING_APPROVAL'
+  wrap(<PurchaseDetailPage />)
+  expect(screen.queryByRole('button', { name: 'Huỷ yêu cầu' })).toBeNull()
+})
+
+test('failed cancellation keeps the confirmation open and reports the API error', async () => {
+  cancelMutate.mockRejectedValueOnce(new Error('Yêu cầu vừa được duyệt. Vui lòng tải lại.'))
+  wrap(<PurchaseDetailPage />)
+  await userEvent.click(screen.getByRole('button', { name: 'Huỷ yêu cầu' }))
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Huỷ yêu cầu' }))
+  expect(await screen.findByText('Yêu cầu vừa được duyệt. Vui lòng tải lại.')).toBeDefined()
+  expect(screen.getByRole('dialog')).toBeDefined()
 })
