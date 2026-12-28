@@ -196,7 +196,7 @@ export default function LeaderOverview() {
       rows.push({
         title: t('features.dashboards.todoMissingOfficer'),
         sub: t('features.dashboards.todoMissingOfficerSub', {
-          defaultValue: 'Khu chưa được gán trưởng nhóm vật tư',
+          defaultValue: 'Khu chưa được gán thủ kho',
         }),
         dot: '#C98A12',
       })

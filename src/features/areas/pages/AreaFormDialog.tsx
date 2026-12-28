@@ -170,16 +170,19 @@ export function AreaFormDialog({
   ])
   const [readinessError, setReadinessError] = useState<string | null>(null)
 
-  // Chọn sẵn mùa của ngữ cảnh mở form; người dùng vẫn đổi được mùa như trước.
+  // Tạo mới tự lấy mùa hiện tại; khu đang sửa luôn giữ mùa sở hữu.
   const initialSeasonId = useMemo(() => {
     if (area?.seasonId) return area.seasonId
-    if (defaultSeasonId) return defaultSeasonId
-    if (contextSeasonId) return contextSeasonId
-    if (contextSeason) return contextSeason.id
-    return [...seasons]
-      .filter((s) => ['ACTIVE', 'READY', 'PLANNING'].includes(s.status) && (!parishId || s.parishId === parishId))
-      .sort((a, b) => b.year - a.year)[0]?.id ?? ''
-  }, [area?.seasonId, defaultSeasonId, contextSeasonId, contextSeason, parishId, seasons])
+    const targetParishId = parishId ?? user?.parishId
+    const openSeasons = seasons.filter((season) =>
+      ['ACTIVE', 'READY', 'PLANNING'].includes(season.status) &&
+      (!targetParishId || season.parishId === targetParishId))
+    for (const preferredId of [defaultSeasonId, contextSeasonId, contextSeason?.id]) {
+      if (preferredId && openSeasons.some((season) => season.id === preferredId)) return preferredId
+    }
+    const priority: Record<string, number> = { ACTIVE: 0, READY: 1, PLANNING: 2 }
+    return [...openSeasons].sort((a, b) => priority[a.status] - priority[b.status] || b.year - a.year)[0]?.id ?? ''
+  }, [area?.seasonId, defaultSeasonId, contextSeasonId, contextSeason, parishId, user?.parishId, seasons])
 
   // ── Ghim vị trí trên sơ đồ ngay trong form ───────────────────────────────
   // Ảnh sơ đồ do ADMIN (role FE `PARISH`) tải lên; quyền GHIM vị trí thuộc Ban
@@ -295,9 +298,9 @@ export function AreaFormDialog({
   // Ownership is chosen on creation and cannot be changed by this form.
   const communityLocked = editing || user?.role !== 'ADMIN'
 
-  // Điền mùa mặc định khi dữ liệu tải xong, không ghi đè mùa người dùng đã chọn.
+  // Đồng bộ mùa hệ thống xác định; form không có bộ chọn mùa.
   useEffect(() => {
-    if (!currentSeasonId && initialSeasonId) {
+    if (currentSeasonId !== initialSeasonId) {
       setValue('seasonId', initialSeasonId)
     }
   }, [currentSeasonId, initialSeasonId, setValue])
@@ -565,13 +568,10 @@ export function AreaFormDialog({
               <Label htmlFor="area-season" className={LBL}>
                 {t('features.areas.season')}
               </Label>
-              <select id="area-season" className={FIELD} {...register('seasonId')}>
-                {seasons.map((season) => (
-                  <option key={season.id} value={season.id}>
-                    {t('features.season.optionLabel', { year: season.year, status: t(`status.${season.status}`, season.status) })}
-                  </option>
-                ))}
-              </select>
+              <input type="hidden" {...register('seasonId')} />
+              <Input id="area-season" className={FIELD} readOnly value={currentSeason
+                ? `${currentSeason.name} (${currentSeason.year})`
+                : '—'} />
               {err(errors.seasonId?.message)}
             </div>
 

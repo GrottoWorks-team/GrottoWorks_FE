@@ -570,7 +570,7 @@ export default function AreaListPage() {
                   { key: 'total', label: t('features.areas.totalAreas', { defaultValue: 'Tổng khu vực' }), value: areas.length, tone: '' },
                   { key: 'leader', label: t('features.areas.leaderCovered', { defaultValue: 'Đủ trưởng khu' }), value: areas.filter((a) => a.leaderId).length, tone: 'text-[#1B6B45]' },
                   { key: 'leaderMissing', label: t('features.areas.leaderMissing', { defaultValue: 'Thiếu trưởng khu' }), value: areas.filter((a) => !a.leaderId).length, tone: 'text-[#A65A12]' },
-                  { key: 'officerMissing', label: t('features.areas.officerMissing', { defaultValue: 'Thiếu trưởng nhóm vật tư' }), value: areas.filter((a) => !a.officerId).length, tone: 'text-[#A65A12]' },
+                  { key: 'officerMissing', label: t('features.areas.officerMissing', { defaultValue: 'Thiếu thủ kho' }), value: areas.filter((a) => !a.officerId).length, tone: 'text-[#A65A12]' },
                   { key: 'ready', label: t('features.areas.readyCount', { defaultValue: 'Đã sẵn sàng' }), value: areas.filter((a) => a.status === 'READY' || a.status === 'COMPLETED').length, tone: '' },
                 ].map((row) => (
                   <div
@@ -595,7 +595,7 @@ export default function AreaListPage() {
                 {t('features.areas.pillarHead', { defaultValue: 'Khu vực trụ cột' })}
               </span>
               <p className="relative z-[2] w-full text-[10.5px] leading-4 text-[#A9D7BF]">
-                {t('features.areas.pillarBody', { defaultValue: 'Mỗi khu gắn một trưởng khu và một trưởng nhóm vật tư. Khu thiếu người sẽ bị chặn xác nhận Ready.' })}
+                {t('features.areas.pillarBody', { defaultValue: 'Mỗi khu gắn một trưởng khu và một thủ kho. Khu thiếu người sẽ bị chặn xác nhận Ready.' })}
               </p>
             </section>
           </aside>

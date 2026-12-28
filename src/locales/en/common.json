@@ -326,7 +326,7 @@
   "features.areas.community": "Community",
   "features.areas.communityLockedHint": "Ownership is fixed when the work area is created. Transfers are currently unavailable.",
   "features.areas.leader": "Area leader",
-  "features.areas.officer": "Pastoral council head",
+  "features.areas.officer": "Warehouse officer",
   "features.areas.noLeaderInParish": "This parish has no area leader yet — create the account before adding an area.",
   "features.areas.categoryEmpty": "No area categories yet — the area will be created without one.",
   "features.areas.categoryEmptyAction": "Create one on the Categories page",
