@@ -185,7 +185,6 @@ export function AccountFormDialog({
           <div>
             <Label htmlFor="account-password">{t(editing ? 'features.parish.newPassword' : 'features.parish.password')}</Label>
             <Input id="account-password" type="password" autoComplete="new-password" maxLength={128} placeholder={t(editing ? 'features.parish.keepPasswordHint' : 'features.parish.passwordHint')} {...register('password')} />
-            {editing && <p className="mt-1 text-sm text-muted-foreground">{t('features.parish.keepPasswordHint')}</p>}
             {err(errors.password?.message)}
           </div>
         )}
