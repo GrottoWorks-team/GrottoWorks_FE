@@ -225,7 +225,7 @@
   "features.season.cloneShiftSame": "Giữ đúng vị trí trong mùa",
   "features.season.cloneShiftNone": "Để trống, trưởng khu tự điền",
   "features.season.cloneAssignments": "Giữ phân công trưởng khu và thủ kho",
-  "features.season.cloneAssignmentsHint": "Chỉ giữ người vẫn còn hoạt động, đúng vai trò và cùng giáo xứ.",
+  "features.season.cloneAssignmentsHint": "",
   "features.season.cloneNeedArea": "Chọn ít nhất một khu vực để copy.",
   "features.season.cloneSummary": "Copy từ {{source}} ({{year}}) sang mùa {{target}}",
   "features.season.cloneSuccess": "Đã tạo mùa {{year}} với {{count}} khu vực",

@@ -76,11 +76,11 @@ export function CriteriaEditor({
         <Plus className="size-3.5" />
         {t('features.tasks.addCriterion', { defaultValue: 'Thêm tiêu chí' })}
       </Button>
-      <p className="text-[11px] text-muted-foreground">
+      {/* <p className="text-[11px] text-muted-foreground">
         {t('features.tasks.criteriaMultiHint', {
           defaultValue: 'Mỗi dòng là một tiêu chí nghiệm thu riêng; nhiệm vụ chỉ hoàn thành khi đáp ứng đủ.',
         })}
-      </p>
+      </p> */}
     </div>
   )
 }
