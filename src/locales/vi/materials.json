@@ -1,4 +1,7 @@
 {
+  "features.dashboards.loadFailed": "Không tải được dữ liệu dashboard. Chưa thể xác định số liệu vật tư.",
+  "features.dashboards.historyFailed": "Không tải được lịch sử nhập kho. Chưa thể xác định số lượng.",
+  "features.dashboards.inboundUnit": "Đơn vị nhập kho",
   "features.allocations.taskMaterials": "Vật tư việc yêu cầu",
   "features.allocations.materials": "Vật tư cấp phát (nhiều dòng)",
   "features.allocations.taskRequired": "Chọn nhiệm vụ cần cấp vật tư.",
