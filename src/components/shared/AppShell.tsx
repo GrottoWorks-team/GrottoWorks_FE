@@ -128,7 +128,7 @@ export function AppShell({ role }: { role?: Role }) {
     <SeasonProvider scoped={showSeasonPicker}>
       {/* Khung cao đúng màn hình: sidebar + header đứng yên, chỉ vùng main cuộn.
           Trước đây để min-h-screen nên trang dài (6 màn chart) đẩy cả header đi. */}
-      <div className="flex h-screen overflow-hidden bg-[#F4F6F1]">
+      <div className="flex h-screen overflow-hidden bg-[#F4F6F1]" data-sidebar-collapsed={collapsed}>
         {/* SIDEBAR — số đo/màu lấy đúng từ bản thiết kế Pen (KHOA.pen) */}
         <aside
           className={cn(
