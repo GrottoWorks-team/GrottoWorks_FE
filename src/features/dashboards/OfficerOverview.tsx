@@ -4,7 +4,7 @@
 // Dữ liệu THẬT: /dashboards/materials (scope = khu mình phụ trách) cho vật tư/mua/quyên góp,
 // /materials/{id}/allocation-history (TRANSFER_IN) cho nhập kho theo tuần.
 // Không vẽ số ước lượng: chart nào chưa có nguồn thì hiện thẻ "chưa có API".
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQueries } from '@tanstack/react-query'
@@ -54,7 +54,7 @@ export default function OfficerOverview() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
-  const { areas, coverage, isPending, communityNameById } = useDashboardData({ withCommunities: true })
+  const { areas, coverage, isPending, isError: areasError, refetch: refetchAreas, communityNameById } = useDashboardData({ withCommunities: true })
 
   const requestedAreaId = searchParams.get('area')
   const area = areas.find((a) => a.id === requestedAreaId) ?? areas[0] ?? null
@@ -118,11 +118,17 @@ export default function OfficerOverview() {
       enabled: Boolean(area?.id),
     })),
   })
+  const [chosenInboundUnit, setChosenInboundUnit] = useState('')
+  const inboundUnits = [...new Set(allLines.map((line) => line.unit ?? ''))]
+  const inboundUnit = inboundUnits.includes(chosenInboundUnit) ? chosenInboundUnit : inboundUnits[0] ?? ''
+  const inboundPending = inboundQueries.some((query) => query.isPending)
+  const inboundError = inboundQueries.some((query) => query.isError)
   const inboundWeeks: ColumnDatum[] = [0, 1, 2, 3].map((offset) => {
     const from = weekStart(3 - offset)
     const to = weekStart(2 - offset)
     let total = 0
-    for (const query of inboundQueries) {
+    for (const [index, query] of inboundQueries.entries()) {
+      if ((allLines[index]?.unit ?? '') !== inboundUnit) continue;
       for (const txn of query.data ?? []) {
         if (txn.transactionType !== 'TRANSFER_IN') continue
         const at = new Date(txn.transactionDate)
@@ -133,7 +139,7 @@ export default function OfficerOverview() {
       label: t('features.dashboards.chartWeekLabel', { n: offset + 1 }),
       value: total,
       tone: 'base' as const,
-      display: formatQuantity(total, undefined, 0),
+      display: formatQuantity(total, inboundUnit, 0),
     }
   })
   const inboundTotal = inboundWeeks.reduce((sum, week) => sum + week.value, 0)
@@ -277,7 +283,14 @@ export default function OfficerOverview() {
         }
       />
 
-      {isPending ? (
+      {areasError || (area && materialError) ? (
+        <div role="alert" className="space-y-3 rounded-xl border border-destructive/30 bg-card p-5 text-sm">
+          <p>{t('features.dashboards.loadFailed')}</p>
+          <button type="button" className="font-semibold text-primary underline" onClick={() => void (areasError ? refetchAreas?.() : refetchMaterials())}>
+            {t('common.retry')}
+          </button>
+        </div>
+      ) : isPending || (area && materialPending) ? (
         <p className="py-10 text-center font-mono text-xs text-[#8AA298]">{t('common.loading')}</p>
       ) : !area ? (
         <div className="w-full rounded-[16px] border border-[#E3EAE0] bg-white">
@@ -364,18 +377,30 @@ export default function OfficerOverview() {
               title={t('features.dashboards.chartInboundTitle')}
               sub={t('features.dashboards.chartInboundSub')}
             >
-              <ColumnChart
+              {inboundUnits.length > 1 && (
+                <label className="mb-3 flex items-center gap-2 text-sm">
+                  {t('features.dashboards.inboundUnit')}
+                  <select aria-label={t('features.dashboards.inboundUnit')} className={SELECT_CLS}
+                    value={inboundUnit} onChange={(event) => setChosenInboundUnit(event.target.value)}>
+                    {inboundUnits.map((unit) => <option key={unit} value={unit}>{unit || '—'}</option>)}
+                  </select>
+                </label>
+              )}
+              {inboundError ? <div role="alert" className="text-sm">
+                <p>{t('features.dashboards.historyFailed')}</p>
+                <button type="button" onClick={() => void Promise.all(inboundQueries.map(q => q.refetch()))}>{t('common.retry')}</button>
+              </div> : inboundPending ? <p>{t('common.loading')}</p> : <ColumnChart
                 data={inboundWeeks}
                 foot={
                   inboundTotal > 0
                     ? t('features.dashboards.chartInboundFoot', {
-                        total: formatQuantity(inboundTotal, undefined, 0),
+                        total: formatQuantity(inboundTotal, inboundUnit, 0),
                       })
                     : undefined
                 }
                 emptyLabel={t('features.dashboards.chartInboundEmpty')}
                 ariaLabel={t('features.dashboards.chartInboundTitle')}
-              />
+              />}
             </ChartCard>
 
             <ChartCard

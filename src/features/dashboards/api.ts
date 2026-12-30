@@ -217,7 +217,7 @@ export function areaCoverage(areas: WorkArea[]): AreaCoverage {
  */
 export function useDashboardData(options: { withCommunities?: boolean } = {}) {
   const { user } = useAuth()
-  const { data: allAreas = [], isPending: areasPending } = useScopedAreas()
+  const { data: allAreas = [], isPending: areasPending, isError: areasError, refetch: refetchAreas } = useScopedAreas()
   // Chỉ cần tên người dùng → bỏ request danh mục kỹ năng.
   const { data: users = [] } = useUsers({ withSkills: false })
   const { data: communities = [] } = useCommunities({ enabled: options.withCommunities ?? false })
@@ -245,6 +245,8 @@ export function useDashboardData(options: { withCommunities?: boolean } = {}) {
     userNameById,
     communityNameById,
     isPending: areasPending,
+    isError: areasError,
+    refetch: refetchAreas,
   }
 }
 

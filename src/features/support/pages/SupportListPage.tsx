@@ -35,6 +35,7 @@ import { SupportFormDialog } from './SupportFormDialog'
 import { MaterialSupportPanel } from '../components/MaterialSupportPanel'
 import type { SupportRequest } from '@/types'
 import { viDate } from '@/lib/format'
+import './SupportListPage.css'
 
 const TEXTAREA_CLS =
   'mt-1 w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground transition-colors focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/30'
@@ -357,7 +358,7 @@ export default function SupportListPage() {
               </span>
             </div>
             <div className={RULE} />
-            <div className="flex w-full items-center gap-[10px] bg-[#F7F9F5] px-4 py-[10px]">
+            <div className={cn('support-list-row flex w-full items-center gap-[10px] bg-[#F7F9F5] px-4 py-[10px]', isLeader && 'support-list-row-leader')}>
               <span className={cn(TH, 'min-w-0 flex-1')}>{t('features.support.area')}</span>
               <span className={cn(TH, 'w-[120px] shrink-0')}>{t('features.support.kind')}</span>
               <span className={cn(TH, 'min-w-0 flex-1')}>
@@ -393,7 +394,7 @@ export default function SupportListPage() {
                       type="button"
                       onClick={() => setDetail(request)}
                       aria-label={t('features.support.detail')}
-                      className="flex w-full items-center gap-[10px] border-b border-[#F0F4EC] px-4 py-[11px] text-left transition-colors hover:bg-[#FAFCF8]"
+                      className={cn('support-list-row flex w-full items-center gap-[10px] border-b border-[#F0F4EC] px-4 py-[11px] text-left transition-colors hover:bg-[#FAFCF8]', isLeader && 'support-list-row-leader')}
                     >
                       <span className="min-w-0 flex-1 truncate text-[11px] font-bold text-[#0B2E1F]">
                         {area}

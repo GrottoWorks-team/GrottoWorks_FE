@@ -1,0 +1,25 @@
+/* Keep the original wide layout when collapsed. Expanded rows share equal, wrapping columns. */
+[data-sidebar-collapsed='false'] .support-list-row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: start;
+}
+
+[data-sidebar-collapsed='false'] .support-list-row-leader {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+[data-sidebar-collapsed='false'] .support-list-row > * {
+  width: auto;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+[data-sidebar-collapsed='false'] .support-list-row > :last-child > :first-child {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

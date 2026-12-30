@@ -38,7 +38,7 @@ export function useSeasonAreas(seasonId?: string) {
 /** Gộp khu vực của nhiều mùa. Khi seasonIds không truyền: tự động lấy tất cả các mùa. */
 export function useAreas(seasonIds?: string[]) {
   const { user } = useAuth()
-  const { data: allSeasons = [] } = useSeasons()
+  const { data: allSeasons = [], isPending: seasonsPending, isError: seasonsError, error: seasonError, refetch: refetchSeasons } = useSeasons()
   const effectiveSeasonIds = seasonIds ?? allSeasons.map((s) => s.id)
   const results = useQueries({
     queries: effectiveSeasonIds.map((seasonId) => ({
@@ -55,7 +55,10 @@ export function useAreas(seasonIds?: string[]) {
 
   return {
     data: results.flatMap((r) => r.data ?? []),
-    isPending: results.some((r) => r.isPending),
+    isPending: (seasonIds === undefined && seasonsPending) || results.some((r) => r.isPending),
+    isError: (seasonIds === undefined && seasonsError) || results.some((r) => r.isError),
+    error: (seasonIds === undefined ? seasonError : null) ?? results.find((r) => r.isError)?.error,
+    refetch: () => Promise.all([...results.map((r) => r.refetch()), ...(seasonIds === undefined ? [refetchSeasons()] : [])]),
   }
 }
 

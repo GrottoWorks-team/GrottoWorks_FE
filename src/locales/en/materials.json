@@ -1,4 +1,7 @@
 {
+  "features.dashboards.loadFailed": "Dashboard data could not be loaded. Material figures are unavailable.",
+  "features.dashboards.historyFailed": "Stock history could not be loaded. Quantities are unavailable.",
+  "features.dashboards.inboundUnit": "Stock receipt unit",
   "features.allocations.taskMaterials": "Task material requirements",
   "features.allocations.materials": "Materials to allocate (multiple lines)",
   "features.allocations.taskRequired": "Pick the task that needs the materials.",
